@@ -484,8 +484,10 @@ fn finish(shared: &Shared, id: u64, lane: Lane, result: Result<Value>) {
         }
         entry.info.clone()
     };
-    shared.lane_changed.notify_all();
+    // The listener hears the result before anyone waiting on the job wakes.
+    // Otherwise a waiter can see the job finished while the report is still queued.
     shared.announce(&info);
+    shared.lane_changed.notify_all();
 }
 
 fn run<F>(shared: &Arc<Shared>, context: &JobContext, lane: Lane, work: F)
