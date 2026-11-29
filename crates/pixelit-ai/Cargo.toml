@@ -24,6 +24,8 @@ native-tls = "0.2"
 url = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 sevenz-rust2 = "0.27"
+flate2 = "1"
+tar = "0.4"
 
 [target.'cfg(windows)'.dependencies.windows]
 workspace = true

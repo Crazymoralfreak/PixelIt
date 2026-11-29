@@ -1,6 +1,19 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.5] - 2026-11-29
+
+### Applications
+
+- On a Mac, Install downloads the ComfyUI standalone environment — the program and its Python — and Start runs that Python on `main.py`. The Comfy Desktop disk image is only the desktop application; a folder that contains it and no ComfyUI asks for a new install instead of reporting a damaged archive.
+- The buttons on a program card and in its log are icons with tooltips. Delete opens a warning on the card that names the folder before the files are removed.
+
+### Models and AI
+
+- An external service can be picked from a list of common ones. That fills in its address, and any other address can still be typed.
+
+### Studio
+
+- The weight of a LoRA or an embedding keeps its own field beside the remove button. On a narrow row the weight and the button move to the next line together.
 
 ## [0.0.4] - 2026-11-28
 

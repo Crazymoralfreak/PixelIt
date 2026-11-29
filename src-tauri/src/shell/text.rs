@@ -166,6 +166,7 @@ mod tests {
         "cloudConfirm",
         "cloudDisabled",
         "componentMissing",
+        "desktopShell",
         "emptyImage",
         "emptyName",
         "emptyPrompt",
