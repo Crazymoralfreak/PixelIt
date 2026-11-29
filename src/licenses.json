@@ -882,6 +882,12 @@
   "kind": "rust"
  },
  {
+  "name": "filetime",
+  "version": "0.2.30",
+  "license": "MIT/Apache-2.0",
+  "kind": "rust"
+ },
+ {
   "name": "find-msvc-tools",
   "version": "0.1.15",
   "license": "MIT OR Apache-2.0",
@@ -2619,6 +2625,12 @@
   "name": "tao",
   "version": "0.37.3",
   "license": "Apache-2.0",
+  "kind": "rust"
+ },
+ {
+  "name": "tar",
+  "version": "0.4.46",
+  "license": "MIT OR Apache-2.0",
   "kind": "rust"
  },
  {
