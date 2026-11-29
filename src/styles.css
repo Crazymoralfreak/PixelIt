@@ -553,9 +553,15 @@ p {
 
 .icon-actions {
   display: flex;
+  flex: 1 0 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+}
+
+/* Delete sits at the far end, away from install, start and stop. */
+.icon-actions .btn-danger {
+  margin-left: auto;
 }
 
 .app-warn {

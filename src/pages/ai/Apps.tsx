@@ -545,14 +545,6 @@ function ProgramCard({
           <IconButton label={t("ai.apps.stop")} disabled={card.state !== "running"} onClick={() => run(() => api.appsStop(card.kind))}>
             <StopIcon />
           </IconButton>
-          <IconButton
-            label={t("ai.apps.remove")}
-            variant="danger"
-            disabled={!card.home || card.state === "foreign" || Boolean(job) || warnRemove}
-            onClick={askRemove}
-          >
-            <TrashIcon />
-          </IconButton>
           <IconButton label={t("ai.apps.open")} disabled={card.state === "missing"} onClick={() => api.appsOpen(card.kind).catch(showError)}>
             <OpenIcon />
           </IconButton>
@@ -572,6 +564,14 @@ function ProgramCard({
               <DownloadIcon />
             </IconButton>
           ) : null}
+          <IconButton
+            label={t("ai.apps.remove")}
+            variant="danger"
+            disabled={!card.home || card.state === "foreign" || Boolean(job) || warnRemove}
+            onClick={askRemove}
+          >
+            <TrashIcon />
+          </IconButton>
         </span>
       </div>
       {warnRemove ? (
