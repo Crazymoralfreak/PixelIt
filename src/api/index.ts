@@ -177,7 +177,9 @@ export const api = {
   appsSetHome: (kind: AppKind, home: string) => invoke<void>("apps_set_home", { kind, home }),
   appsUseStability: (kind: AppKind) => invoke<void>("apps_use_stability", { kind }),
   appsFillModels: () => invoke<void>("apps_fill_models"),
-  appsInstall: (kind: AppKind) => invoke<number>("apps_install", { kind }),
+  appsInstall: (kind: AppKind, home: string, replace: boolean) =>
+    invoke<number>("apps_install", { kind, home, replace }),
+  appsRemove: (kind: AppKind) => invoke<void>("apps_remove", { kind }),
   appsStart: (kind: AppKind) => invoke<void>("apps_start", { kind }),
   appsStop: (kind: AppKind) => invoke<void>("apps_stop", { kind }),
   appsOpen: (kind: AppKind) => invoke<void>("apps_open", { kind }),

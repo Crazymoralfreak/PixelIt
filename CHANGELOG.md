@@ -6,6 +6,9 @@
 
 ### Applications
 
+- On a Mac, Start runs ComfyUI as a local service. The disk image is unpacked and the program's own Python runs `main.py`, as on Windows.
+- Install asks for a folder. Files already in that folder are removed only after a confirmation that names the path.
+- Delete stops the program, asks for confirmation, and removes the folder and its log.
 - ComfyUI and Forge can be installed, started and stopped from Models and AI. A folder you already have, including one from Stability Matrix, is used as it is.
 - Checkpoints, LoRA and the other model folders are shared. ComfyUI receives all of them. The built-in generator lists checkpoints from those folders.
 - ComfyUI and Forge installed from this page can check for a newer release of that program. PixelIt's own updater is unchanged.

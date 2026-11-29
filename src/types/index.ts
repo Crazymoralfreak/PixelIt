@@ -833,6 +833,8 @@ export interface AppCard {
   state: AppState;
   nvidia: boolean;
   canInstall: boolean;
+  /** Folder offered when this card has none yet. */
+  suggested: string;
 }
 
 /** What one program wrote since its last start. */

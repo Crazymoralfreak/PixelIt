@@ -1,7 +1,7 @@
 // ComfyUI and Forge: install, start, stop, shared model folders and catalogue search.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api } from "../../api";
+import { api, toAppError } from "../../api";
 import { useApp } from "../../app/context";
 import { JobRow, jobAmount } from "../../components/JobsPanel";
 import { PathField } from "../../components/PathField";
@@ -426,7 +426,7 @@ function ProgramCard({
   onChanged: () => void;
 }) {
   const { t, td } = useT();
-  const { jobs, showError } = useApp();
+  const { jobs, showError, confirm } = useApp();
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [logOpen, setLogOpen] = useState(card.state === "running");
   const job = jobFor(jobs, card.kind);
@@ -434,6 +434,60 @@ function ProgramCard({
 
   const run = (action: () => Promise<unknown>) => {
     action().then(onChanged).catch(showError);
+  };
+
+  const install = () => {
+    const start = card.home || card.suggested || undefined;
+    api
+      .pickFolder(start)
+      .then(async (folder) => {
+        if (!folder) {
+          return;
+        }
+        try {
+          await api.appsInstall(card.kind, folder, false);
+        } catch (error) {
+          if (toAppError(error).code !== "folderNotEmpty") {
+            throw error;
+          }
+          const agreed = await confirm({
+            title: t("ai.apps.installWhereTitle"),
+            text: t("ai.apps.installWhereText", { path: folder }),
+            confirmLabel: t("ai.apps.install"),
+          });
+          if (!agreed) {
+            return;
+          }
+          await api.appsInstall(card.kind, folder, true);
+        }
+        onChanged();
+      })
+      .catch(showError);
+  };
+
+  const remove = () => {
+    const text =
+      card.origin === "ours"
+        ? t("ai.apps.removeOurs", { path: card.home })
+        : t("ai.apps.removeForeign", { path: card.home });
+    const stopFirst = card.state === "running" ? api.appsStop(card.kind) : Promise.resolve();
+    stopFirst
+      .then(() =>
+        confirm({
+          title: t("ai.apps.removeTitle"),
+          text,
+          confirmLabel: t("ai.apps.remove"),
+          danger: true,
+        }),
+      )
+      .then((agreed) => {
+        if (!agreed) {
+          onChanged();
+          return undefined;
+        }
+        return api.appsRemove(card.kind).then(onChanged);
+      })
+      .catch(showError);
   };
 
   return (
@@ -461,7 +515,7 @@ function ProgramCard({
           {update && !update.owned ? <div className="tool-text">{t("ai.apps.foreignUpdate")}</div> : null}
           {job ? <JobRow job={job} /> : null}
         </div>
-        <Button small disabled={!card.canInstall || Boolean(job)} onClick={() => run(() => api.appsInstall(card.kind))}>
+        <Button small disabled={!card.canInstall || Boolean(job)} onClick={install}>
           {t("ai.apps.install")}
         </Button>
         <PathField
@@ -486,6 +540,14 @@ function ProgramCard({
         </Button>
         <Button small disabled={card.state !== "running"} onClick={() => run(() => api.appsStop(card.kind))}>
           {t("ai.apps.stop")}
+        </Button>
+        <Button
+          small
+          variant="danger"
+          disabled={!card.home || card.state === "foreign" || Boolean(job)}
+          onClick={remove}
+        >
+          {t("ai.apps.remove")}
         </Button>
         <Button small disabled={card.state === "missing"} onClick={() => api.appsOpen(card.kind).catch(showError)}>
           {t("ai.apps.open")}

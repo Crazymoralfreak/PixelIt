@@ -3,6 +3,7 @@
 //! A download happens only when a button asks for it. A process this section
 //! did not start is left running.
 
+use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
@@ -47,7 +48,7 @@ pub fn apps_status(core: CoreState<'_>) -> apps::AppsStatus {
     }
     core.ai
         .apps_host
-        .status(core.ai.net(), &core.ai.settings().apps)
+        .status(core.ai.net(), core.ai.paths(), &core.ai.settings().apps)
 }
 
 /// The end of what the program wrote since its last start.
@@ -84,9 +85,13 @@ pub fn apps_fill_models(core: CoreState<'_>) -> Result<()> {
 }
 
 #[tauri::command(async)]
-pub fn apps_install(core: CoreState<'_>, kind: String) -> Result<u64> {
+pub fn apps_install(core: CoreState<'_>, kind: String, home: String, replace: bool) -> Result<u64> {
     core.ensure_not_updating()?;
     let kind = parse_kind(&kind)?;
+    let folder = apps::chosen_folder(core.ai.paths(), kind, Path::new(&home))?;
+    if !replace && apps::folder_occupied(&folder) {
+        return Err(Error::new("folderNotEmpty").with("path", folder.display()));
+    }
     let core = Arc::clone(core.inner());
     Ok(core.engine.jobs.spawn("install", kind.name(), Lane::Io, {
         let core = Arc::clone(&core);
@@ -97,6 +102,7 @@ pub fn apps_install(core: CoreState<'_>, kind: String) -> Result<u64> {
                 core.ai.net(),
                 core.ai.paths(),
                 kind,
+                &folder,
                 &mut progress,
                 &job.cancel,
             )?;
@@ -136,6 +142,34 @@ pub fn apps_start(core: CoreState<'_>, kind: String) -> Result<()> {
 #[tauri::command(async)]
 pub fn apps_stop(core: CoreState<'_>, kind: String) -> Result<()> {
     core.ai.apps_host.stop(parse_kind(&kind)?)?;
+    let _ = core.app().emit("ai:changed", ());
+    Ok(())
+}
+
+/// Stops a program this section started, then deletes its folder and forgets the card.
+#[tauri::command(async)]
+pub fn apps_remove(core: CoreState<'_>, kind: String) -> Result<()> {
+    let kind = parse_kind(&kind)?;
+    let settings = core.ai.settings();
+    let home = settings.apps.of(kind).home.clone();
+    if home.trim().is_empty() {
+        return Err(Error::new("appMissing"));
+    }
+    // A server this section did not start is left running; the button is off then.
+    // Stopping here covers a start that happened after the page was drawn.
+    match core.ai.apps_host.stop(kind) {
+        Ok(()) => {}
+        Err(error) if error.code == "appNotOurs" => {}
+        Err(error) => return Err(error),
+    }
+    let home_path = Path::new(&home);
+    apps::remove_copy(core.ai.paths(), kind, home_path)?;
+    {
+        let mut settings = core.ai.settings();
+        apps::drop_models_inside(&mut settings.apps.models, home_path);
+        core.ai.set_settings(settings)?;
+    }
+    core.ai.set_app_home(kind, String::new())?;
     let _ = core.app().emit("ai:changed", ());
     Ok(())
 }
@@ -189,6 +223,7 @@ pub fn apps_update(core: CoreState<'_>, kind: String) -> Result<u64> {
             let _ = core.ai.apps_host.stop(kind);
             let settings = core.ai.settings();
             let port = settings.apps.of(kind).port;
+            let home = settings.apps.of(kind).home.clone();
             let info = apps::check_update(core.ai.net(), settings.apps.of(kind), kind)?;
             let mut progress = |done: u64, total: u64| job.progress(done, total, kind.name());
             let installed = apps::install_update(
@@ -196,6 +231,7 @@ pub fn apps_update(core: CoreState<'_>, kind: String) -> Result<u64> {
                 core.ai.paths(),
                 kind,
                 &info,
+                &home,
                 port,
                 &mut progress,
                 &job.cancel,

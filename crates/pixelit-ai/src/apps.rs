@@ -1,6 +1,7 @@
 //! ComfyUI and Forge: where they live, how they are started, and how a copy
-//! this section installed is updated. A folder the user pointed at, and a
-//! package that belongs to Stability Matrix, are never replaced.
+//! this section installed is updated. A folder the user pointed at is replaced
+//! only when they install into it or delete it. A Stability Matrix package is
+//! left in place until they do.
 
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -383,6 +384,8 @@ pub struct AppCard {
     pub state: AppState,
     pub nvidia: bool,
     pub can_install: bool,
+    /// Folder offered when the card has none yet.
+    pub suggested: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -471,11 +474,11 @@ pub struct Host {
 }
 
 impl Host {
-    pub fn status(&self, net: &Net, apps: &LocalApps) -> AppsStatus {
+    pub fn status(&self, net: &Net, paths: &Paths, apps: &LocalApps) -> AppsStatus {
         let stability = detect_stability();
         AppsStatus {
-            comfy: self.card(net, apps, AppKind::Comfy),
-            forge: self.card(net, apps, AppKind::Forge),
+            comfy: self.card(net, paths, apps, AppKind::Comfy),
+            forge: self.card(net, paths, apps, AppKind::Forge),
             models: apps.models.clone(),
             show_nsfw: apps.show_nsfw,
             stability: stability.as_ref().is_some_and(StabilityOffer::found),
@@ -488,7 +491,7 @@ impl Host {
         }
     }
 
-    fn card(&self, net: &Net, apps: &LocalApps, kind: AppKind) -> AppCard {
+    fn card(&self, net: &Net, paths: &Paths, apps: &LocalApps, kind: AppKind) -> AppCard {
         let app = apps.of(kind);
         let state = self.state(net, kind, app);
         let pinned = archive(kind);
@@ -506,6 +509,7 @@ impl Host {
             state,
             nvidia: app.origin == AppOrigin::Ours && pinned.is_some_and(|pinned| pinned.nvidia),
             can_install: pinned.is_some(),
+            suggested: install_folder(paths, kind).display().to_string(),
         }
     }
 
@@ -744,11 +748,12 @@ pub fn install_pinned(
     net: &Net,
     paths: &Paths,
     kind: AppKind,
+    folder: &Path,
     progress: &mut dyn FnMut(u64, u64),
     cancel: &CancelToken,
 ) -> Result<LocalApp> {
     let pinned = archive(kind).ok_or_else(|| Error::new("noArchive").with("id", kind.name()))?;
-    let folder = install_folder(paths, kind);
+    let folder = chosen_folder(paths, kind, folder)?;
     if folder.exists() {
         fs::remove_dir_all(&folder)?;
     }
@@ -800,6 +805,138 @@ pub fn install_folder(paths: &Paths, kind: AppKind) -> PathBuf {
     })
 }
 
+/// The folder an install will use. An empty path means the usual service folder.
+/// A drive root, the user folder, or PixelIt's own data folder is refused.
+pub fn chosen_folder(paths: &Paths, kind: AppKind, folder: &Path) -> Result<PathBuf> {
+    let folder = if folder.as_os_str().is_empty() {
+        install_folder(paths, kind)
+    } else {
+        folder.to_path_buf()
+    };
+    if can_replace(paths, &folder) {
+        Ok(folder)
+    } else {
+        Err(Error::new("badArguments"))
+    }
+}
+
+/// True when the folder exists and holds at least one file or directory.
+pub fn folder_occupied(path: &Path) -> bool {
+    fs::read_dir(path)
+        .ok()
+        .and_then(|mut entries| entries.next())
+        .is_some()
+}
+
+fn can_replace(paths: &Paths, path: &Path) -> bool {
+    path.is_absolute()
+        && path.components().count() >= 3
+        && user_home().is_none_or(|home| !same_path(path, &home))
+        && !reserved(paths, path)
+        && !holds_our_data(paths, path)
+}
+
+fn user_home() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .filter(|path| !path.as_os_str().is_empty())
+}
+
+fn same_path(left: &Path, right: &Path) -> bool {
+    let left = left.canonicalize().unwrap_or_else(|_| left.to_path_buf());
+    let right = right.canonicalize().unwrap_or_else(|_| right.to_path_buf());
+    if cfg!(windows) {
+        left.to_string_lossy()
+            .eq_ignore_ascii_case(&right.to_string_lossy())
+    } else {
+        left == right
+    }
+}
+
+fn reserved(paths: &Paths, path: &Path) -> bool {
+    [
+        paths.root.clone(),
+        paths.components(),
+        paths.logs(),
+        paths.temp(),
+    ]
+    .iter()
+    .any(|item| same_path(path, item))
+}
+
+fn holds_our_data(paths: &Paths, path: &Path) -> bool {
+    let root = paths
+        .root
+        .canonicalize()
+        .unwrap_or_else(|_| paths.root.clone());
+    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    root.starts_with(&path) && !same_path(&root, &path)
+}
+
+/// Deletes the program folder and the logs of its starts.
+pub fn remove_copy(paths: &Paths, kind: AppKind, home: &Path) -> Result<()> {
+    if !can_replace(paths, home) {
+        return Err(Error::new("badArguments"));
+    }
+    if home.exists() {
+        fs::remove_dir_all(home)?;
+    }
+    let log = log_path(paths, kind);
+    if log.is_file() {
+        fs::remove_file(&log)?;
+    }
+    let previous = log.with_extension("prev.log");
+    if previous.is_file() {
+        let _ = fs::remove_file(previous);
+    }
+    Ok(())
+}
+
+/// Drops model folders that lived inside a program folder that was just deleted.
+pub fn drop_models_inside(models: &mut ModelLibrary, home: &Path) {
+    for kind in [
+        ModelKind::Checkpoints,
+        ModelKind::Loras,
+        ModelKind::Vaes,
+        ModelKind::Embeddings,
+        ModelKind::ControlNet,
+        ModelKind::Upscale,
+    ] {
+        models
+            .of_mut(kind)
+            .retain(|folder| !path_inside(Path::new(folder), home));
+    }
+}
+
+fn path_inside(path: &Path, home: &Path) -> bool {
+    let path = loose(path);
+    let home = loose(home);
+    path == home || path.starts_with(&format!("{home}/"))
+}
+
+fn loose(path: &Path) -> String {
+    path.to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase()
+}
+
+fn missing_comfy(home: &Path) -> Error {
+    let main = if let Some(main) = comfy_main(home) {
+        Some(main)
+    } else if is_comfy_data(home) {
+        comfy_desktop_main()
+    } else {
+        None
+    };
+    if main.is_some_and(|path| inside_app(&path)) {
+        Error::new("appPythonMissing")
+    } else {
+        Error::new("appMissing")
+    }
+}
+
 fn unpack_archive(
     archive: &Path,
     folder: &Path,
@@ -821,16 +958,132 @@ fn unpack_archive(
 
 fn install_dmg(archive: &Path, folder: &Path) -> Result<()> {
     let kept = folder.join("ComfyDesktop.dmg");
-    fs::rename(archive, &kept).or_else(|_| fs::copy(archive, &kept).map(|_| ()))?;
+    if archive != kept.as_path() {
+        fs::rename(archive, &kept).or_else(|_| fs::copy(archive, &kept).map(|_| ()))?;
+    }
+    extract_desktop_image(&kept, folder)
+}
+
+/// Copies `ComfyUI.app` out of a disk image and deletes the image. A folder
+/// that already contains the program only drops the image, so Start cannot
+/// open it. A computer that cannot mount the image leaves the file and reports
+/// that the program is missing.
+fn extract_desktop_image(image: &Path, folder: &Path) -> Result<()> {
+    if !image.is_file() {
+        return Ok(());
+    }
+    if comfy_main(folder).is_some() {
+        let _ = fs::remove_file(image);
+        return Ok(());
+    }
     #[cfg(target_os = "macos")]
     {
-        let _ = Command::new("hdiutil")
-            .args(["attach", "-nobrowse", "-readonly"])
-            .arg(&kept)
-            .status();
+        mount_and_copy(image, folder)?;
+        let _ = fs::remove_file(image);
+        if comfy_main(folder).is_none() {
+            return Err(Error::new("badArchive").detail("the program was not in the disk image"));
+        }
+        Ok(())
     }
-    let _ = folder;
-    Ok(())
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = folder;
+        Err(Error::new("appMissing"))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn mount_and_copy(image: &Path, folder: &Path) -> Result<()> {
+    let volume = attach_image(image)?;
+    let copied = copy_app_bundle(&volume, folder);
+    detach_image(&volume);
+    copied
+}
+
+#[cfg(target_os = "macos")]
+fn attach_image(image: &Path) -> Result<PathBuf> {
+    let output = Command::new("hdiutil")
+        .args(["attach", "-nobrowse", "-readonly", "-plist"])
+        .arg(image)
+        .output()
+        .map_err(|error| Error::new("badArchive").detail(error))?;
+    if !output.status.success() {
+        let detail = String::from_utf8_lossy(&output.stderr);
+        return Err(Error::new("badArchive").detail(detail.trim()));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    mount_point_from_plist(&text)
+        .ok_or_else(|| Error::new("badArchive").detail("the disk image did not mount"))
+}
+
+#[cfg(any(test, target_os = "macos"))]
+fn mount_point_from_plist(text: &str) -> Option<PathBuf> {
+    let marker = "<key>mount-point</key>";
+    let after = text.split(marker).nth(1)?;
+    let open = "<string>";
+    let start = after.find(open)? + open.len();
+    let end = after[start..].find("</string>")? + start;
+    let path = after[start..end].trim();
+    if path.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(path))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn detach_image(volume: &Path) {
+    let _ = Command::new("hdiutil")
+        .args(["detach", "-quiet"])
+        .arg(volume)
+        .status();
+}
+
+#[cfg(target_os = "macos")]
+fn copy_app_bundle(volume: &Path, folder: &Path) -> Result<()> {
+    let app = find_app_bundle(volume)
+        .ok_or_else(|| Error::new("badArchive").detail("no application in the disk image"))?;
+    let name = app
+        .file_name()
+        .ok_or_else(|| Error::new("badArchive").detail("no application in the disk image"))?;
+    let dest = folder.join(name);
+    if dest.exists() {
+        fs::remove_dir_all(&dest)?;
+    }
+    let status = Command::new("ditto")
+        .arg(&app)
+        .arg(&dest)
+        .status()
+        .map_err(|error| Error::new("badArchive").detail(error))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::new("badArchive").detail("the application could not be copied"))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn find_app_bundle(folder: &Path) -> Option<PathBuf> {
+    fn walk(folder: &Path, depth: usize) -> Option<PathBuf> {
+        if depth == 0 || !folder.is_dir() {
+            return None;
+        }
+        let mut nested = Vec::new();
+        for entry in fs::read_dir(folder).ok()?.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|ext| ext.to_str()) == Some("app") && path.is_dir() {
+                return Some(path);
+            }
+            if path.is_dir() {
+                nested.push(path);
+            }
+        }
+        if depth == 1 {
+            return None;
+        }
+        nested.into_iter().find_map(|path| walk(&path, depth - 1))
+    }
+    walk(folder, 2)
 }
 
 struct ComfyLaunch {
@@ -960,10 +1213,93 @@ fn venv_python(home: &Path) -> Option<PathBuf> {
         home.join(".venv").join("bin").join("python"),
         home.join(".venv").join("bin").join("python3"),
         home.join("venv").join("Scripts").join("python.exe"),
+        home.join("venv").join("bin").join("python"),
+        home.join("venv").join("bin").join("python3"),
         home.join("python_embeded").join("python.exe"),
     ]
     .into_iter()
     .find(|path| path.is_file())
+}
+
+fn inside_app(path: &Path) -> bool {
+    path.components().any(|component| {
+        component.as_os_str().to_str().is_some_and(|name| {
+            Path::new(name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("app"))
+        })
+    })
+}
+
+/// Python shipped inside a `.app`, preferring a virtualenv over a loose binary.
+fn bundled_python(main: &Path) -> Option<PathBuf> {
+    let root = main
+        .ancestors()
+        .find(|path| path.extension().and_then(|ext| ext.to_str()) == Some("app"))?;
+    let mut best: Option<(u8, usize, PathBuf)> = None;
+    collect_python(root, 0, &mut best);
+    best.map(|(_, _, path)| path)
+}
+
+fn collect_python(folder: &Path, depth: usize, best: &mut Option<(u8, usize, PathBuf)>) {
+    if depth > 8 || !folder.is_dir() {
+        return;
+    }
+    let skipped = folder
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            matches!(
+                name,
+                "site-packages"
+                    | "node_modules"
+                    | "models"
+                    | "custom_nodes"
+                    | "__pycache__"
+                    | "input"
+                    | "output"
+                    | "temp"
+                    | "user"
+                    | ".git"
+            )
+        });
+    if skipped {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_python(&path, depth + 1, best);
+            continue;
+        }
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !matches!(name.as_ref(), "python" | "python3" | "python.exe") {
+            continue;
+        }
+        let text = path.to_string_lossy().to_ascii_lowercase();
+        let rank = if text.contains(".venv") || text.contains("/venv/") || text.contains("\\venv\\")
+        {
+            0
+        } else if text.contains("python") {
+            1
+        } else {
+            2
+        };
+        let len = text.len();
+        let replace = match best {
+            None => true,
+            Some((old_rank, old_len, _)) => {
+                rank < *old_rank || (rank == *old_rank && len < *old_len)
+            }
+        };
+        if replace {
+            *best = Some((rank, len, path));
+        }
+    }
 }
 
 fn resolve_comfy(home: &Path) -> Option<ComfyLaunch> {
@@ -982,16 +1318,21 @@ fn resolve_comfy_at(home: &Path, desktop: Option<PathBuf>) -> Option<ComfyLaunch
     } else {
         return None;
     };
-    let python = venv_python(home)
-        .or_else(|| main.parent().and_then(venv_python))
-        .or_else(|| python_near(&main))
-        .unwrap_or_else(|| {
-            PathBuf::from(if cfg!(windows) {
-                "python.exe"
-            } else {
-                "python"
-            })
-        });
+    let python = main
+        .parent()
+        .and_then(venv_python)
+        .or_else(|| bundled_python(&main))
+        .or_else(|| venv_python(home))
+        .or_else(|| python_near(&main));
+    let python = match python {
+        Some(path) => path,
+        None if inside_app(&main) => return None,
+        None => PathBuf::from(if cfg!(windows) {
+            "python.exe"
+        } else {
+            "python"
+        }),
+    };
     let front_end = shipped_front_end(&main);
     Some(ComfyLaunch {
         main,
@@ -1232,17 +1573,12 @@ fn launch_command(
 ) -> Result<Command> {
     match kind {
         AppKind::Comfy => {
-            if home.join("ComfyDesktop.dmg").is_file() {
-                let mut command = Command::new(if cfg!(windows) {
-                    "explorer.exe"
-                } else {
-                    "open"
-                });
-                command.arg(home.join("ComfyDesktop.dmg"));
-                return Ok(command);
-            }
-            let launch = resolve_comfy(home).ok_or_else(|| Error::new("appMissing"))?;
+            extract_desktop_image(&home.join("ComfyDesktop.dmg"), home)?;
+            let launch = resolve_comfy(home).ok_or_else(|| missing_comfy(home))?;
             let yaml = paths.components().join("comfy-paths.yaml");
+            if let Some(parent) = yaml.parent() {
+                fs::create_dir_all(parent)?;
+            }
             fs::write(&yaml, comfy_paths_yaml(models))?;
             let mut command = Command::new(&launch.python);
             command
@@ -1357,6 +1693,7 @@ pub fn install_update(
     paths: &Paths,
     kind: AppKind,
     info: &UpdateInfo,
+    home: &str,
     port: u16,
     progress: &mut dyn FnMut(u64, u64),
     cancel: &CancelToken,
@@ -1364,7 +1701,7 @@ pub fn install_update(
     if !info.owned || info.url.is_empty() {
         return Err(Error::new("noArchive").with("id", kind.name()));
     }
-    let folder = install_folder(paths, kind);
+    let folder = chosen_folder(paths, kind, Path::new(home))?;
     if folder.exists() {
         fs::remove_dir_all(&folder)?;
     }
@@ -1795,5 +2132,154 @@ mod tests {
         fs::write(comfy.join("main.py"), "#").unwrap();
         fs::write(comfy.join("folder_paths.py"), "#").unwrap();
         assert_eq!(comfy_main(root.path()), Some(comfy.join("main.py")));
+    }
+
+    fn desktop_tree(home: &Path, python: bool) -> PathBuf {
+        let code = home
+            .join("ComfyUI.app")
+            .join("Contents")
+            .join("Resources")
+            .join("ComfyUI");
+        fs::create_dir_all(&code).unwrap();
+        fs::write(code.join("main.py"), b"#").unwrap();
+        fs::write(code.join("folder_paths.py"), b"#").unwrap();
+        let name = if cfg!(windows) {
+            "python.exe"
+        } else {
+            "python3"
+        };
+        let binary = code.parent().unwrap().join("python").join("bin").join(name);
+        if python {
+            fs::create_dir_all(binary.parent().unwrap()).unwrap();
+            fs::write(&binary, b"").unwrap();
+        }
+        binary
+    }
+
+    #[test]
+    fn a_desktop_bundle_starts_as_a_service() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("apps").join("comfy");
+        let python = desktop_tree(&home, true);
+        fs::write(home.join("ComfyDesktop.dmg"), b"left over").unwrap();
+        let paths = Paths::at(root.path());
+        let command = launch_command(
+            AppKind::Comfy,
+            &home,
+            8188,
+            &paths,
+            &ModelLibrary::default(),
+        )
+        .unwrap();
+        assert_eq!(command.get_program(), python.as_os_str());
+        let args: Vec<String> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert!(args.iter().any(|arg| arg.ends_with("main.py")));
+        assert!(args.contains(&String::from("--listen")));
+        assert!(args.contains(&String::from("127.0.0.1")));
+        assert!(args.contains(&String::from("--port")));
+        assert!(args.contains(&String::from("8188")));
+        assert_ne!(command.get_program(), "open");
+        assert!(!home.join("ComfyDesktop.dmg").exists());
+    }
+
+    #[test]
+    fn a_bundle_without_its_python_is_refused() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("apps").join("comfy");
+        let _ = desktop_tree(&home, false);
+        let paths = Paths::at(root.path());
+        let error = launch_command(
+            AppKind::Comfy,
+            &home,
+            8188,
+            &paths,
+            &ModelLibrary::default(),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "appPythonMissing");
+    }
+
+    #[test]
+    fn a_disk_image_alone_is_not_started_as_a_service() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("apps").join("comfy");
+        fs::create_dir_all(&home).unwrap();
+        fs::write(home.join("ComfyDesktop.dmg"), b"not an image").unwrap();
+        assert!(program_found(AppKind::Comfy, &home));
+        let paths = Paths::at(root.path());
+        let error = launch_command(
+            AppKind::Comfy,
+            &home,
+            8188,
+            &paths,
+            &ModelLibrary::default(),
+        )
+        .unwrap_err();
+        assert!(error.code == "appMissing" || error.code == "badArchive");
+    }
+
+    #[test]
+    fn a_mount_point_is_read_from_the_disk_image_list() {
+        let text = "<key>mount-point</key>\n<string>/Volumes/ComfyUI Desktop</string>";
+        assert_eq!(
+            mount_point_from_plist(text),
+            Some(PathBuf::from("/Volumes/ComfyUI Desktop"))
+        );
+        assert!(mount_point_from_plist("<plist></plist>").is_none());
+    }
+
+    #[test]
+    fn an_empty_choice_uses_the_service_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = Paths::at(root.path());
+        let folder = chosen_folder(&paths, AppKind::Comfy, Path::new("")).unwrap();
+        assert_eq!(folder, paths.components().join("comfyui"));
+        let error = chosen_folder(&paths, AppKind::Comfy, Path::new("comfy")).unwrap_err();
+        assert_eq!(error.code, "badArguments");
+    }
+
+    #[test]
+    fn an_empty_folder_does_not_need_replacing() {
+        let root = tempfile::tempdir().unwrap();
+        let empty = root.path().join("empty");
+        fs::create_dir_all(&empty).unwrap();
+        assert!(!folder_occupied(&empty));
+        fs::write(empty.join("file"), b"x").unwrap();
+        assert!(folder_occupied(&empty));
+        assert!(!folder_occupied(&root.path().join("missing")));
+    }
+
+    #[test]
+    fn removing_a_copy_deletes_its_folder_and_its_log() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = Paths::at(root.path().join("data"));
+        let home = root.path().join("outside").join("ComfyUI");
+        fs::create_dir_all(&home).unwrap();
+        fs::write(home.join("main.py"), b"#").unwrap();
+        fs::create_dir_all(paths.logs()).unwrap();
+        let log = log_path(&paths, AppKind::Comfy);
+        fs::write(&log, b"hello").unwrap();
+        fs::write(log.with_extension("prev.log"), b"old").unwrap();
+        let mut models = ModelLibrary {
+            checkpoints: vec![home
+                .join("models")
+                .join("checkpoints")
+                .display()
+                .to_string()],
+            loras: vec![String::from("D:/kept")],
+            ..ModelLibrary::default()
+        };
+        drop_models_inside(&mut models, &home);
+        assert!(models.checkpoints.is_empty());
+        assert_eq!(models.loras, vec![String::from("D:/kept")]);
+        remove_copy(&paths, AppKind::Comfy, &home).unwrap();
+        assert!(!home.exists());
+        assert!(!log.exists());
+        assert!(!log.with_extension("prev.log").exists());
+        let error = remove_copy(&paths, AppKind::Comfy, root.path()).unwrap_err();
+        assert_eq!(error.code, "badArguments");
     }
 }

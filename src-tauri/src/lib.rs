@@ -175,6 +175,7 @@ fn run_window() -> i32 {
             commands::apps::apps_use_stability,
             commands::apps::apps_fill_models,
             commands::apps::apps_install,
+            commands::apps::apps_remove,
             commands::apps::apps_start,
             commands::apps::apps_stop,
             commands::apps::apps_open,
