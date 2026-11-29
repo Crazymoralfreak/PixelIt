@@ -58,9 +58,8 @@ mod tests {
             0xff, 0xd8, 0xff, 0xe1, 0x0a, 0x3a, 0x55, 0x03, 0xff, 0x0a, 0x3a, 0x55, 0xff, 0xfd,
         ];
         let started = Instant::now();
-        let error = match decode(&bytes, &DecodeOptions::default()) {
-            Err(error) => error,
-            Ok(_) => panic!("a clipped JPEG is not a camera raw file"),
+        let Err(error) = decode(&bytes, &DecodeOptions::default()) else {
+            panic!("a clipped JPEG is not a camera raw file");
         };
         assert_eq!(error.code, "badFile");
         assert!(started.elapsed() < Duration::from_secs(2));
