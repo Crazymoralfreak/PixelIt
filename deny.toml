@@ -34,6 +34,8 @@ allow = [
   # Weak copyleft per file: changes to those files are published, the rest of
   # the program keeps its own licence.
   "MPL-2.0",
+  # The Mozilla certificate list rustls uses. It is a permissive data licence.
+  "CDLA-Permissive-2.0",
 ]
 exceptions = [
   # The RAW decoder. LGPL lets a program of another licence use the library

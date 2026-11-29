@@ -2962,9 +2962,10 @@ mod tests {
                 Err(error) => last = error.to_string(),
             }
         }
-        if !downloaded {
-            panic!("could not download the pinned ComfyUI archive: {last}");
-        }
+        assert!(
+            downloaded,
+            "could not download the pinned ComfyUI archive: {last}"
+        );
         let folder = root.path().join("install");
         fs::create_dir_all(&folder).unwrap();
         unpack_archive(&archive, &folder, COMFY_MAC.extension, &cancel)
