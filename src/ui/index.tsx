@@ -30,6 +30,28 @@ export function Button({ variant = "default", small, className, type, ...rest }:
   );
 }
 
+/** A square button whose meaning is the tooltip and the accessible name. */
+export function IconButton({
+  label,
+  variant = "default",
+  className,
+  type,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; variant?: ButtonVariant }) {
+  return (
+    <button
+      type={type ?? "button"}
+      className={cx("btn", "btn-icon", variant !== "default" && `btn-${variant}`, className)}
+      aria-label={label}
+      data-tip={label}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
 interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> {
   value: string;
   onChange: (value: string) => void;

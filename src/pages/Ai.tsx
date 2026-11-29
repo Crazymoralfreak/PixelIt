@@ -37,6 +37,28 @@ import {
 import { AppsTab } from "./ai/Apps";
 import { McpTab } from "./ai/Mcp";
 
+/** OpenAI-compatible hosts. Choosing one fills the address; the field stays editable. */
+const ENDPOINT_PRESETS = [
+  { id: "openai", url: "https://api.openai.com/v1" },
+  { id: "openrouter", url: "https://openrouter.ai/api/v1" },
+  { id: "groq", url: "https://api.groq.com/openai/v1" },
+  { id: "together", url: "https://api.together.ai/v1" },
+  { id: "fireworks", url: "https://api.fireworks.ai/inference/v1" },
+  { id: "xai", url: "https://api.x.ai/v1" },
+  { id: "mistral", url: "https://api.mistral.ai/v1" },
+  { id: "gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" },
+  { id: "deepseek", url: "https://api.deepseek.com" },
+  { id: "deepinfra", url: "https://api.deepinfra.com/v1/openai" },
+  { id: "novita", url: "https://api.novita.ai/openai" },
+  { id: "ollama", url: "http://127.0.0.1:11434/v1" },
+  { id: "lmstudio", url: "http://127.0.0.1:1234/v1" },
+] as const;
+
+function presetId(url: string): (typeof ENDPOINT_PRESETS)[number]["id"] | "" {
+  const normal = url.trim().replace(/\/+$/, "").toLowerCase();
+  return ENDPOINT_PRESETS.find((item) => item.url.toLowerCase() === normal)?.id ?? "";
+}
+
 const KINDS: readonly ComponentKind[] = [
   "runtime",
   "background",
@@ -248,7 +270,7 @@ interface EndpointFieldsProps {
 }
 
 function EndpointFields({ value, onChange, onAllowCloud }: EndpointFieldsProps) {
-  const { t } = useT();
+  const { t, td } = useT();
   const { showError } = useApp();
   const [models, setModels] = useState<string[]>([]);
   const [listing, setListing] = useState(false);
@@ -283,6 +305,24 @@ function EndpointFields({ value, onChange, onAllowCloud }: EndpointFieldsProps) 
 
   return (
     <>
+      <Field label={t("ai.service")} hint={t("ai.serviceHint")}>
+        <Select
+          value={presetId(value.url)}
+          options={[
+            { value: "", label: t("ai.presetCustom") },
+            ...ENDPOINT_PRESETS.map((preset) => ({
+              value: preset.id,
+              label: td(`ai.preset.${preset.id}`),
+            })),
+          ]}
+          onChange={(id) => {
+            const preset = ENDPOINT_PRESETS.find((item) => item.id === id);
+            if (preset) {
+              onChange({ ...value, url: preset.url });
+            }
+          }}
+        />
+      </Field>
       <Field label={t("ai.url")} hint={t("ai.urlHint")}>
         <TextInput
           value={value.url}

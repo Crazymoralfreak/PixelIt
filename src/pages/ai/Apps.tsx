@@ -21,7 +21,8 @@ import type {
   SearchSource,
   UpdateInfo,
 } from "../../types";
-import { Button, Checkbox, Field, Modal, Progress, Section, Segmented, Select, Tag, TextInput, cx } from "../../ui";
+import { Button, Checkbox, Field, IconButton, Modal, Progress, Section, Segmented, Select, Tag, TextInput, cx } from "../../ui";
+import { ClearIcon, CopyIcon, DownloadIcon, FileIcon, LayersIcon, OpenIcon, PlayIcon, RefreshIcon, StopIcon, TrashIcon } from "../../ui/icons";
 
 type ResultView = "list" | "grid";
 type SortId = "downloads" | "rating" | "newest";
@@ -355,8 +356,8 @@ function LogPanel({
           <span>{t("ai.apps.log")}</span>
           {!open && last ? <span className="app-log-last">{last}</span> : null}
         </button>
-        <Button
-          small
+        <IconButton
+          label={t("common.copy")}
           disabled={!text}
           onClick={() => {
             void copyText(text).then((copied) => {
@@ -366,19 +367,19 @@ function LogPanel({
             });
           }}
         >
-          {t("common.copy")}
-        </Button>
-        <Button
-          small
+          <CopyIcon />
+        </IconButton>
+        <IconButton
+          label={t("common.clear")}
           disabled={!log || log.bytes === 0}
           onClick={() => {
             api.appsLogClear(kind).then(load).catch(showError);
           }}
         >
-          {t("common.clear")}
-        </Button>
-        <Button
-          small
+          <ClearIcon />
+        </IconButton>
+        <IconButton
+          label={t("ai.apps.logFile")}
           disabled={!log?.path}
           onClick={() => {
             if (log?.path) {
@@ -386,8 +387,8 @@ function LogPanel({
             }
           }}
         >
-          {t("ai.apps.logFile")}
-        </Button>
+          <FileIcon />
+        </IconButton>
       </div>
       {open ? (
         <>
@@ -429,6 +430,7 @@ function ProgramCard({
   const { jobs, showError, confirm } = useApp();
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [logOpen, setLogOpen] = useState(card.state === "running");
+  const [warnRemove, setWarnRemove] = useState(false);
   const job = jobFor(jobs, card.kind);
   const stabilityHome = card.kind === "comfy" ? status.stabilityComfy : status.stabilityForge;
 
@@ -465,27 +467,27 @@ function ProgramCard({
       .catch(showError);
   };
 
-  const remove = () => {
-    const text =
-      card.origin === "ours"
-        ? t("ai.apps.removeOurs", { path: card.home })
-        : t("ai.apps.removeForeign", { path: card.home });
+  const removeText =
+    card.origin === "ours"
+      ? t("ai.apps.removeOurs", { path: card.home })
+      : t("ai.apps.removeForeign", { path: card.home });
+
+  const askRemove = () => {
     const stopFirst = card.state === "running" ? api.appsStop(card.kind) : Promise.resolve();
     stopFirst
-      .then(() =>
-        confirm({
-          title: t("ai.apps.removeTitle"),
-          text,
-          confirmLabel: t("ai.apps.remove"),
-          danger: true,
-        }),
-      )
-      .then((agreed) => {
-        if (!agreed) {
-          onChanged();
-          return undefined;
-        }
-        return api.appsRemove(card.kind).then(onChanged);
+      .then(() => {
+        onChanged();
+        setWarnRemove(true);
+      })
+      .catch(showError);
+  };
+
+  const confirmRemove = () => {
+    api
+      .appsRemove(card.kind)
+      .then(() => {
+        setWarnRemove(false);
+        onChanged();
       })
       .catch(showError);
   };
@@ -515,60 +517,82 @@ function ProgramCard({
           {update && !update.owned ? <div className="tool-text">{t("ai.apps.foreignUpdate")}</div> : null}
           {job ? <JobRow job={job} /> : null}
         </div>
-        <Button small disabled={!card.canInstall || Boolean(job)} onClick={install}>
-          {t("ai.apps.install")}
-        </Button>
         <PathField
+          icon
           kind="folder"
           value={card.home}
           onChange={(home) => run(() => api.appsSetHome(card.kind, home))}
         />
-        {status.stability && stabilityHome ? (
-          <Button small onClick={() => run(() => api.appsUseStability(card.kind))}>
-            {t("ai.apps.useStability")}
-          </Button>
-        ) : null}
-        <Button
-          small
-          disabled={card.state === "missing" || card.state === "running" || card.state === "foreign"}
-          onClick={() => {
-            setLogOpen(true);
-            run(() => api.appsStart(card.kind));
-          }}
-        >
-          {t("ai.apps.start")}
-        </Button>
-        <Button small disabled={card.state !== "running"} onClick={() => run(() => api.appsStop(card.kind))}>
-          {t("ai.apps.stop")}
-        </Button>
-        <Button
-          small
-          variant="danger"
-          disabled={!card.home || card.state === "foreign" || Boolean(job)}
-          onClick={remove}
-        >
-          {t("ai.apps.remove")}
-        </Button>
-        <Button small disabled={card.state === "missing"} onClick={() => api.appsOpen(card.kind).catch(showError)}>
-          {t("ai.apps.open")}
-        </Button>
-        <Button
-          small
-          onClick={() => {
-            api
-              .appsCheckUpdate(card.kind)
-              .then(setUpdate)
-              .catch(showError);
-          }}
-        >
-          {t("ai.apps.checkUpdates")}
-        </Button>
-        {update?.newer ? (
-          <Button small variant="primary" disabled={Boolean(job)} onClick={() => run(() => api.appsUpdate(card.kind))}>
-            {t("ai.apps.update")}
-          </Button>
-        ) : null}
+        <span className="icon-actions">
+          <IconButton label={t("ai.apps.install")} disabled={!card.canInstall || Boolean(job)} onClick={install}>
+            <DownloadIcon />
+          </IconButton>
+          {status.stability && stabilityHome ? (
+            <IconButton label={t("ai.apps.useStability")} onClick={() => run(() => api.appsUseStability(card.kind))}>
+              <LayersIcon />
+            </IconButton>
+          ) : null}
+          <IconButton
+            label={t("ai.apps.start")}
+            disabled={card.state === "missing" || card.state === "running" || card.state === "foreign"}
+            onClick={() => {
+              setLogOpen(true);
+              run(() => api.appsStart(card.kind));
+            }}
+          >
+            <PlayIcon />
+          </IconButton>
+          <IconButton label={t("ai.apps.stop")} disabled={card.state !== "running"} onClick={() => run(() => api.appsStop(card.kind))}>
+            <StopIcon />
+          </IconButton>
+          <IconButton
+            label={t("ai.apps.remove")}
+            variant="danger"
+            disabled={!card.home || card.state === "foreign" || Boolean(job) || warnRemove}
+            onClick={askRemove}
+          >
+            <TrashIcon />
+          </IconButton>
+          <IconButton label={t("ai.apps.open")} disabled={card.state === "missing"} onClick={() => api.appsOpen(card.kind).catch(showError)}>
+            <OpenIcon />
+          </IconButton>
+          <IconButton
+            label={t("ai.apps.checkUpdates")}
+            onClick={() => {
+              api
+                .appsCheckUpdate(card.kind)
+                .then(setUpdate)
+                .catch(showError);
+            }}
+          >
+            <RefreshIcon />
+          </IconButton>
+          {update?.newer ? (
+            <IconButton label={t("ai.apps.update")} variant="primary" disabled={Boolean(job)} onClick={() => run(() => api.appsUpdate(card.kind))}>
+              <DownloadIcon />
+            </IconButton>
+          ) : null}
+        </span>
       </div>
+      {warnRemove ? (
+        <div className="app-warn" role="alert">
+          <p className="app-warn-text">
+            <strong>{t("ai.apps.removeTitle")}</strong> {removeText}
+          </p>
+          <Button
+            small
+            onClick={() => {
+              setWarnRemove(false);
+              onChanged();
+            }}
+          >
+            {t("common.cancel")}
+          </Button>
+          <Button small variant="danger" onClick={confirmRemove}>
+            {t("ai.apps.remove")}
+          </Button>
+        </div>
+      ) : null}
       {card.home ? (
         <LogPanel
           kind={card.kind}

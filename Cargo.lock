@@ -4874,6 +4874,7 @@ version = "0.0.4"
 dependencies = [
  "base64 0.22.1",
  "fastrand",
+ "flate2",
  "native-tls",
  "pixelit-codecs",
  "pixelit-core",
@@ -4882,6 +4883,7 @@ dependencies = [
  "serde_json",
  "sevenz-rust2",
  "sha2 0.11.1",
+ "tar",
  "tempfile",
  "tracing",
  "tungstenite",

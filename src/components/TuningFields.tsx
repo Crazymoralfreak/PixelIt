@@ -145,15 +145,17 @@ export function TuningFields({
               <span className="lora-name" title={lora.name}>
                 {modelTitle(lora.name)}
               </span>
-              <Slider value={lora.weight} min={-1} max={2} step={0.05} reset={1} onChange={(weight) => setLora(index, { weight })} />
-              <Button
-                small
-                title={t("common.remove")}
-                aria-label={t("common.remove")}
-                onClick={() => onChange({ ...tuning, loras: tuning.loras.filter((_, at) => at !== index) })}
-              >
-                ×
-              </Button>
+              <span className="lora-adjust">
+                <Slider value={lora.weight} min={-1} max={2} step={0.05} reset={1} onChange={(weight) => setLora(index, { weight })} />
+                <Button
+                  small
+                  title={t("common.remove")}
+                  aria-label={t("common.remove")}
+                  onClick={() => onChange({ ...tuning, loras: tuning.loras.filter((_, at) => at !== index) })}
+                >
+                  ×
+                </Button>
+              </span>
             </div>
           ))}
           {tuning.loras.length < MAX_LORAS ? (
@@ -181,15 +183,17 @@ export function TuningFields({
                 options={sides}
                 onChange={(side) => setEmbedding(index, { negative: side === "negative" })}
               />
-              <Slider value={embedding.weight} min={0.1} max={2} step={0.05} reset={1} onChange={(weight) => setEmbedding(index, { weight })} />
-              <Button
-                small
-                title={t("common.remove")}
-                aria-label={t("common.remove")}
-                onClick={() => onChange({ ...tuning, embeddings: tuning.embeddings.filter((_, at) => at !== index) })}
-              >
-                ×
-              </Button>
+              <span className="lora-adjust">
+                <Slider value={embedding.weight} min={0.1} max={2} step={0.05} reset={1} onChange={(weight) => setEmbedding(index, { weight })} />
+                <Button
+                  small
+                  title={t("common.remove")}
+                  aria-label={t("common.remove")}
+                  onClick={() => onChange({ ...tuning, embeddings: tuning.embeddings.filter((_, at) => at !== index) })}
+                >
+                  ×
+                </Button>
+              </span>
             </div>
           ))}
           {tuning.embeddings.length < MAX_EMBEDDINGS ? (

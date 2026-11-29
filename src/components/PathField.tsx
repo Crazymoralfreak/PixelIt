@@ -2,7 +2,8 @@
 
 import { api } from "../api";
 import { useT } from "../i18n";
-import { Button, TextInput } from "../ui";
+import { Button, IconButton, TextInput } from "../ui";
+import { FolderIcon } from "../ui/icons";
 
 interface PathFieldProps {
   value: string;
@@ -13,9 +14,11 @@ interface PathFieldProps {
   filter?: { name: string; extensions: string[] };
   placeholder?: string;
   disabled?: boolean;
+  /** The browse control is an icon with a tooltip. */
+  icon?: boolean;
 }
 
-export function PathField({ value, onChange, kind, filter, placeholder, disabled }: PathFieldProps) {
+export function PathField({ value, onChange, kind, filter, placeholder, disabled, icon }: PathFieldProps) {
   const { t } = useT();
 
   const browse = async () => {
@@ -43,9 +46,15 @@ export function PathField({ value, onChange, kind, filter, placeholder, disabled
   return (
     <span className="path-field">
       <TextInput value={value} onChange={onChange} wide placeholder={placeholder} disabled={disabled} />
-      <Button onClick={() => void browse()} disabled={disabled}>
-        {t("common.browse")}
-      </Button>
+      {icon ? (
+        <IconButton label={t("common.browse")} onClick={() => void browse()} disabled={disabled}>
+          <FolderIcon />
+        </IconButton>
+      ) : (
+        <Button onClick={() => void browse()} disabled={disabled}>
+          {t("common.browse")}
+        </Button>
+      )}
     </span>
   );
 }

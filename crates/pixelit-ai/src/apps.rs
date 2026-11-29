@@ -3,13 +3,15 @@
 //! only when they install into it or delete it. A Stability Matrix package is
 //! left in place until they do.
 
-use std::fs::{self, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read, Seek, SeekFrom, Write};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -33,14 +35,17 @@ const MAX_UNPACKED: u64 = 16 * 1024 * 1024 * 1024;
 const COMFY_REPO: &str = "https://api.github.com/repos/Comfy-Org/ComfyUI/releases/latest";
 const FORGE_REPO: &str =
     "https://api.github.com/repos/lllyasviel/stable-diffusion-webui-forge/releases/latest";
-const DESKTOP_REPO: &str = "https://api.github.com/repos/Comfy-Org/desktop/releases/latest";
+/// The Mac program is this catalog's `mac-mps` archive, not the desktop disk image.
+const STANDALONE_CATALOG: &str =
+    "https://desktop-assets.comfy.org/standalone-environments/latest.json";
+const STANDALONE_BASE: &str = "https://desktop-assets.comfy.org/standalone-environments";
 
 struct Pinned {
     release: &'static str,
     url: &'static str,
     bytes: u64,
     sha256: &'static str,
-    /// `7z` is unpacked. `dmg` is the macOS disk image.
+    /// `7z` is unpacked. `tar.gz` is the Mac standalone environment. `dmg` is a disk image.
     extension: &'static str,
     nvidia: bool,
 }
@@ -54,14 +59,16 @@ const COMFY_WINDOWS: Pinned = Pinned {
     nvidia: true,
 };
 
-// Filled from the publisher's file when the hash is known. An empty hash
-// means this build is not offered.
+// The published disk image is Comfy Desktop: an Electron shell with a bootstrap
+// Python and no ComfyUI. The server is the standalone environment, which ships
+// `ComfyUI/main.py` beside `standalone-env/bin/python3`. Hash of the file at
+// desktop-assets.comfy.org on 2026-11-29.
 const COMFY_MAC: Pinned = Pinned {
-    release: "v0.9.4",
-    url: "https://dl.todesktop.com/241130tqe9q3y/mac/dmg/arm64",
-    bytes: 224_726_237,
-    sha256: "21bd5f10d9692d7eb4a16240e9ab463b321a5fe5dff631e9fb4a43b22b4cbca3",
-    extension: "dmg",
+    release: "v0.42.1-env1",
+    url: "https://desktop-assets.comfy.org/standalone-environments/mac-mps/v0.42.1-env1/comfyui-standalone-mac-mps-v0.42.1-env1.tar.gz",
+    bytes: 810_109_512,
+    sha256: "38c6647f558d739083d4a400ab261b7fbaf548b869f9820acb026b0899cb7ecb",
+    extension: "tar.gz",
     nvidia: false,
 };
 
@@ -775,7 +782,13 @@ pub fn install_pinned(
     )?;
     unpack_archive(&archive_path, &folder, pinned.extension, cancel)?;
     let _ = fs::remove_file(&archive_path);
-    if launch_of(kind, &folder).is_none() && !folder.join("ComfyDesktop.dmg").is_file() {
+    let ready = match kind {
+        AppKind::Comfy => {
+            comfy_main(&folder).is_some() || folder.join("ComfyDesktop.dmg").is_file()
+        }
+        AppKind::Forge => launch_of(kind, &folder).is_some(),
+    };
+    if !ready {
         return Err(Error::new("badArchive").detail("the program was not in the archive"));
     }
     let mut app = LocalApp {
@@ -930,8 +943,14 @@ fn missing_comfy(home: &Path) -> Error {
     } else {
         None
     };
-    if main.is_some_and(|path| inside_app(&path)) {
+    if main.as_ref().is_some_and(|path| inside_app(path))
+        || main
+            .as_ref()
+            .is_some_and(|path| standalone_env_present(home, path))
+    {
         Error::new("appPythonMissing")
+    } else if contains_app(home) {
+        Error::new("desktopShell")
     } else {
         Error::new("appMissing")
     }
@@ -950,10 +969,174 @@ fn unpack_archive(
             sevenz_rust2::decompress_file_with_limits(archive, folder, limits)
                 .map_err(|error| Error::new("badArchive").detail(error))?;
         }
+        "tar.gz" => unpack_tar_gz(archive, folder, cancel)?,
         "dmg" => install_dmg(archive, folder)?,
         _ => return Err(Error::new("badArchive").detail(extension)),
     }
     Ok(())
+}
+
+/// Unpacks a `.tar.gz`. Paths that leave `folder` are refused. A symlink is
+/// recreated when the system allows it, and otherwise the target file is copied,
+/// so `bin/python3` still runs where symlinks cannot be created. The executable
+/// bit is kept: the interpreter is shipped as mode `0755`.
+fn unpack_tar_gz(archive: &Path, folder: &Path, cancel: &CancelToken) -> Result<()> {
+    let file = File::open(archive).map_err(|error| Error::new("badArchive").detail(error))?;
+    let decoder = flate2::read::GzDecoder::new(file);
+    let mut archive = tar::Archive::new(decoder);
+    let entries = archive
+        .entries()
+        .map_err(|error| Error::new("badArchive").detail(error))?;
+    let mut total = 0u64;
+    let mut links = Vec::new();
+    for entry in entries {
+        cancel.check()?;
+        let entry = entry.map_err(|error| Error::new("badArchive").detail(error))?;
+        let relative = entry
+            .path()
+            .map_err(|error| Error::new("badArchive").detail(error))?
+            .to_path_buf();
+        let Some(dest) = safe_join(folder, &relative) else {
+            return Err(
+                Error::new("badArchive").detail("the archive contains a path outside its folder")
+            );
+        };
+        if relative.as_os_str().is_empty() {
+            continue;
+        }
+        match entry.header().entry_type() {
+            tar::EntryType::Directory => {
+                fs::create_dir_all(&dest)
+                    .map_err(|error| Error::new("badArchive").detail(error))?;
+            }
+            tar::EntryType::Regular | tar::EntryType::Continuous => {
+                let size = entry.size();
+                total = total.saturating_add(size);
+                if total > MAX_UNPACKED {
+                    return Err(
+                        Error::new("badArchive").detail("the archive is larger than expected")
+                    );
+                }
+                if let Some(parent) = dest.parent() {
+                    fs::create_dir_all(parent)
+                        .map_err(|error| Error::new("badArchive").detail(error))?;
+                }
+                let mode = entry.header().mode().unwrap_or(0o644) & 0o777;
+                let mut out =
+                    File::create(&dest).map_err(|error| Error::new("badArchive").detail(error))?;
+                let copied = io::copy(&mut entry.take(size), &mut out)
+                    .map_err(|error| Error::new("badArchive").detail(error))?;
+                if copied != size {
+                    return Err(Error::new("badArchive").detail("the archive ended early"));
+                }
+                apply_mode(&dest, mode)?;
+            }
+            tar::EntryType::Symlink => {
+                let link = entry
+                    .link_name()
+                    .map_err(|error| Error::new("badArchive").detail(error))?
+                    .ok_or_else(|| {
+                        Error::new("badArchive").detail("a link in the archive has no target")
+                    })?
+                    .to_path_buf();
+                let Some(source) = link_inside(folder, &dest, &link) else {
+                    return Err(Error::new("badArchive")
+                        .detail("a link in the archive points outside its folder"));
+                };
+                links.push((dest, link, source));
+            }
+            other => {
+                return Err(Error::new("badArchive").detail(format!(
+                    "the archive contains an unexpected entry: {other:?}"
+                )));
+            }
+        }
+    }
+    for (dest, link, source) in links {
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).map_err(|error| Error::new("badArchive").detail(error))?;
+        }
+        if place_link(&dest, &link).is_ok() {
+            continue;
+        }
+        if source.is_file() {
+            fs::copy(&source, &dest).map_err(|error| Error::new("badArchive").detail(error))?;
+            continue;
+        }
+        return Err(Error::new("badArchive").detail("a link in the archive points nowhere"));
+    }
+    Ok(())
+}
+
+/// `relative` stays inside `root`. Absolute paths and `..` are refused.
+fn safe_join(root: &Path, relative: &Path) -> Option<PathBuf> {
+    if relative.is_absolute() {
+        return None;
+    }
+    let mut out = root.to_path_buf();
+    for component in relative.components() {
+        match component {
+            Component::Normal(part) => out.push(part),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    Some(out)
+}
+
+/// The file a symlink names, when that file stays inside `folder`.
+fn link_inside(folder: &Path, dest: &Path, link: &Path) -> Option<PathBuf> {
+    if link.is_absolute() {
+        return None;
+    }
+    let mut out = dest.parent()?.to_path_buf();
+    for component in link.components() {
+        match component {
+            Component::Normal(part) => out.push(part),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if out.as_path() == folder || !out.starts_with(folder) || !out.pop() {
+                    return None;
+                }
+            }
+            Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    out.starts_with(folder).then_some(out)
+}
+
+fn apply_mode(path: &Path, mode: u32) -> Result<()> {
+    #[cfg(unix)]
+    if mode != 0 {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode))
+            .map_err(|error| Error::new("badArchive").detail(error))?;
+    }
+    // Windows has no executable bit to preserve. Rewriting the current
+    // metadata is fallible, so a missing file still fails the unpack.
+    #[cfg(not(unix))]
+    {
+        let _ = mode;
+        let meta = fs::metadata(path).map_err(|error| Error::new("badArchive").detail(error))?;
+        fs::set_permissions(path, meta.permissions())
+            .map_err(|error| Error::new("badArchive").detail(error))?;
+    }
+    Ok(())
+}
+
+fn place_link(dest: &Path, target: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, dest)
+    }
+    #[cfg(windows)]
+    {
+        std::os::windows::fs::symlink_file(target, dest)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (dest, target);
+        Err(io::Error::new(io::ErrorKind::Unsupported, "symlink"))
+    }
 }
 
 fn install_dmg(archive: &Path, folder: &Path) -> Result<()> {
@@ -981,7 +1164,10 @@ fn extract_desktop_image(image: &Path, folder: &Path) -> Result<()> {
         mount_and_copy(image, folder)?;
         let _ = fs::remove_file(image);
         if comfy_main(folder).is_none() {
-            return Err(Error::new("badArchive").detail("the program was not in the disk image"));
+            // The image mounted and an application was copied. The current
+            // Comfy Desktop disk image is that application alone: it has no
+            // ComfyUI, so the archive is not damaged.
+            return Err(Error::new("desktopShell"));
         }
         Ok(())
     }
@@ -1207,6 +1393,71 @@ fn comfy_app_main(folder: &Path) -> Option<PathBuf> {
     })
 }
 
+/// Python of a standalone environment: `standalone-env/bin/python3`, or the
+/// versioned binary when the usual name is only a link that could not be made.
+/// A `python3` inside `lib/` is the standard library, not the interpreter.
+fn standalone_python(home: &Path) -> Option<PathBuf> {
+    let env = home.join("standalone-env");
+    if !env.is_dir() {
+        return None;
+    }
+    python_binary(&env.join("bin")).or_else(|| python_binary(&env))
+}
+
+fn python_binary(folder: &Path) -> Option<PathBuf> {
+    for name in ["python3", "python", "python.exe"] {
+        let path = folder.join(name);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    let mut versioned = None;
+    for entry in fs::read_dir(folder).ok()?.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("python3.") && !name.contains('-') && entry.path().is_file() {
+            versioned = Some(entry.path());
+        }
+    }
+    versioned
+}
+
+fn standalone_env_present(home: &Path, main: &Path) -> bool {
+    let beside = main
+        .parent()
+        .and_then(|dir| dir.parent())
+        .is_some_and(|dir| dir.join("standalone-env").is_dir());
+    beside || home.join("standalone-env").is_dir()
+}
+
+fn contains_app(folder: &Path) -> bool {
+    fn walk(folder: &Path, depth: usize) -> bool {
+        if depth == 0 || !folder.is_dir() {
+            return false;
+        }
+        let Ok(entries) = fs::read_dir(folder) else {
+            return false;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            if path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("app"))
+            {
+                return true;
+            }
+            if depth > 1 && walk(&path, depth - 1) {
+                return true;
+            }
+        }
+        false
+    }
+    walk(folder, 3)
+}
+
 fn venv_python(home: &Path) -> Option<PathBuf> {
     [
         home.join(".venv").join("Scripts").join("python.exe"),
@@ -1321,12 +1572,18 @@ fn resolve_comfy_at(home: &Path, desktop: Option<PathBuf>) -> Option<ComfyLaunch
     let python = main
         .parent()
         .and_then(venv_python)
+        .or_else(|| {
+            main.parent()
+                .and_then(|dir| dir.parent())
+                .and_then(standalone_python)
+        })
+        .or_else(|| standalone_python(home))
         .or_else(|| bundled_python(&main))
         .or_else(|| venv_python(home))
         .or_else(|| python_near(&main));
     let python = match python {
         Some(path) => path,
-        None if inside_app(&main) => return None,
+        None if inside_app(&main) || standalone_env_present(home, &main) => return None,
         None => PathBuf::from(if cfg!(windows) {
             "python.exe"
         } else {
@@ -1639,23 +1896,16 @@ pub fn check_update(net: &Net, app: &LocalApp, kind: AppKind) -> Result<UpdateIn
     }
     let (repo, marker) = match kind {
         AppKind::Comfy if cfg!(windows) => (COMFY_REPO, "windows_portable_nvidia.7z"),
-        AppKind::Comfy => (DESKTOP_REPO, "mac/dmg/arm64"),
+        AppKind::Comfy if std::env::consts::ARCH == "aarch64" => {
+            return check_standalone(net, app);
+        }
+        AppKind::Comfy => return Ok(no_update(true)),
         AppKind::Forge => (FORGE_REPO, "webui_forge_cu124_torch24.7z"),
     };
     let value = net.get_json(repo, None, Some(Duration::from_secs(20)))?;
     let release = field(&value, &["tag_name"]);
     let asset = github_asset(&value, marker);
-    let (url, bytes, sha256) = asset.unwrap_or_else(|| {
-        if kind == AppKind::Comfy && !cfg!(windows) {
-            (
-                String::from("https://download.comfy.org/mac/dmg/arm64"),
-                0,
-                String::new(),
-            )
-        } else {
-            (String::new(), 0, String::new())
-        }
-    });
+    let (url, bytes, sha256) = asset.unwrap_or((String::new(), 0, String::new()));
     let newer = release_is_newer(&app.release, &release)
         || (app.bytes > 0 && bytes > 0 && bytes != app.bytes);
     Ok(UpdateInfo {
@@ -1666,6 +1916,98 @@ pub fn check_update(net: &Net, app: &LocalApp, kind: AppKind) -> Result<UpdateIn
         bytes,
         sha256,
     })
+}
+
+fn no_update(owned: bool) -> UpdateInfo {
+    UpdateInfo {
+        owned,
+        newer: false,
+        release: String::new(),
+        url: String::new(),
+        bytes: 0,
+        sha256: String::new(),
+    }
+}
+
+/// A newer `mac-mps` environment from the standalone catalog. The desktop
+/// application's disk image is not an update: it does not contain ComfyUI.
+fn check_standalone(net: &Net, app: &LocalApp) -> Result<UpdateInfo> {
+    let value = net.get_json(STANDALONE_CATALOG, None, Some(Duration::from_secs(20)))?;
+    let Some(offer) = standalone_offer(&value, "mac-mps") else {
+        return Ok(no_update(true));
+    };
+    let sha256 = if offer.url == COMFY_MAC.url {
+        COMFY_MAC.sha256.to_owned()
+    } else {
+        String::new()
+    };
+    let newer = release_is_newer(&app.release, &offer.tag)
+        || (app.bytes > 0
+            && offer.bytes > 0
+            && offer.bytes != app.bytes
+            && app.release != offer.tag);
+    Ok(UpdateInfo {
+        owned: true,
+        newer,
+        release: offer.tag,
+        url: offer.url,
+        bytes: offer.bytes,
+        sha256,
+    })
+}
+
+struct StandaloneOffer {
+    tag: String,
+    url: String,
+    bytes: u64,
+}
+
+/// One catalog entry, or nothing when the names are not a single safe path segment.
+fn standalone_offer(value: &Value, variant: &str) -> Option<StandaloneOffer> {
+    let item = value.get(variant)?;
+    let tag = item.get("tag")?.as_str()?;
+    let file = item.get("file")?.as_str()?;
+    let bytes = item.get("size")?.as_u64()?;
+    let url = standalone_url(variant, tag, file)?;
+    Some(StandaloneOffer {
+        tag: tag.to_owned(),
+        url,
+        bytes,
+    })
+}
+
+fn standalone_url(variant: &str, tag: &str, file: &str) -> Option<String> {
+    if !path_segment(variant) || !path_segment(tag) || !path_segment(file) {
+        return None;
+    }
+    if !ends_ignore(file, ".tar.gz") && !ends_ignore(file, ".7z") {
+        return None;
+    }
+    Some(format!("{STANDALONE_BASE}/{variant}/{tag}/{file}"))
+}
+
+fn path_segment(text: &str) -> bool {
+    !text.is_empty()
+        && text.chars().all(|symbol| {
+            symbol.is_ascii_alphanumeric() || symbol == '.' || symbol == '-' || symbol == '_'
+        })
+}
+
+fn ends_ignore(text: &str, suffix: &str) -> bool {
+    text.len() >= suffix.len() && text[text.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
+}
+
+fn archive_kind(url: &str) -> Result<&'static str> {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    if ends_ignore(path, ".tar.gz") {
+        Ok("tar.gz")
+    } else if ends_ignore(path, ".7z") {
+        Ok("7z")
+    } else if ends_ignore(path, ".dmg") {
+        Ok("dmg")
+    } else {
+        Err(Error::new("badArchive").detail(path))
+    }
 }
 
 fn github_asset(value: &Value, marker: &str) -> Option<(String, u64, String)> {
@@ -1706,14 +2048,7 @@ pub fn install_update(
         fs::remove_dir_all(&folder)?;
     }
     fs::create_dir_all(&folder)?;
-    let extension = if Path::new(&info.url)
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("7z"))
-    {
-        "7z"
-    } else {
-        "dmg"
-    };
+    let extension = archive_kind(&info.url)?;
     let archive_path = paths
         .temp()
         .join(format!("{}-update.{extension}", kind.name()));
@@ -1725,6 +2060,13 @@ pub fn install_update(
     let stored = fs::metadata(&archive_path).map_or(info.bytes, |meta| meta.len());
     unpack_archive(&archive_path, &folder, extension, cancel)?;
     let _ = fs::remove_file(&archive_path);
+    let ready = match kind {
+        AppKind::Comfy => comfy_main(&folder).is_some(),
+        AppKind::Forge => launch_of(kind, &folder).is_some(),
+    };
+    if !ready {
+        return Err(Error::new("badArchive").detail("the program was not in the archive"));
+    }
     Ok(LocalApp {
         home: folder.display().to_string(),
         origin: AppOrigin::Ours,
@@ -2020,6 +2362,51 @@ mod tests {
     }
 
     #[test]
+    fn the_mac_archive_is_the_standalone_environment() {
+        assert_eq!(COMFY_MAC.bytes, 810_109_512);
+        assert_eq!(
+            COMFY_MAC.sha256,
+            "38c6647f558d739083d4a400ab261b7fbaf548b869f9820acb026b0899cb7ecb"
+        );
+        assert_eq!(COMFY_MAC.extension, "tar.gz");
+        assert_eq!(COMFY_MAC.release, "v0.42.1-env1");
+        assert!(COMFY_MAC
+            .url
+            .ends_with("/mac-mps/v0.42.1-env1/comfyui-standalone-mac-mps-v0.42.1-env1.tar.gz"));
+        assert!(release_is_newer("v0.42.1-env1", "v0.42.1-env2"));
+        assert!(!release_is_newer("v0.42.1-env1", "v0.42.1"));
+    }
+
+    #[test]
+    fn the_standalone_catalog_url_stays_inside_the_catalog() {
+        let value = serde_json::json!({
+            "mac-mps": {
+                "tag": "v0.42.1-env1",
+                "file": "comfyui-standalone-mac-mps-v0.42.1-env1.tar.gz",
+                "size": 810_109_512_u64
+            }
+        });
+        let offer = standalone_offer(&value, "mac-mps").unwrap();
+        assert_eq!(offer.url, COMFY_MAC.url);
+        assert_eq!(offer.bytes, COMFY_MAC.bytes);
+        assert!(standalone_offer(&value, "mac-intel").is_none());
+        let escaped = serde_json::json!({
+            "mac-mps": { "tag": "../x", "file": "a.tar.gz", "size": 1 }
+        });
+        assert!(standalone_offer(&escaped, "mac-mps").is_none());
+        let shell = serde_json::json!({
+            "mac-mps": { "tag": "v1", "file": "ComfyDesktop.dmg", "size": 1 }
+        });
+        assert!(standalone_offer(&shell, "mac-mps").is_none());
+        assert_eq!(archive_kind(COMFY_MAC.url).unwrap(), "tar.gz");
+        assert_eq!(
+            archive_kind("https://example.com/program.7z?download=1").unwrap(),
+            "7z"
+        );
+        assert!(archive_kind("https://example.com/program.zip").is_err());
+    }
+
+    #[test]
     fn a_data_folder_uses_the_desktop_program_and_keeps_its_models() {
         let data = tempfile::tempdir().unwrap();
         let code = tempfile::tempdir().unwrap();
@@ -2219,6 +2606,247 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.code == "appMissing" || error.code == "badArchive");
+    }
+
+    fn standalone_tree(home: &Path, python: bool) -> PathBuf {
+        let code = home.join("ComfyUI");
+        fs::create_dir_all(&code).unwrap();
+        fs::write(code.join("main.py"), b"# server").unwrap();
+        fs::write(code.join("folder_paths.py"), b"#").unwrap();
+        let decoy = home
+            .join("standalone-env")
+            .join("lib")
+            .join("python3.13")
+            .join("_pyrepl");
+        fs::create_dir_all(&decoy).unwrap();
+        fs::write(decoy.join("main.py"), b"# stdlib").unwrap();
+        let binary = home.join("standalone-env").join("bin").join("python3");
+        if python {
+            fs::create_dir_all(binary.parent().unwrap()).unwrap();
+            fs::write(&binary, b"").unwrap();
+        }
+        binary
+    }
+
+    fn launched(root: &Path, home: &Path) -> Command {
+        launch_command(
+            AppKind::Comfy,
+            home,
+            8188,
+            &Paths::at(root),
+            &ModelLibrary::default(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_standalone_environment_starts_its_own_python() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("apps").join("comfy");
+        let python = standalone_tree(&home, true);
+        let command = launched(root.path(), &home);
+        assert_eq!(command.get_program(), python.as_os_str());
+        let args: Vec<String> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert!(args
+            .iter()
+            .any(|arg| arg.ends_with("ComfyUI/main.py") || arg.ends_with("ComfyUI\\main.py")));
+        assert!(args.iter().all(|arg| !arg.contains("_pyrepl")));
+        assert!(args.contains(&String::from("--listen")));
+        assert!(args.contains(&String::from("127.0.0.1")));
+    }
+
+    #[test]
+    fn the_environment_beside_the_program_folder_is_used() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("apps").join("comfy");
+        let python = standalone_tree(&home, true);
+        let command = launched(root.path(), &home.join("ComfyUI"));
+        assert_eq!(command.get_program(), python.as_os_str());
+    }
+
+    #[test]
+    fn a_versioned_interpreter_is_used_when_its_link_is_missing() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("apps").join("comfy");
+        let _ = standalone_tree(&home, false);
+        let binary = home.join("standalone-env").join("bin").join("python3.13");
+        fs::create_dir_all(binary.parent().unwrap()).unwrap();
+        fs::write(&binary, b"").unwrap();
+        let command = launched(root.path(), &home);
+        assert_eq!(command.get_program(), binary.as_os_str());
+    }
+
+    #[test]
+    fn a_python_inside_the_library_is_not_the_interpreter() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("apps").join("comfy");
+        let _ = standalone_tree(&home, false);
+        let library = home.join("standalone-env").join("lib").join("python3.13");
+        fs::write(library.join("python3"), b"").unwrap();
+        let error = launch_command(
+            AppKind::Comfy,
+            &home,
+            8188,
+            &Paths::at(root.path()),
+            &ModelLibrary::default(),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "appPythonMissing");
+    }
+
+    #[test]
+    fn a_checkout_without_an_environment_uses_the_system_python() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("apps").join("comfy");
+        fs::create_dir_all(&home).unwrap();
+        fs::write(home.join("main.py"), b"#").unwrap();
+        fs::write(home.join("folder_paths.py"), b"#").unwrap();
+        let command = launched(root.path(), &home);
+        let name = Path::new(command.get_program())
+            .file_name()
+            .unwrap_or(command.get_program())
+            .to_string_lossy();
+        assert!(name == "python" || name == "python.exe" || name == "python3");
+        let args: Vec<String> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert!(args.iter().any(|arg| arg.ends_with("main.py")));
+        assert!(args.iter().all(|arg| !arg.contains("_pyrepl")));
+    }
+
+    #[test]
+    fn a_desktop_application_without_comfyui_is_not_a_damaged_archive() {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("apps").join("comfy");
+        let bootstrap = home
+            .join("Comfy Desktop.app")
+            .join("Contents")
+            .join("Resources")
+            .join("bootstrap-python")
+            .join("bin");
+        fs::create_dir_all(&bootstrap).unwrap();
+        fs::write(bootstrap.join("uv"), b"").unwrap();
+        let repl = bootstrap
+            .parent()
+            .unwrap()
+            .join("lib")
+            .join("python3.13")
+            .join("_pyrepl");
+        fs::create_dir_all(&repl).unwrap();
+        fs::write(repl.join("main.py"), b"#").unwrap();
+        let error = launch_command(
+            AppKind::Comfy,
+            &home,
+            8188,
+            &Paths::at(root.path()),
+            &ModelLibrary::default(),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "desktopShell");
+    }
+
+    fn tar_bytes(
+        fill: impl FnOnce(&mut tar::Builder<flate2::write::GzEncoder<Vec<u8>>>),
+    ) -> Vec<u8> {
+        let encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        let mut builder = tar::Builder::new(encoder);
+        fill(&mut builder);
+        builder.into_inner().unwrap().finish().unwrap()
+    }
+
+    fn tar_file(
+        builder: &mut tar::Builder<flate2::write::GzEncoder<Vec<u8>>>,
+        name: &str,
+        bytes: &[u8],
+        mode: u32,
+    ) {
+        let mut header = tar::Header::new_gnu();
+        header.set_mode(mode);
+        header.set_size(bytes.len() as u64);
+        header.set_cksum();
+        builder.append_data(&mut header, name, bytes).unwrap();
+    }
+
+    #[test]
+    fn a_tar_gz_keeps_the_program_and_refuses_a_path_outside() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("out");
+        fs::create_dir_all(&folder).unwrap();
+        let bytes = tar_bytes(|builder| {
+            tar_file(builder, "ComfyUI/main.py", b"# server", 0o644);
+            tar_file(builder, "ComfyUI/folder_paths.py", b"#", 0o644);
+            tar_file(builder, "standalone-env/bin/python3.13", b"python", 0o755);
+            tar_file(
+                builder,
+                "standalone-env/lib/python3.13/_pyrepl/main.py",
+                b"# stdlib",
+                0o644,
+            );
+            let mut link = tar::Header::new_gnu();
+            link.set_entry_type(tar::EntryType::Symlink);
+            link.set_mode(0o755);
+            link.set_size(0);
+            builder
+                .append_link(&mut link, "standalone-env/bin/python3", "python3.13")
+                .unwrap();
+        });
+        let archive = root.path().join("env.tar.gz");
+        fs::write(&archive, bytes).unwrap();
+        unpack_tar_gz(&archive, &folder, &CancelToken::new()).unwrap();
+        let main = comfy_main(&folder).unwrap();
+        assert!(main.ends_with("ComfyUI/main.py") || main.ends_with("ComfyUI\\main.py"));
+        let python = standalone_python(&folder).unwrap();
+        assert!(
+            python.ends_with("python3") || python.ends_with("python3.13"),
+            "{}",
+            python.display()
+        );
+        #[cfg(unix)]
+        {
+            let mode = fs::metadata(folder.join("standalone-env/bin/python3.13"))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o111, 0o111);
+        }
+
+        assert!(safe_join(folder.as_path(), Path::new("../escape.txt")).is_none());
+        assert!(safe_join(folder.as_path(), Path::new("/etc/passwd")).is_none());
+        assert!(safe_join(folder.as_path(), Path::new("ComfyUI/main.py")).is_some());
+        let bad = root.path().join("bad.tar.gz");
+        fs::write(&bad, hostile_tar_gz("../escape.txt", b"no")).unwrap();
+        let error = unpack_tar_gz(&bad, &folder, &CancelToken::new()).unwrap_err();
+        assert_eq!(error.code, "badArchive");
+        assert!(!root.path().join("escape.txt").exists());
+    }
+
+    /// A tar the archive builder itself refuses to write: the name contains `..`.
+    fn hostile_tar_gz(name: &str, bytes: &[u8]) -> Vec<u8> {
+        let mut header = [0u8; 512];
+        assert!(name.len() < 100);
+        header[..name.len()].copy_from_slice(name.as_bytes());
+        let put = |header: &mut [u8], offset: usize, width: usize, value: u64| {
+            let text = format!("{value:0width$o}", width = width - 1);
+            header[offset..offset + text.len()].copy_from_slice(text.as_bytes());
+        };
+        put(&mut header, 100, 8, 0o644);
+        put(&mut header, 124, 12, bytes.len() as u64);
+        header[156] = b'0';
+        header[148..156].fill(b' ');
+        let sum: u32 = header.iter().map(|byte| u32::from(*byte)).sum();
+        let checksum = format!("{sum:06o}\0 ");
+        header[148..156].copy_from_slice(checksum.as_bytes());
+        let mut raw = header.to_vec();
+        raw.extend_from_slice(bytes);
+        let pad = (512 - (bytes.len() % 512)) % 512;
+        raw.extend(std::iter::repeat_n(0u8, pad + 1024));
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        encoder.write_all(&raw).unwrap();
+        encoder.finish().unwrap()
     }
 
     #[test]

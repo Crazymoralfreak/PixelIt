@@ -512,6 +512,73 @@ p {
   font-size: 13px;
 }
 
+.btn-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.btn-icon::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.btn-icon:hover,
+.btn-icon:focus-visible {
+  z-index: 30;
+}
+
+.btn-icon:hover::after,
+.btn-icon:focus-visible::after {
+  opacity: 1;
+}
+
+.icon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.app-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: var(--danger-soft);
+}
+
+.app-warn-text {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.app-warn-text strong {
+  font-weight: 600;
+}
+
 .input {
   min-width: 0;
   padding: 5px 8px;
@@ -568,13 +635,23 @@ p {
   align-items: center;
   gap: 8px;
   flex: 1;
-  min-width: 0;
+  /* Room for the number even when the track has given up its width. */
+  min-width: 5.5rem;
 }
 
 .slider-range {
-  flex: 1;
-  min-width: 60px;
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
   accent-color: var(--accent);
+}
+
+/* A number field's own minimum width is wider than 72px, so it used to paint
+   over the control that follows it. */
+.slider .input-number {
+  flex: 0 0 72px;
+  width: 72px;
+  min-width: 72px;
 }
 
 .color-input {
@@ -664,6 +741,7 @@ p {
 .path-field {
   display: flex;
   flex: 1;
+  align-items: center;
   gap: 6px;
   min-width: 0;
 }
@@ -2276,6 +2354,19 @@ p {
   gap: 8px;
 }
 
+/* The weight and the remove button stay one unit, so the number cannot land on the button. */
+.lora-adjust {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lora-adjust .btn {
+  flex-shrink: 0;
+}
+
 .lora-name {
   flex: 0 1 42%;
   min-width: 0;
@@ -2284,13 +2375,25 @@ p {
   white-space: nowrap;
 }
 
-/* An embedding has one more control, so its row may take two lines. */
+/* An embedding has one more control, so the weight moves to the next line
+   before its number meets the remove button. */
 .embedding-row {
   flex-wrap: wrap;
 }
 
 .embedding-row .lora-name {
   flex: 1 1 40%;
+}
+
+.embedding-row > .select {
+  flex: 1 1 9.5rem;
+  width: auto;
+  min-width: 0;
+}
+
+.embedding-row .lora-adjust {
+  flex: 1 1 12rem;
+  min-width: 12rem;
 }
 
 /* The picture dialog: the picture takes what the window gives, the request
