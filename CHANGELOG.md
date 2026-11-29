@@ -48,6 +48,8 @@
 - A version tag also builds disk images `PixelIt_<version>_MacOS_Silicon.dmg` and `PixelIt_<version>_MacOS_Intel.dmg`, with the model worker inside the app. The image is signed locally (ad-hoc), so Gatekeeper asks before the first open; notarization can be switched on later with Apple secrets.
 - Local ONNX models use Core ML on Apple Silicon. PDFium, HEIC (via `sips`), screen capture (with Screen Recording permission), undo of replaced files, hardware detection, Metal stable-diffusion.cpp, Finder open/reopen, the menu bar Quit path, Command shortcuts and Keychain texts work on Mac. The Explorer context menu stays on Windows. Intel Macs hide components that have no build for that CPU.
 - Installed copies under Applications can update themselves; `latest.json` lists Windows and both Mac architectures.
+- Pictures open. Thumbnails, the viewer and the editor load them from `pixelit://localhost`.
+- A damaged JPEG handed to the RAW decoder is refused at once, instead of being read forever.
 - The Windows installer and uninstaller carry the application icon.
 
 ## [0.0.3] - 2026-11-25

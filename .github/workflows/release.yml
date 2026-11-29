@@ -238,6 +238,13 @@ jobs:
       # before it can download the files the other jobs uploaded.
       - uses: actions/checkout@v7
 
+      - name: Signatures of the macOS updater archives
+        uses: actions/download-artifact@v7
+        with:
+          pattern: pixelit-MacOS_*
+          path: mac-signatures
+          merge-multiple: true
+
       - name: Build latest.json for Windows and macOS
         env:
           GH_TOKEN: ${{ github.token }}
@@ -248,8 +255,11 @@ jobs:
           version="${tag#v}"
           work=$(mktemp -d)
           gh release download "$tag" --pattern 'windows-update.json' --dir "$work"
-          gh release download "$tag" --pattern '*.app.tar.gz' --dir "$work" || true
-          gh release download "$tag" --pattern '*.app.tar.gz.sig' --dir "$work" || true
+          # The updater archives are on the release. Their signatures stay in
+          # the build artifacts: latest.json carries the signature text, and
+          # the .sig files are not published.
+          cp mac-signatures/*.app.tar.gz "$work/"
+          cp mac-signatures/*.app.tar.gz.sig "$work/"
           python3 - "$work" "$tag" "$version" "$GITHUB_REPOSITORY" <<'PY'
           import json, pathlib, sys
           work = pathlib.Path(sys.argv[1])
@@ -269,8 +279,7 @@ jobs:
                   continue
               sig = pathlib.Path(str(archive) + ".sig")
               if not sig.is_file():
-                  print(f"missing signature for {name}", file=sys.stderr)
-                  continue
+                  raise SystemExit(f"missing signature for {name}")
               platforms[key] = {
                   "signature": sig.read_text(encoding="utf-8").strip(),
                   "url": f"https://github.com/{repo}/releases/download/{tag}/{name}",
@@ -286,6 +295,13 @@ jobs:
           print(out.read_text(encoding="utf-8"))
           PY
           gh release upload "$tag" "$work/latest.json" --clobber
+          # A previous run may have published the signature files. The text is
+          # already inside latest.json, so the files are removed.
+          while IFS= read -r name; do
+            case "$name" in
+              *.sig) gh release delete-asset "$tag" "$name" --yes ;;
+            esac
+          done < <(gh release view "$tag" --json assets --jq '.assets[].name')
           # Beta channel: forward only.
           channel=beta-channel
           if ! gh release view "$channel" >/dev/null 2>&1; then
