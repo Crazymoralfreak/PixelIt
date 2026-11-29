@@ -3210,6 +3210,18 @@
   "kind": "rust"
  },
  {
+  "name": "webpki-roots",
+  "version": "0.26.11",
+  "license": "CDLA-Permissive-2.0",
+  "kind": "rust"
+ },
+ {
+  "name": "webpki-roots",
+  "version": "1.0.12",
+  "license": "CDLA-Permissive-2.0",
+  "kind": "rust"
+ },
+ {
   "name": "webview2-com",
   "version": "0.39.1",
   "license": "MIT",

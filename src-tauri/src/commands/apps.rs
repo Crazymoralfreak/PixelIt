@@ -110,8 +110,10 @@ pub fn apps_install(core: CoreState<'_>, kind: String, home: String, replace: bo
             if current > 0 {
                 installed.port = current;
             }
+            let home = std::path::PathBuf::from(&installed.home);
             let mut apps = core.ai.settings().apps;
             *apps.of_mut(kind) = installed;
+            apps::fill_empty_model_folders(kind, &home, &mut apps.models);
             core.ai.set_settings({
                 let mut settings = core.ai.settings();
                 settings.apps = apps;
@@ -236,8 +238,10 @@ pub fn apps_update(core: CoreState<'_>, kind: String) -> Result<u64> {
                 &mut progress,
                 &job.cancel,
             )?;
+            let home_path = std::path::PathBuf::from(&installed.home);
             let mut apps = core.ai.settings().apps;
             *apps.of_mut(kind) = installed;
+            apps::fill_empty_model_folders(kind, &home_path, &mut apps.models);
             let mut settings = core.ai.settings();
             settings.apps = apps;
             core.ai.set_settings(settings)?;

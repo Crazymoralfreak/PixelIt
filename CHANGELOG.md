@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Applications
+
+- Downloads no longer use the Mac system TLS stack. That stack rejects the ComfyUI archive host, so an install stopped before any file arrived.
+- Installing ComfyUI or Forge fills model folders that are still empty and creates them beside the program. Folders that already have a path are left as they are.
+
 ## [0.0.5] - 2026-11-29
 
 ### Applications

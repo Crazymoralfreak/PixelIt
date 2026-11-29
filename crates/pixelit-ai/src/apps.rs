@@ -1648,10 +1648,34 @@ fn noted_release(kind: AppKind, home: &Path) -> String {
         .to_owned()
 }
 
-/// Adds the model folders that already live inside an install. A folder that
-/// is already listed is left where it is.
-pub fn adopt_models(kind: AppKind, home: &Path, models: &mut ModelLibrary) {
-    let pairs: &[(&str, ModelKind)] = match kind {
+/// Points every empty model list at the folder inside this install, creating
+/// the folder when the archive did not. A list that already names a place is
+/// left unchanged.
+pub fn fill_empty_model_folders(kind: AppKind, home: &Path, models: &mut ModelLibrary) {
+    let base = match kind {
+        AppKind::Comfy => comfy_main(home)
+            .and_then(|main| main.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| home.to_path_buf()),
+        AppKind::Forge => launch_of(kind, home)
+            .and_then(|script| script.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| home.to_path_buf()),
+    };
+    for (relative, model_kind) in model_dirs(kind) {
+        let list = models.of_mut(*model_kind);
+        if list.iter().any(|item| !item.trim().is_empty()) {
+            continue;
+        }
+        let folder = base.join(relative);
+        if fs::create_dir_all(&folder).is_err() {
+            continue;
+        }
+        list.clear();
+        list.push(native_path(&folder));
+    }
+}
+
+fn model_dirs(kind: AppKind) -> &'static [(&'static str, ModelKind)] {
+    match kind {
         AppKind::Comfy => &[
             ("models/checkpoints", ModelKind::Checkpoints),
             ("models/loras", ModelKind::Loras),
@@ -1668,8 +1692,13 @@ pub fn adopt_models(kind: AppKind, home: &Path, models: &mut ModelLibrary) {
             ("models/ControlNet", ModelKind::ControlNet),
             ("models/ESRGAN", ModelKind::Upscale),
         ],
-    };
-    for (relative, model_kind) in pairs {
+    }
+}
+
+/// Adds the model folders that already live inside an install. A folder that
+/// is already listed is left where it is.
+pub fn adopt_models(kind: AppKind, home: &Path, models: &mut ModelLibrary) {
+    for (relative, model_kind) in model_dirs(kind) {
         let folder = home.join(relative);
         if !folder.is_dir() {
             continue;
@@ -2878,6 +2907,82 @@ mod tests {
         fs::write(empty.join("file"), b"x").unwrap();
         assert!(folder_occupied(&empty));
         assert!(!folder_occupied(&root.path().join("missing")));
+    }
+
+    #[test]
+    fn an_install_fills_empty_model_folders_and_keeps_ones_already_set() {
+        let root = tempfile::tempdir().unwrap();
+        let program = root.path().join("ComfyUI");
+        fs::create_dir_all(&program).unwrap();
+        fs::write(program.join("main.py"), b"print('comfy')").unwrap();
+        fs::write(program.join("folder_paths.py"), b"").unwrap();
+        let mut empty = ModelLibrary::default();
+        fill_empty_model_folders(AppKind::Comfy, root.path(), &mut empty);
+        let checkpoints = program.join("models").join("checkpoints");
+        assert!(checkpoints.is_dir());
+        assert_eq!(empty.checkpoints, vec![native_path(&checkpoints)]);
+        assert_eq!(empty.vaes.len(), 1);
+        let kept = String::from("D:/mine/checkpoints");
+        let mut filled = ModelLibrary {
+            checkpoints: vec![kept.clone()],
+            ..ModelLibrary::default()
+        };
+        fill_empty_model_folders(AppKind::Comfy, root.path(), &mut filled);
+        assert_eq!(filled.checkpoints, vec![kept]);
+        assert_eq!(filled.loras.len(), 1);
+    }
+
+    /// The archive the Mac install button downloads. This runs in CI on purpose:
+    /// a handshake the program cannot finish fails the build, and so does an
+    /// archive that does not unpack into ComfyUI and its Python.
+    #[test]
+    fn the_pinned_mac_archive_downloads_and_installs() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = Paths::at(root.path().join("data"));
+        fs::create_dir_all(paths.temp()).unwrap();
+        let archive = paths.temp().join("comfy-mac.tar.gz");
+        let net = Net::new();
+        let cancel = CancelToken::new();
+        let mut downloaded = false;
+        let mut last = String::new();
+        for _ in 0..2 {
+            let mut progress = |_: u64| {};
+            match net.download_sha256(
+                COMFY_MAC.url,
+                &archive,
+                Some(COMFY_MAC.bytes),
+                Some(COMFY_MAC.sha256),
+                &mut progress,
+                &cancel,
+            ) {
+                Ok(()) => {
+                    downloaded = true;
+                    break;
+                }
+                Err(error) => last = error.to_string(),
+            }
+        }
+        if !downloaded {
+            panic!("could not download the pinned ComfyUI archive: {last}");
+        }
+        let folder = root.path().join("install");
+        fs::create_dir_all(&folder).unwrap();
+        unpack_archive(&archive, &folder, COMFY_MAC.extension, &cancel)
+            .unwrap_or_else(|error| panic!("could not unpack the pinned ComfyUI archive: {error}"));
+        let _ = fs::remove_file(&archive);
+        let launch = resolve_comfy(&folder)
+            .unwrap_or_else(|| panic!("the archive did not contain ComfyUI and its Python"));
+        assert!(launch.main.is_file());
+        assert!(launch.python.is_file());
+        let mut models = ModelLibrary::default();
+        fill_empty_model_folders(AppKind::Comfy, &folder, &mut models);
+        assert!(
+            models
+                .checkpoints
+                .iter()
+                .any(|path| !path.trim().is_empty()),
+            "an empty checkpoint folder stayed empty after install"
+        );
     }
 
     #[test]

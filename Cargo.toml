@@ -45,7 +45,7 @@ tempfile = "3.27"
 [workspace.dependencies.ureq]
 version = "2"
 default-features = false
-features = ["json", "native-tls"]
+features = ["json", "tls"]
 
 [workspace.dependencies.windows]
 version = "0.62"

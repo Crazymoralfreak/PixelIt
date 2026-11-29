@@ -8,7 +8,6 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 use base64::engine::general_purpose::STANDARD;
@@ -319,25 +318,6 @@ pub fn read_body(
     }
 }
 
-/// The TLS connector for every connection this process opens.
-///
-/// On a Mac the system TLS stack offers TLS 1.3, and Cloudflare — the host of
-/// the ComfyUI archive — rejects that handshake as a bad protocol version
-/// instead of falling back. TLS 1.2 is still accepted there, so the Mac stays
-/// on it. Other systems negotiate the newest version the host allows.
-fn tls_connector() -> native_tls::Result<native_tls::TlsConnector> {
-    #[cfg(target_os = "macos")]
-    {
-        let mut builder = native_tls::TlsConnector::builder();
-        builder.max_protocol_version(Some(native_tls::Protocol::Tlsv12));
-        builder.build()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        native_tls::TlsConnector::builder().build()
-    }
-}
-
 fn failure(error: ureq::Error) -> Error {
     match error {
         ureq::Error::Status(status, response) => {
@@ -459,24 +439,16 @@ pub fn multipart(parts: &[Part<'_>]) -> (String, Vec<u8>) {
 
 impl Net {
     pub fn new() -> Self {
-        let connector = match tls_connector() {
-            Ok(connector) => Some(Arc::new(connector)),
-            Err(error) => {
-                tracing::warn!("TLS is unavailable: {error}");
-                None
-            }
-        };
+        // rustls, not the operating system's TLS. On a Mac that stack rejects
+        // the ComfyUI archive host with "bad protocol version" and does not
+        // fall back, so the install stops before the first byte.
         let builder = |redirects: u32| {
-            let mut builder = ureq::AgentBuilder::new()
+            ureq::AgentBuilder::new()
                 .timeout_connect(Duration::from_secs(15))
                 .timeout_read(Duration::from_secs(90))
                 .timeout_write(Duration::from_secs(90))
                 .redirects(redirects)
-                .user_agent(USER_AGENT);
-            if let Some(connector) = &connector {
-                builder = builder.tls_connector(Arc::clone(connector));
-            }
-            builder
+                .user_agent(USER_AGENT)
         };
         Self {
             agent: builder(MAX_REDIRECTS).build(),
