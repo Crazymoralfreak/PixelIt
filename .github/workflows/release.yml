@@ -234,6 +234,10 @@ jobs:
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
+      # gh finds the repository through git. Without a checkout it stops
+      # before it can download the files the other jobs uploaded.
+      - uses: actions/checkout@v7
+
       - name: Build latest.json for Windows and macOS
         env:
           GH_TOKEN: ${{ github.token }}
