@@ -1035,7 +1035,7 @@
       },
       "origin": {
         "missing": "설치 안 됨",
-        "ours": "여기서 설치",
+        "ours": "PixelIt가 설치",
         "folder": "선택한 폴더",
         "stabilityMatrix": "Stability Matrix"
       },

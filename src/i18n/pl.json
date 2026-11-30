@@ -1035,7 +1035,7 @@
       },
       "origin": {
         "missing": "Nie zainstalowano",
-        "ours": "Zainstalowane tutaj",
+        "ours": "Zainstalowane przez PixelIt",
         "folder": "Wybrany folder",
         "stabilityMatrix": "Stability Matrix"
       },

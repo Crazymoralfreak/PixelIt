@@ -1035,7 +1035,7 @@
       },
       "origin": {
         "missing": "未安装",
-        "ours": "由这里安装",
+        "ours": "由 PixelIt 安装",
         "folder": "选定的文件夹",
         "stabilityMatrix": "Stability Matrix"
       },

@@ -1035,7 +1035,7 @@
       },
       "origin": {
         "missing": "Kurulu değil",
-        "ours": "Buradan kuruldu",
+        "ours": "PixelIt tarafından kuruldu",
         "folder": "Seçilen klasör",
         "stabilityMatrix": "Stability Matrix"
       },

@@ -1035,7 +1035,7 @@
       },
       "origin": {
         "missing": "未インストール",
-        "ours": "ここで入れた",
+        "ours": "PixelIt が入れた",
         "folder": "選んだフォルダー",
         "stabilityMatrix": "Stability Matrix"
       },
