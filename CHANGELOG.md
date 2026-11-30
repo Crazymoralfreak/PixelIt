@@ -1,17 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.5] - 2026-11-29
 
 ### Applications
 
 - Downloads no longer use the Mac system TLS stack. That stack rejects the ComfyUI archive host, so an install stopped before any file arrived.
 - Installing ComfyUI or Forge fills model folders that are still empty and creates them beside the program. Folders that already have a path are left as they are.
-
-## [0.0.5] - 2026-11-29
-
-### Applications
-
-- On a Mac, downloads speak TLS 1.2. The system TLS stack offers TLS 1.3, and the host of the ComfyUI archive rejects that handshake, so the install stopped before any file arrived.
 - Delete on a program card is the last button, separated from install, start and stop.
 - On a Mac, Install downloads the ComfyUI standalone environment — the program and its Python — and Start runs that Python on `main.py`. The Comfy Desktop disk image is only the desktop application; a folder that contains it and no ComfyUI asks for a new install instead of reporting a damaged archive.
 - The buttons on a program card and in its log are icons with tooltips. Delete opens a warning on the card that names the folder before the files are removed.
