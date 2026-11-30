@@ -2044,9 +2044,8 @@ fn is_macho(path: &Path) -> bool {
             return false;
         }
     }
-    let mut file = match File::open(path) {
-        Ok(file) => file,
-        Err(_) => return false,
+    let Ok(mut file) = File::open(path) else {
+        return false;
     };
     let mut magic = [0u8; 4];
     if file.read_exact(&mut magic).is_err() {
