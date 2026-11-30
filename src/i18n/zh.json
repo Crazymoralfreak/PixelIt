@@ -990,6 +990,7 @@
     "apps": {
       "title": "应用程序",
       "text": "安装、启动和停止 ComfyUI 或 Forge，并共用模型文件夹。",
+      "textMac": "安装、启动和停止 ComfyUI，并共用模型文件夹。",
       "install": "安装",
       "installWhereTitle": "替换这个文件夹？",
       "installWhereText": "文件夹 {path} 里已经有文件。它们会被删除，程序将安装到那里。",

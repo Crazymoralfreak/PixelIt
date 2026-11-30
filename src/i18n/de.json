@@ -990,6 +990,7 @@
     "apps": {
       "title": "Anwendungen",
       "text": "Installiert ComfyUI oder Forge, startet und stoppt sie und hält gemeinsame Modellordner.",
+      "textMac": "Installiert ComfyUI, startet und stoppt es und hält gemeinsame Modellordner.",
       "install": "Installieren",
       "installWhereTitle": "Diesen Ordner ersetzen?",
       "installWhereText": "Im Ordner {path} liegen schon Dateien. Sie werden entfernt, und das Programm wird dort installiert.",

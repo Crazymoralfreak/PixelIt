@@ -8,6 +8,7 @@ import { PathField } from "../../components/PathField";
 import { useT } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
 import { formatDuration } from "../../lib/format";
+import { isMac } from "../../lib/platform";
 import type {
   AiSettings,
   AiStatus,
@@ -1072,9 +1073,9 @@ export function AppsTab({
   return (
     <>
       <Section title={t("ai.apps.title")}>
-        <p className="tool-text">{t("ai.apps.text")}</p>
+        <p className="tool-text">{isMac() ? t("ai.apps.textMac") : t("ai.apps.text")}</p>
         {status
-          ? PROGRAMS.map((program) => (
+          ? PROGRAMS.filter((program) => program === "comfy" || !isMac()).map((program) => (
               <ProgramCard key={program} card={status[program]} status={status} onChanged={refresh} />
             ))
           : null}

@@ -682,7 +682,10 @@ function ProvidersTab({
         <Field label={t("ai.providerLabel")} hint={td(`ai.providerText.${generation.provider}`)}>
           <Select
             value={generation.provider}
-            options={PROVIDERS.map((provider) => ({ value: provider, label: td(`ai.provider.${provider}`) }))}
+            options={PROVIDERS.filter((provider) => provider !== "forge" || !isMac()).map((provider) => ({
+              value: provider,
+              label: td(`ai.provider.${provider}`),
+            }))}
             onChange={(provider) => setGeneration({ provider })}
           />
         </Field>

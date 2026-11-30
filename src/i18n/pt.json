@@ -990,6 +990,7 @@
     "apps": {
       "title": "Aplicações",
       "text": "Instala o ComfyUI ou o Forge, inicia e para, e guarda pastas de modelos comuns.",
+      "textMac": "Instala o ComfyUI, inicia e para, e guarda pastas de modelos comuns.",
       "install": "Instalar",
       "installWhereTitle": "Substituir esta pasta?",
       "installWhereText": "A pasta {path} já tem ficheiros. Eles serão removidos e o programa será instalado aí.",

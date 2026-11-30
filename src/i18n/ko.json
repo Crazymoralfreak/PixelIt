@@ -990,6 +990,7 @@
     "apps": {
       "title": "앱",
       "text": "ComfyUI나 Forge를 설치하고 시작·중지하며 모델 폴더를 함께 씁니다.",
+      "textMac": "ComfyUI를 설치하고 시작·중지하며 모델 폴더를 함께 씁니다.",
       "install": "설치",
       "installWhereTitle": "이 폴더를 바꿀까요?",
       "installWhereText": "폴더 {path}에 이미 파일이 있습니다. 그 파일은 삭제되고 프로그램이 거기에 설치됩니다.",

@@ -990,6 +990,7 @@
     "apps": {
       "title": "Applications",
       "text": "Install ComfyUI or Forge, start and stop them, and keep one set of model folders.",
+      "textMac": "Install ComfyUI, start and stop it, and keep one set of model folders.",
       "install": "Install",
       "installWhereTitle": "Replace this folder?",
       "installWhereText": "The folder {path} already has files. They will be removed, and the program will be installed there.",

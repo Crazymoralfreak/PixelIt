@@ -4,6 +4,8 @@
 
 ### Applications
 
+- On a Mac, installing ComfyUI also builds the Python environment the archive expects, and signs it, so Start reaches the program instead of stopping during the first log lines.
+- Forge is not offered on a Mac. That build does not exist for macOS.
 - Downloads no longer use the Mac system TLS stack. That stack rejects the ComfyUI archive host, so an install stopped before any file arrived.
 - Installing ComfyUI or Forge fills model folders that are still empty and creates them beside the program. Folders that already have a path are left as they are.
 - Delete on a program card is the last button, separated from install, start and stop.

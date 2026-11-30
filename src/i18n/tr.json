@@ -990,6 +990,7 @@
     "apps": {
       "title": "Uygulamalar",
       "text": "ComfyUI veya Forge kurar, başlatır ve durdurur ve ortak model klasörleri tutar.",
+      "textMac": "ComfyUI kurar, başlatır ve durdurur ve ortak model klasörleri tutar.",
       "install": "Kur",
       "installWhereTitle": "Bu klasör değiştirilsin mi?",
       "installWhereText": "{path} klasöründe zaten dosyalar var. Silinecekler ve program oraya kurulacak.",

@@ -990,6 +990,7 @@
     "apps": {
       "title": "アプリ",
       "text": "ComfyUI と Forge を入れ、起動と停止をし、モデルのフォルダーを共有します。",
+      "textMac": "ComfyUI を入れ、起動と停止をし、モデルのフォルダーを共有します。",
       "install": "インストール",
       "installWhereTitle": "このフォルダを置き換えますか？",
       "installWhereText": "フォルダ {path} には既にファイルがあります。それらは削除され、プログラムがそこにインストールされます。",

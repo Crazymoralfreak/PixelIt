@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
+import { isMac } from "../lib/platform";
 import type { GenerationModel, GenerationProvider } from "../types";
 import { Button, Field, Select } from "../ui";
 
@@ -56,7 +57,10 @@ export function GeneratorPicker({
 
   const providerOptions = [
     ...(allowDefault ? [{ value: "" as const, label: t("op.editModelDefault") }] : []),
-    ...PROVIDERS.map((value) => ({ value, label: td(`ai.provider.${value}`) })),
+    ...PROVIDERS.filter((value) => value !== "forge" || !isMac()).map((value) => ({
+      value,
+      label: td(`ai.provider.${value}`),
+    })),
   ];
 
   const modelOptions = [

@@ -791,6 +791,9 @@ pub fn install_pinned(
     if !ready {
         return Err(Error::new("badArchive").detail("the program was not in the archive"));
     }
+    if kind == AppKind::Comfy {
+        prepare_standalone(&folder)?;
+    }
     let mut app = LocalApp {
         home: folder.display().to_string(),
         origin: AppOrigin::Ours,
@@ -1797,6 +1800,264 @@ fn python_near(main: &Path) -> Option<PathBuf> {
     })
 }
 
+/// The standalone archive is a base Python, not a finished install. ComfyUI
+/// Desktop then clears the download quarantine, signs the binaries, and copies
+/// the packages into `ComfyUI/.venv`. Without that, `main.py` dies on a Mac
+/// while the first native library loads, and the log stops mid-startup.
+fn prepare_standalone(home: &Path) -> Result<()> {
+    if !home.join("standalone-env").is_dir() {
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    prepare_mac_standalone(home)?;
+    if let Some(source) = comfy_main(home).and_then(|main| main.parent().map(Path::to_path_buf)) {
+        let note = source.join(".comfy_environment");
+        if fs::read_to_string(&note).ok().as_deref() != Some("local-desktop2-standalone\n") {
+            fs::write(&note, "local-desktop2-standalone\n")?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn prepare_mac_standalone(home: &Path) -> Result<()> {
+    let stamp = home.join(".pixelit-standalone");
+    if stamp.is_file() && venv_has_torch(home) {
+        return Ok(());
+    }
+    let _ = Command::new("xattr")
+        .args(["-dr", "com.apple.quarantine"])
+        .arg(home)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    sign_tree(&home.join("standalone-env"));
+    ensure_venv(home)?;
+    if let Some(dir) = venv_dir(home) {
+        sign_tree(&dir);
+    }
+    fs::write(&stamp, b"ok\n")?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn venv_dir(home: &Path) -> Option<PathBuf> {
+    comfy_main(home).and_then(|main| main.parent().map(|dir| dir.join(".venv")))
+}
+
+#[cfg(target_os = "macos")]
+fn venv_has_torch(home: &Path) -> bool {
+    venv_dir(home)
+        .and_then(|dir| site_packages(&dir))
+        .is_some_and(|site| site.join("torch").is_dir())
+}
+
+#[cfg(target_os = "macos")]
+fn ensure_venv(home: &Path) -> Result<()> {
+    if venv_has_torch(home) {
+        return Ok(());
+    }
+    let Some(dir) = venv_dir(home) else {
+        return Ok(());
+    };
+    let uv = home.join("standalone-env").join("bin").join("uv");
+    let master = home.join("standalone-env").join("bin").join("python3");
+    if !uv.is_file() || !master.is_file() {
+        return Err(Error::new("appPythonMissing").detail("the standalone environment has no uv"));
+    }
+    make_executable(&uv);
+    make_executable(&master);
+    if dir.exists() {
+        fs::remove_dir_all(&dir)?;
+    }
+    let created = Command::new(&uv)
+        .args(["venv", "--python"])
+        .arg(&master)
+        .arg(&dir)
+        .env("UV_NO_CONFIG", "1")
+        .output()
+        .map_err(|error| Error::new("appLaunchFailed").detail(error))?;
+    if !created.status.success() {
+        let detail = String::from_utf8_lossy(&created.stderr);
+        return Err(Error::new("appLaunchFailed").detail(detail.trim()));
+    }
+    let from = site_packages(&home.join("standalone-env")).ok_or_else(|| {
+        Error::new("appPythonMissing").detail("the standalone environment has no packages")
+    })?;
+    let to = site_packages(&dir).ok_or_else(|| {
+        Error::new("appLaunchFailed").detail("the new environment has no site-packages")
+    })?;
+    copy_tree(&from, &to)?;
+    strip_bulky(&from);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn site_packages(env_root: &Path) -> Option<PathBuf> {
+    let lib = env_root.join("lib");
+    let entries = fs::read_dir(lib).ok()?;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("python") && entry.path().is_dir() {
+            let site = entry.path().join("site-packages");
+            if site.is_dir() {
+                return Some(site);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn strip_bulky(site: &Path) {
+    let Ok(entries) = fs::read_dir(site) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy().to_ascii_lowercase();
+        if ["torch", "nvidia", "triton", "cuda"]
+            .iter()
+            .any(|prefix| name.starts_with(prefix))
+        {
+            let _ = fs::remove_dir_all(entry.path());
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn copy_tree(from: &Path, to: &Path) -> Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from).map_err(|error| Error::new("io").detail(error))? {
+        let entry = entry.map_err(|error| Error::new("io").detail(error))?;
+        let src = entry.path();
+        let dest = to.join(entry.file_name());
+        let kind = entry
+            .file_type()
+            .map_err(|error| Error::new("io").detail(error))?;
+        if kind.is_symlink() {
+            let target = fs::read_link(&src).map_err(|error| Error::new("io").detail(error))?;
+            let resolved = if target.is_absolute() {
+                target
+            } else {
+                src.parent().unwrap_or(from).join(target)
+            };
+            if resolved.is_dir() {
+                copy_tree(&resolved, &dest)?;
+            } else {
+                fs::copy(&resolved, &dest).map_err(|error| Error::new("io").detail(error))?;
+            }
+        } else if kind.is_dir() {
+            copy_tree(&src, &dest)?;
+        } else {
+            fs::copy(&src, &dest).map_err(|error| Error::new("io").detail(error))?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn make_executable(path: &Path) {
+    if let Ok(meta) = fs::metadata(path) {
+        let mut permissions = meta.permissions();
+        permissions.set_mode(permissions.mode() | 0o755);
+        let _ = fs::set_permissions(path, permissions);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn sign_tree(root: &Path) {
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let kind = entry.file_type().ok();
+            if kind.is_some_and(|kind| kind.is_dir()) {
+                stack.push(path);
+                continue;
+            }
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.ends_with(".dylib") || name.ends_with(".so") || is_macho(&path) {
+                let _ = Command::new("codesign")
+                    .args(["--force", "--sign", "-", "--"])
+                    .arg(&path)
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn is_macho(path: &Path) -> bool {
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("");
+    if let Some(ext) = name.rsplit_once('.').map(|(_, ext)| ext) {
+        const SKIP: &[&str] = &[
+            "py",
+            "pyc",
+            "pyo",
+            "pyi",
+            "txt",
+            "md",
+            "rst",
+            "json",
+            "yaml",
+            "yml",
+            "toml",
+            "cfg",
+            "ini",
+            "csv",
+            "html",
+            "htm",
+            "css",
+            "js",
+            "ts",
+            "xml",
+            "svg",
+            "h",
+            "c",
+            "cpp",
+            "hpp",
+            "pxd",
+            "pyx",
+            "sh",
+            "png",
+            "jpg",
+            "jpeg",
+            "gif",
+            "ico",
+            "typed",
+            "pth",
+            "safetensors",
+        ];
+        if SKIP.iter().any(|item| ext.eq_ignore_ascii_case(item)) {
+            return false;
+        }
+    }
+    let mut file = match File::open(path) {
+        Ok(file) => file,
+        Err(_) => return false,
+    };
+    let mut magic = [0u8; 4];
+    if file.read_exact(&mut magic).is_err() {
+        return false;
+    }
+    matches!(
+        u32::from_be_bytes(magic),
+        0xfeed_face | 0xcefa_edfe | 0xfeed_facf | 0xcffa_edfe | 0xcafe_babe | 0xbeba_feca
+    )
+}
+
 /// Starts the program. Refuses when the port already answers.
 pub fn start(host: &Host, net: &Net, paths: &Paths, apps: &LocalApps, kind: AppKind) -> Result<()> {
     let app = apps.of(kind);
@@ -1819,10 +2080,18 @@ pub fn start(host: &Host, net: &Net, paths: &Paths, apps: &LocalApps, kind: AppK
     if let Some(parent) = log.parent() {
         fs::create_dir_all(parent)?;
     }
+    keep_previous_log(&log);
+    if home.join("standalone-env").is_dir() && !home.join(".pixelit-standalone").is_file() {
+        let mut note = OpenOptions::new().create(true).append(true).open(&log)?;
+        let _ = writeln!(note, "===== preparing the Python environment =====");
+        prepare_standalone(&home).map_err(|error| {
+            let _ = writeln!(note, "{error}");
+            error
+        })?;
+    }
     let mut command = launch_command(kind, &home, app.port, paths, &apps.models)?;
     // A Mac started from Finder does not know where Python and git are.
     environment::with_search_path(&mut command);
-    keep_previous_log(&log);
     let mut file = OpenOptions::new().create(true).append(true).open(&log)?;
     file.write_all(launch_header(&command).as_bytes())?;
     let errors = file.try_clone()?;
@@ -2095,6 +2364,9 @@ pub fn install_update(
     };
     if !ready {
         return Err(Error::new("badArchive").detail("the program was not in the archive"));
+    }
+    if kind == AppKind::Comfy {
+        prepare_standalone(&folder)?;
     }
     Ok(LocalApp {
         home: folder.display().to_string(),
@@ -2984,6 +3256,131 @@ mod tests {
                 .any(|path| !path.trim().is_empty()),
             "an empty checkpoint folder stayed empty after install"
         );
+        #[cfg(target_os = "macos")]
+        comfy_server_starts(&folder, &paths);
+    }
+
+    /// The Windows install button's archive. It has to reach the ready line on
+    /// this machine, or the release does not go out.
+    #[cfg(windows)]
+    #[test]
+    fn the_pinned_windows_archive_starts() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = Paths::at(root.path().join("data"));
+        fs::create_dir_all(paths.temp()).unwrap();
+        let archive = paths.temp().join("comfy-windows.7z");
+        let net = Net::new();
+        let cancel = CancelToken::new();
+        let mut downloaded = false;
+        let mut last = String::new();
+        for _ in 0..2 {
+            let mut progress = |_: u64| {};
+            match net.download_sha256(
+                COMFY_WINDOWS.url,
+                &archive,
+                Some(COMFY_WINDOWS.bytes),
+                Some(COMFY_WINDOWS.sha256),
+                &mut progress,
+                &cancel,
+            ) {
+                Ok(()) => {
+                    downloaded = true;
+                    break;
+                }
+                Err(error) => last = error.to_string(),
+            }
+        }
+        assert!(
+            downloaded,
+            "could not download the pinned Windows ComfyUI archive: {last}"
+        );
+        let folder = root.path().join("install");
+        fs::create_dir_all(&folder).unwrap();
+        unpack_archive(&archive, &folder, COMFY_WINDOWS.extension, &cancel).unwrap_or_else(
+            |error| panic!("could not unpack the pinned Windows ComfyUI archive: {error}"),
+        );
+        let _ = fs::remove_file(&archive);
+        comfy_server_starts(&folder, &paths);
+    }
+
+    fn comfy_server_starts(home: &Path, paths: &Paths) {
+        use std::io::{BufRead, BufReader};
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::{Arc, Mutex};
+        use std::time::Instant;
+
+        prepare_standalone(home)
+            .unwrap_or_else(|error| panic!("could not prepare ComfyUI: {error}"));
+        let models = ModelLibrary::default();
+        let port = 39721u16;
+        let mut command = launch_command(AppKind::Comfy, home, port, paths, &models)
+            .unwrap_or_else(|error| panic!("could not build the ComfyUI command: {error}"));
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .env("PYTHONUNBUFFERED", "1");
+        #[cfg(unix)]
+        command.process_group(0);
+        let mut child = command
+            .spawn()
+            .unwrap_or_else(|error| panic!("could not start ComfyUI: {error}"));
+        let log = Arc::new(Mutex::new(String::new()));
+        let ready = Arc::new(AtomicBool::new(false));
+        let watch = |stream: Box<dyn std::io::Read + Send>| {
+            let log = Arc::clone(&log);
+            let ready = Arc::clone(&ready);
+            std::thread::spawn(move || {
+                for line in BufReader::new(stream).lines().map_while(Result::ok) {
+                    if line.contains("To see the GUI") {
+                        ready.store(true, Ordering::SeqCst);
+                    }
+                    let mut saved = log
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if saved.len() < 16_000 {
+                        saved.push_str(&line);
+                        saved.push('\n');
+                    }
+                }
+            });
+        };
+        if let Some(stream) = child.stdout.take() {
+            watch(Box::new(stream));
+        }
+        if let Some(stream) = child.stderr.take() {
+            watch(Box::new(stream));
+        }
+        let deadline = Instant::now() + Duration::from_secs(600);
+        let outcome = loop {
+            if ready.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_secs(2));
+                break match child.try_wait() {
+                    Ok(None) => Ok(()),
+                    Ok(Some(status)) => {
+                        Err(format!("ComfyUI exited {status} after announcing the GUI"))
+                    }
+                    Err(error) => Err(error.to_string()),
+                };
+            }
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    break Err(format!("ComfyUI exited {status} before it was ready"));
+                }
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+                Ok(None) => break Err(String::from("ComfyUI did not start within 10 minutes")),
+                Err(error) => break Err(error.to_string()),
+            }
+        };
+        stop_child(&mut child);
+        if let Err(error) = outcome {
+            let saved = log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            panic!("{error}\n{saved}");
+        }
     }
 
     #[test]
