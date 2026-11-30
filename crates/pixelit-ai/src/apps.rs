@@ -3319,6 +3319,10 @@ mod tests {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .env("PYTHONUNBUFFERED", "1");
+        // The Windows builder has no video card. The NVIDIA build crashes
+        // while asking CUDA for a device, so the test stays on the processor.
+        #[cfg(windows)]
+        command.arg("--cpu");
         #[cfg(unix)]
         command.process_group(0);
         let mut child = command
