@@ -352,7 +352,12 @@
     "editStrengthHint": "Quanto maior o valor, mais o resultado se afasta da imagem original.",
     "generatorMissing": "Este passo precisa de um gerador de imagens.",
     "editModelDefault": "Predefinido",
-    "detailAbout": "O gerador percorre a imagem e acrescenta detalhe fino; o que ela mostra mantém-se. Ao guardar, o ficheiro é pintado no tamanho completo.",
+    "detailAbout": "O gerador percorre a imagem e acrescenta detalhe fino; o que ela mostra mantém-se. Ao guardar, o ficheiro fica com a imagem que o editor mostrou.",
+    "detailUpscaler": "Upscaler",
+    "detailUpscalerNone": "Sem ampliar",
+    "detailUpscalerHint": "O modelo corre e depois a imagem é ajustada ao tamanho escolhido. Mesmo tamanho mantém os píxeis e acrescenta o detalhe do modelo. O gerador pode pintar a seguir. A opção integrada é Real-ESRGAN, sem ficheiro para escolher.",
+    "detailSameSize": "Mesmo tamanho",
+    "detailRefine": "Também o gerador",
     "detailAreaHint": "Pinte a área que precisa de detalhe. Sem marcação, a imagem inteira é percorrida.",
     "detailPrompt": "O que a imagem mostra",
     "detailPromptHint": "Descreva a imagem tal como é: o gerador pinta o detalhe a partir deste texto. Um campo vazio envia «{prompt}».",
@@ -700,6 +705,8 @@
     "takeSeed": "Usar esta semente",
     "upscale2": "Ampliar ×2",
     "upscale4": "Ampliar ×4",
+    "quality": "Melhorar a qualidade",
+    "qualityHint": "O upscaler recupera o detalhe e mantém o tamanho. O gerador não é chamado.",
     "upscaleMissing": "Instale o modelo de ampliação na página «Modelos e IA».",
     "editThis": "Alterar",
     "open": "Abrir",
@@ -782,6 +789,7 @@
     "noticeNeedsGenerator": "O detalhe precisa de ComfyUI ou Forge. A imagem foi apenas ampliada.",
     "noticeNoPrompt": "Esta imagem não tem um prompt guardado, por isso foi apenas ampliada.",
     "noticeRefineFailed": "O gerador não respondeu, por isso a imagem foi apenas ampliada.",
+    "noticeUpscaleFailed": "O ampliador não respondeu, por isso a imagem gerada ficou como estava.",
     "tuning": "Sampler, VAE, LoRA e embeddings",
     "tuningSilent": "O gerador não responde, por isso as listas estão vazias. Inicie-o e prima «Atualizar».",
     "tuningUsual": "O do gerador",
@@ -968,7 +976,8 @@
       "upscale": "Ampliação",
       "inpaint": "Remoção de objetos",
       "faces": "Restauração de rostos",
-      "detector": "Detecção de rostos"
+      "detector": "Detecção de rostos",
+      "translate": "Tradução"
     },
     "kindText": {
       "runtime": "ONNX Runtime com DirectML: necessário para todos os modelos embutidos.",
@@ -978,7 +987,8 @@
       "upscale": "Amplia a imagem e recupera detalhes.",
       "inpaint": "Preenche a área pintada a partir do entorno.",
       "faces": "Deixa os rostos das fotos mais nítidos.",
-      "detector": "Encontra rostos para a restauração."
+      "detector": "Encontra rostos para a restauração.",
+      "translate": "Traduz um prompt para inglês neste computador."
     },
     "keyPaste": "Cole a chave: ela é guardada de imediato",
     "allowCloudTitle": "Permitir serviços externos?",
@@ -1078,6 +1088,8 @@
       "file": "Arquivo",
       "downloaded": "Transferido",
       "downloadedTo": "Guardado em {path}",
+      "loginRequired": "O autor só permite a transferência com sessão iniciada.",
+      "openPage": "Abrir a página do modelo",
       "saveTo": "Guarda em {path}",
       "showFile": "Mostrar ficheiro"
     },
@@ -1294,5 +1306,12 @@
       "allFiles": "Todos os arquivos",
       "openFolder": "Escolher uma pasta"
     }
+  },
+  "english": {
+    "label": "Traduzir prompt",
+    "local": "Local",
+    "assistant": "Assistente",
+    "download": "Transferir o modelo de tradução",
+    "undo": "Repor o texto escrito"
   }
 }

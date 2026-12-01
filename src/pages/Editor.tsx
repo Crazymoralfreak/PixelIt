@@ -966,6 +966,15 @@ export default function EditorPage({ active }: { active: boolean }) {
                   onSelect={selectStep}
                   interactive
                   file={session.path}
+                  painting={painting}
+                  onPaint={(id) => {
+                    if (painting === id) {
+                      setPainting(null);
+                      return;
+                    }
+                    setSelected(id);
+                    setPainting(id);
+                  }}
                   extra={(step) => (
                     <ToolControls
                       step={step}

@@ -90,6 +90,9 @@ pub struct ModelHit {
     /// Full path when a file of this model is already in a shared folder.
     #[serde(default)]
     pub installed: String,
+    /// Page of the model on its site. Empty when the catalogue did not name one.
+    #[serde(default)]
+    pub page: String,
 }
 
 fn format_of(name: &str) -> String {
@@ -164,6 +167,34 @@ fn text_of(value: &Value, names: &[&str]) -> String {
         }
     }
     String::new()
+}
+
+/// An identifier that a catalogue stores as text or as a number.
+fn id_text(value: &Value, names: &[&str]) -> String {
+    let text = text_of(value, names);
+    if !text.is_empty() {
+        return text;
+    }
+    let number = number_of(value, names);
+    if number == 0 {
+        String::new()
+    } else {
+        number.to_string()
+    }
+}
+
+/// The CivitAI page of a model version, when the answer names the model.
+fn model_page(item: &Value, version: &Value) -> String {
+    let model = id_text(item, &["id", "modelId"]);
+    if model.is_empty() {
+        return String::new();
+    }
+    let version_id = id_text(version, &["id"]);
+    if version_id.is_empty() {
+        format!("https://civitai.com/models/{model}")
+    } else {
+        format!("https://civitai.com/models/{model}?modelVersionId={version_id}")
+    }
 }
 
 fn number_of(value: &Value, names: &[&str]) -> u64 {
@@ -323,6 +354,7 @@ pub fn civitai_hits(value: &Value, kind: ModelKind, show_nsfw: bool) -> Vec<Mode
             previews: pictures(version, show_nsfw),
             files: Vec::new(),
             installed: String::new(),
+            page: model_page(item, version),
         }));
     }
     hits
@@ -360,6 +392,7 @@ pub fn civarchive_hits(value: &Value, kind: ModelKind, show_nsfw: bool) -> Vec<M
             previews: pictures(version, show_nsfw),
             files: Vec::new(),
             installed: String::new(),
+            page: model_page(item, version),
         }));
     }
     hits
@@ -394,6 +427,7 @@ pub fn huggingface_hits(value: &Value, kind: ModelKind) -> Vec<ModelHit> {
             previews: Vec::new(),
             files: Vec::new(),
             installed: String::new(),
+            page: format!("https://huggingface.co/{id}"),
         }));
     }
     hits
@@ -435,6 +469,7 @@ pub fn huggingface_file(value: &Value) -> Option<ModelHit> {
         previews: Vec::new(),
         files: Vec::new(),
         installed: String::new(),
+        page: format!("https://huggingface.co/{id}"),
     }))
 }
 
@@ -485,6 +520,7 @@ pub fn openmodeldb_hits(value: &Value, text: &str, show_nsfw: bool) -> Vec<Model
             previews: pictures(model, show_nsfw),
             files,
             installed: String::new(),
+            page: format!("https://openmodeldb.info/models/{id}"),
         });
     }
     hits
@@ -800,9 +836,11 @@ mod tests {
         let value = json!({
             "items": [
                 {
+                    "id": 42,
                     "name": "Shown",
                     "nsfw": false,
                     "modelVersions": [{
+                        "id": 7,
                         "baseModel": "SDXL 1.0",
                         "images": [{ "url": "https://image.civitai.com/a/b/width=1600/pic.jpeg" }],
                         "files": [
@@ -820,6 +858,10 @@ mod tests {
         assert_eq!(hits[0].sha256, "bb");
         assert!(hits[0].previews[0].contains("/width=768/"));
         assert_eq!(hits[0].base_model, "SDXL 1.0");
+        assert_eq!(
+            hits[0].page,
+            "https://civitai.com/models/42?modelVersionId=7"
+        );
     }
 
     #[test]

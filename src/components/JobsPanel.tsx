@@ -3,9 +3,11 @@
 import { api } from "../api";
 import { useApp } from "../app/context";
 import { useT } from "../i18n";
+import { copyText } from "../lib/clipboard";
 import { formatBytes, formatDuration } from "../lib/format";
 import type { JobInfo } from "../types";
-import { Button, EmptyState, Modal, Progress, Tag } from "../ui";
+import { Button, EmptyState, IconButton, Modal, Progress, Tag } from "../ui";
+import { CopyIcon } from "../ui/icons";
 
 function isActive(job: JobInfo): boolean {
   return job.state === "queued" || job.state === "running" || job.state === "paused";
@@ -35,9 +37,10 @@ export function jobAmount(job: JobInfo): string {
 
 export function JobRow({ job }: { job: JobInfo }) {
   const { t, td, error } = useT();
-  const { showError } = useApp();
+  const { notify, showError } = useApp();
   const active = isActive(job);
   const tone = job.state === "failed" ? "danger" : job.state === "done" ? "ok" : "plain";
+  const detail = job.error ? error(job.error) : [jobAmount(job), job.current].filter(Boolean).join(" · ");
 
   return (
     <div className="job">
@@ -50,9 +53,17 @@ export function JobRow({ job }: { job: JobInfo }) {
       </div>
       {active ? <Progress done={job.done} total={job.state === "queued" ? 1 : job.total} /> : null}
       <div className="job-foot">
-        <span className="job-current">
-          {job.error ? error(job.error) : [jobAmount(job), job.current].filter(Boolean).join(" · ")}
-        </span>
+        {detail ? <span className="job-current">{detail}</span> : null}
+        {job.error ? (
+          <IconButton
+            label={t("common.copy")}
+            onClick={() => {
+              void copyText(detail).then((copied) => copied && notify(t("common.copied")));
+            }}
+          >
+            <CopyIcon />
+          </IconButton>
+        ) : null}
         {active && job.etaSeconds !== null ? (
           <span className="job-eta">{t("jobs.eta", { time: formatDuration(job.etaSeconds) })}</span>
         ) : null}

@@ -458,6 +458,24 @@ pub struct AiSettings {
     pub generation: Generation,
     /// ComfyUI, Forge and the shared model folders.
     pub apps: LocalApps,
+    /// Prompt fields translate into English before a generation.
+    pub translate_prompts: bool,
+    /// `local` uses the installed model; `assistant` asks the chat model.
+    pub translate_with: TranslateWith,
+}
+
+/// Where a prompt is translated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TranslateWith {
+    Local,
+    Assistant,
+}
+
+impl Default for TranslateWith {
+    fn default() -> Self {
+        Self::Local
+    }
 }
 
 impl Default for AiSettings {
@@ -473,6 +491,8 @@ impl Default for AiSettings {
             assistant: Endpoint::default(),
             generation: Generation::default(),
             apps: LocalApps::default(),
+            translate_prompts: false,
+            translate_with: TranslateWith::Local,
         }
     }
 }

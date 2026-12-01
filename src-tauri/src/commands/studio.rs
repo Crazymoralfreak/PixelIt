@@ -148,17 +148,14 @@ pub struct GenerateStart {
     pub expand: Expand,
     /// The user agreed to send the picture and the prompt off this computer.
     pub confirmed: bool,
-    /// 2 or 4 enlarges every picture with the local model before it is kept.
+    /// 1 keeps the size and runs the upscaler. 2 or 4 enlarges. 0 leaves the
+    /// generated size.
     pub upscale: u32,
 }
 
-/// The enlargement a request asks for: 0, 2 or 4.
+/// The scale a request asks for: 0, 1, 2 or 4.
 fn enlargement(asked: u32) -> u32 {
-    match asked {
-        0 | 1 => 0,
-        2 | 3 => 2,
-        _ => 4,
-    }
+    pixelit_ai::upscale::output_scale(asked)
 }
 
 /// Generates pictures as a job. The result is the history entry, including
@@ -251,7 +248,7 @@ pub fn generate_start(core: CoreState<'_>, start: GenerateStart) -> Result<u64> 
                 let mut enlarged = Vec::with_capacity(placed.len());
                 for (index, image) in placed.iter().enumerate() {
                     job.progress(index as u64, total, &label);
-                    let done = core.ai.enlarge(
+                    match core.ai.enlarge(
                         image,
                         enlarge,
                         &pixelit_ai::upscale::Notes::from_outcome(&outcome, index),
@@ -259,11 +256,23 @@ pub fn generate_start(core: CoreState<'_>, start: GenerateStart) -> Result<u64> 
                         placed.len() as u32,
                         &job.cancel,
                         &tick,
-                    )?;
-                    if notice.is_empty() {
-                        notice = done.notice;
+                    ) {
+                        Ok(done) => {
+                            if notice.is_empty() {
+                                notice = done.notice;
+                            }
+                            enlarged.push(done.image);
+                        }
+                        // The picture is already drawn. A silent upscaler must
+                        // not throw that away.
+                        Err(error) if error.is_cancelled() => return Err(error),
+                        Err(_) => {
+                            if notice.is_empty() {
+                                notice = "upscaleFailed";
+                            }
+                            enlarged.push(image.clone());
+                        }
                     }
-                    enlarged.push(done.image);
                 }
                 enlarged
             } else {
@@ -333,6 +342,26 @@ pub fn prompt_improve(core: CoreState<'_>, text: String, confirmed: bool) -> Res
     core.ai.improve_prompt(&text)
 }
 
+/// Translates a prompt into English, with the local model or the assistant.
+#[tauri::command(async)]
+pub fn prompt_translate(
+    core: CoreState<'_>,
+    text: String,
+    with: String,
+    confirmed: bool,
+) -> Result<String> {
+    let local = with != "assistant";
+    if !local {
+        let settings = core.ai.settings();
+        if !settings.assistant.is_set() {
+            return Err(Error::new("providerNotSet"));
+        }
+        let remote = !pixelit_ai::net::is_local(&settings.assistant.url);
+        confirm_cloud(&core, remote, confirmed)?;
+    }
+    core.ai.translate_prompt(&text, local)
+}
+
 /// The generation settings stored in a PNG, when it has them.
 #[tauri::command(async)]
 pub fn picture_parameters(path: String) -> Result<Option<ParametersOut>> {
@@ -389,7 +418,11 @@ pub fn generated_upscale(core: CoreState<'_>, file: String, factor: u32) -> Resu
     if pixelit_ai::upscale::uses_builtin(&settings) && !core.ai.capabilities().upscale {
         return Err(Error::new("modelMissing").with("model", "upscale"));
     }
-    let factor = if factor >= 4 { 4 } else { 2 };
+    let factor = match pixelit_ai::upscale::output_scale(factor) {
+        1 => 1,
+        4 => 4,
+        _ => 2,
+    };
     let title = file_name(Path::new(&file));
     let core = Arc::clone(core.inner());
     Ok(core.engine.jobs.spawn("upscale", &title, Lane::Gpu, {

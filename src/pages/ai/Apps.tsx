@@ -685,6 +685,15 @@ function Folders({
   );
 }
 
+/** CivitAI refuses the file until the visitor is signed in. */
+function loginRequired(failed: JobInfo["error"]): boolean {
+  if (!failed || failed.code !== "httpStatus") {
+    return false;
+  }
+  const detail = failed.params?.detail ?? "";
+  return failed.params?.status === "401" || detail.includes("logged in");
+}
+
 function ModelState({
   hit,
   place,
@@ -727,9 +736,97 @@ function ModelState({
         </div>
       ) : null}
       {job ? <LoadState job={job} /> : null}
-      {failed ? <div className="component-facts">{error(failed)}</div> : null}
+      {loginRequired(failed) ? (
+        <div className="component-facts">
+          {t("ai.apps.loginRequired")}
+          {hit.page ? (
+            <Button
+              small
+              onClick={(event) => {
+                event.stopPropagation();
+                void api.openUrl(hit.page ?? "").catch(showError);
+              }}
+            >
+              {t("ai.apps.openPage")}
+            </Button>
+          ) : null}
+        </div>
+      ) : failed ? (
+        <div className="component-facts">{error(failed)}</div>
+      ) : null}
       <LoadButton hit={hit} job={job} primary />
     </>
+  );
+}
+
+/** A CivitAI key, stored for that host and sent with a download from the site. */
+function CivitaiKey() {
+  const { t } = useT();
+  const { notify, showError } = useApp();
+  const host = "civitai.com";
+  const [stored, setStored] = useState(false);
+  const [typed, setTyped] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .aiKeyHas(host)
+      .then((has) => alive && setStored(has))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const save = (text: string) => {
+    const key = text.trim();
+    if (key === "") {
+      return;
+    }
+    api
+      .aiKeySet(host, key)
+      .then(() => {
+        setStored(true);
+        setTyped("");
+        notify(t("ai.keySaved"));
+      })
+      .catch(showError);
+  };
+
+  return (
+    <Field label={t("ai.key")} hint={isMac() ? t("ai.keyHintMac", { host }) : t("ai.keyHint", { host })}>
+      {stored ? (
+        <>
+          <Tag tone="ok">{t("ai.keyStored")}</Tag>
+          <Button
+            small
+            onClick={() => {
+              api
+                .aiKeyDelete(host)
+                .then(() => setStored(false))
+                .catch(showError);
+            }}
+          >
+            {t("common.delete")}
+          </Button>
+        </>
+      ) : (
+        <TextInput
+          value={typed}
+          onChange={setTyped}
+          type="password"
+          autoComplete="off"
+          placeholder={t("ai.keyPaste")}
+          onBlur={() => save(typed)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              save(typed);
+            }
+          }}
+          wide
+        />
+      )}
+    </Field>
   );
 }
 
@@ -867,6 +964,7 @@ function Search({ ai, onSettings }: { ai: AiStatus; onSettings: (settings: AiSet
           onChange={setSource}
         />
       </Field>
+      {source === "civitai" || source === "civarchive" ? <CivitaiKey /> : null}
       <Field label={t("ai.apps.query")}>
         <TextInput value={text} onChange={setText} wide />
       </Field>

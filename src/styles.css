@@ -1022,7 +1022,7 @@ p {
 .job-head,
 .job-foot {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -1030,9 +1030,19 @@ p {
 .job-current {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.job-current {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.job-head .tag,
+.job-foot .btn-icon,
+.job-actions {
+  flex: none;
 }
 
 .job-current,
@@ -1111,6 +1121,28 @@ p {
 
 .step-body .field {
   grid-template-columns: 104px minmax(0, 1fr);
+}
+
+/* The sampler group sits in the step column. A nested card would eat the
+   width the selects need, so it stays a plain part of the form. */
+.step-body .section {
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.step-body .section-collapsed {
+  padding-top: 8px;
+  padding-bottom: 2px;
+}
+
+.step-body .field-control > .select {
+  flex: 1 1 8rem;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .steps-add {
@@ -1901,6 +1933,37 @@ p {
   margin: 10px 0;
 }
 
+/* The choice sits under a prompt in a narrow column. It wraps instead of
+   painting over the checkbox. */
+.english-row {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.english-row .checkbox {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.english-row .select {
+  flex: 1 1 8rem;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.english-row .btn {
+  flex: 1 1 auto;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
 .check-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -2340,6 +2403,32 @@ p {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.service-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.service-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+
+.service-dot-ok {
+  background: var(--ok);
+}
+
+.service-dot-warning {
+  background: var(--warning);
+}
+
+.service-dot-danger {
+  background: var(--danger);
 }
 
 .lora-list {

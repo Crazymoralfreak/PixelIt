@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased]
+
+### Editor
+
+- Export and Save as keep the AI edit and the AI detail the editor has shown. The picture is placed on the full file. The generator is asked again only when that picture is not remembered, and a file that is too large to paint again is reported instead of being written unchanged.
+- A brush button in the header of a step that paints a mask turns the existing brush on and off, including while the step is folded.
+- An AI detail step can enlarge with a chosen upscaler before it paints detail. The built-in choice is Real-ESRGAN, with no file to pick. Leaving enlargement off keeps the size and runs no upscaler.
+- The sampler, VAE, LoRA and embedding choices of an AI detail step are open on the form. While that group is folded, it shows that the generator's own defaults are in use.
+- An AI edit or AI detail step shows a mark beside its generator: running, starting or stopped. Starting and stopping are the same actions as in the studio, for the copy PixelIt installed.
+- A studio enlargement uses the server that answers. A Forge upscaler whose server is silent runs the same file on ComfyUI, and the other way around. When the upscaler still does not answer, the picture already generated is kept.
+- An AI detail step and the studio can run an upscaler at the original size. The model restores detail and the picture is fitted back. A checkbox asks the generator afterwards. In the studio the button is Improve quality. Enlargement by 2 or 4 still offers that checkbox, on when you pick that size.
+
+### Studio
+
+- The picture being edited is shown at the preview size, up to 2048 pixels, instead of a 640-pixel thumbnail.
+
+### Models and AI
+
+- A prompt field can translate its text into English when you leave it or start a generation. The local model is M2M100, downloaded next to the other local models, and it runs on the processor. The assistant can translate instead. Text that is already in Latin letters is left as it is, and the typed text can be restored. The earlier small OPUS model is no longer used.
+- The text of a task, including an error, is shown in full. An error can be copied.
+- Open model page opens the address in the browser.
+- The prompt checkbox is labelled as translating the prompt. A local translation whose vocabulary file lists broken merges still runs.
+- The main window opens at the size and place it had last time.
+- A download that is already running is not started again by another click.
+- A model that the site gives only to a signed-in visitor shows a short explanation and a button that opens the model page. A saved CivitAI key is sent with the download.
+
 ## [0.0.5] - 2026-11-29
 
 ### Applications

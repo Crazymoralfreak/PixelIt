@@ -152,6 +152,9 @@ function ResultTile({
           <Button small onClick={onEdit}>
             {t("studio.editThis")}
           </Button>
+          <Button small onClick={() => onUpscale(1)}>
+            {t("studio.quality")}
+          </Button>
           <Button small onClick={() => onUpscale(2)}>
             {t("studio.upscale2")}
           </Button>

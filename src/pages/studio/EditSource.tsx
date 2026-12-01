@@ -2,7 +2,7 @@
 // to grow the canvas so the generator can paint past its edges.
 
 import { useEffect, useState } from "react";
-import { thumbUrl } from "../../api/urls";
+import { previewUrl } from "../../api/urls";
 import { useT } from "../../i18n";
 import { BRUSH_EDIT, BrushOverlay } from "../editor/Overlay";
 import type { Expand, Stroke } from "../../types";
@@ -74,7 +74,7 @@ export function EditSource({
     <div className="studio-source">
       <div className="studio-canvas">
         <img
-          src={thumbUrl({ path, modified: 0 }, 1024)}
+          src={previewUrl({ path, modified: 0 }, 2048)}
           alt=""
           draggable={false}
           onLoad={(event) => {

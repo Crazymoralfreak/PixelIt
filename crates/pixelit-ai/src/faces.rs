@@ -377,6 +377,7 @@ mod tests {
                     name: format!("{kind}_{stride}"),
                     shape: vec![1, cells as i64, per_cell as i64],
                     data: vec![0.0; cells * per_cell],
+                    dtype: String::new(),
                 });
             }
         }

@@ -670,6 +670,37 @@ impl Onnx {
         result.set_has_alpha(image.has_alpha());
         Ok(result.into_depth(image.depth()))
     }
+
+    /// Translates `text` into English with the installed M2M100 model.
+    ///
+    /// The decoder's length changes with every word. DirectML aborts the worker
+    /// on that shape, and the application then reports that the model process
+    /// ended. A prompt is short, so the session stays on the processor.
+    pub fn translate(&self, text: &str) -> Result<String> {
+        let entry = catalog::find(catalog::TRANSLATE)
+            .ok_or_else(|| Error::new("modelMissing").with("model", catalog::TRANSLATE))?;
+        if !install::is_installed(&self.paths, entry.id) {
+            return Err(Error::new("modelMissing").with("model", entry.id));
+        }
+        let folder = install::folder(&self.paths, entry);
+        let encoder = folder.join("encoder_model_quantized.onnx");
+        let decoder = folder.join("decoder_model_quantized.onnx");
+        let tokenizer = folder.join("tokenizer.json");
+        const ENCODER: &str = "m2m-encoder";
+        const DECODER: &str = "m2m-decoder";
+        self.cpu_only
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend([ENCODER.to_owned(), DECODER.to_owned()]);
+        self.session_files(
+            &[(ENCODER, encoder.as_path()), (DECODER, decoder.as_path())],
+            |worker, infos| {
+                crate::translate::run(
+                    worker, ENCODER, &infos[0], DECODER, &infos[1], &tokenizer, text,
+                )
+            },
+        )
+    }
 }
 
 #[cfg(test)]

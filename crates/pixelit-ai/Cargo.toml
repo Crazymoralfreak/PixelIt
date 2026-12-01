@@ -25,6 +25,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 sevenz-rust2 = "0.27"
 flate2 = "1"
 tar = "0.4"
+tokenizers = { version = "0.21", default-features = false, features = ["fancy-regex"] }
 
 [target.'cfg(windows)'.dependencies.windows]
 workspace = true

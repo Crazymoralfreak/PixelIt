@@ -77,10 +77,11 @@ interface TextAreaProps {
   rows?: number;
   placeholder?: string;
   disabled?: boolean;
+  onBlur?: () => void;
   onKeyDown?: (event: ReactKeyboardEvent<HTMLTextAreaElement>) => void;
 }
 
-export function TextArea({ value, onChange, rows = 3, placeholder, disabled, onKeyDown }: TextAreaProps) {
+export function TextArea({ value, onChange, rows = 3, placeholder, disabled, onBlur, onKeyDown }: TextAreaProps) {
   return (
     <textarea
       className="input textarea"
@@ -88,6 +89,7 @@ export function TextArea({ value, onChange, rows = 3, placeholder, disabled, onK
       rows={rows}
       placeholder={placeholder}
       disabled={disabled}
+      onBlur={onBlur}
       onKeyDown={onKeyDown}
       onChange={(event) => onChange(event.target.value)}
     />

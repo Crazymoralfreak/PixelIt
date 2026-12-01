@@ -143,6 +143,9 @@ export function PictureDialog({
             <Button small onClick={() => onEdit(picture.file)}>
               {t("studio.editThis")}
             </Button>
+            <Button small onClick={() => onUpscale(picture.file, 1)}>
+              {t("studio.quality")}
+            </Button>
             <Button small onClick={() => onUpscale(picture.file, 2)}>
               {t("studio.upscale2")}
             </Button>

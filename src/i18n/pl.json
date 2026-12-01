@@ -352,7 +352,12 @@
     "editStrengthHint": "Im większa wartość, tym bardziej wynik różni się od oryginalnego obrazu.",
     "generatorMissing": "Ten krok wymaga generatora obrazów.",
     "editModelDefault": "Domyślnie",
-    "detailAbout": "Generator przechodzi po obrazie i dodaje drobne szczegóły; to, co obraz przedstawia, zostaje. Przy zapisie plik jest malowany w pełnym rozmiarze.",
+    "detailAbout": "Generator przechodzi po obrazie i dodaje drobne szczegóły; to, co obraz przedstawia, zostaje. Przy zapisie zostaje obraz, który pokazał edytor.",
+    "detailUpscaler": "Upscaler",
+    "detailUpscalerNone": "Bez powiększenia",
+    "detailUpscalerHint": "Model działa, a potem obraz jest dopasowywany do wybranego rozmiaru. Ten sam rozmiar zostawia piksele i dodaje szczegóły modelu. Generator można włączyć potem. Wbudowany wybór to Real-ESRGAN, bez wskazywania pliku.",
+    "detailSameSize": "Ten sam rozmiar",
+    "detailRefine": "Także generator",
     "detailAreaHint": "Zamaluj miejsce, któremu brakuje szczegółów. Bez zaznaczenia domalowywany jest cały obraz.",
     "detailPrompt": "Co jest na obrazie",
     "detailPromptHint": "Opisz obraz taki, jaki jest: według tego tekstu generator domalowuje szczegóły. Puste pole wysyła „{prompt}”.",
@@ -700,6 +705,8 @@
     "takeSeed": "Weź ten seed",
     "upscale2": "Powiększ ×2",
     "upscale4": "Powiększ ×4",
+    "quality": "Popraw jakość",
+    "qualityHint": "Upscaler odtwarza szczegóły i zostawia rozmiar. Generator nie jest wywoływany.",
     "upscaleMissing": "Zainstaluj model powiększania na stronie „Modele i SI”.",
     "editThis": "Zmień",
     "open": "Otwórz",
@@ -782,6 +789,7 @@
     "noticeNeedsGenerator": "Szczegóły wymagają ComfyUI lub Forge. Obraz został tylko powiększony.",
     "noticeNoPrompt": "Przy tym obrazie nie zapisano zapytania, więc został tylko powiększony.",
     "noticeRefineFailed": "Generator nie odpowiedział, więc obraz został tylko powiększony.",
+    "noticeUpscaleFailed": "Powiększacz nie odpowiedział, więc wygenerowany obraz został bez zmian.",
     "tuning": "Sampler, VAE, LoRA i embeddingi",
     "tuningSilent": "Generator nie odpowiada, więc listy są puste. Uruchom go i kliknij „Odśwież”.",
     "tuningUsual": "Jak w generatorze",
@@ -968,7 +976,8 @@
       "upscale": "Powiększanie",
       "inpaint": "Usuwanie obiektów",
       "faces": "Odtwarzanie twarzy",
-      "detector": "Wykrywanie twarzy"
+      "detector": "Wykrywanie twarzy",
+      "translate": "Tłumaczenie"
     },
     "kindText": {
       "runtime": "ONNX Runtime z DirectML: potrzebny wszystkim wbudowanym modelom.",
@@ -978,7 +987,8 @@
       "upscale": "Powiększa obraz i odtwarza szczegóły.",
       "inpaint": "Wypełnia zamalowany obszar na podstawie otoczenia.",
       "faces": "Wyostrza twarze na zdjęciach.",
-      "detector": "Znajduje twarze do odtworzenia."
+      "detector": "Znajduje twarze do odtworzenia.",
+      "translate": "Tłumaczy prompt na angielski na tym komputerze."
     },
     "keyPaste": "Wklej klucz – zapisze się od razu",
     "allowCloudTitle": "Zezwolić na usługi zewnętrzne?",
@@ -1078,6 +1088,8 @@
       "file": "Plik",
       "downloaded": "Pobrano",
       "downloadedTo": "Zapisano w {path}",
+      "loginRequired": "Autor pozwala pobrać model tylko po zalogowaniu.",
+      "openPage": "Otwórz stronę modelu",
       "saveTo": "Zapisuje do {path}",
       "showFile": "Pokaż plik"
     },
@@ -1294,5 +1306,12 @@
       "allFiles": "Wszystkie pliki",
       "openFolder": "Wybierz folder"
     }
+  },
+  "english": {
+    "label": "Tłumacz prompt",
+    "local": "Lokalnie",
+    "assistant": "Asystent",
+    "download": "Pobierz model tłumaczenia",
+    "undo": "Przywróć wpisany tekst"
   }
 }

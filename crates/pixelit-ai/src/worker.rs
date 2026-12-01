@@ -33,12 +33,15 @@ const WORKER_NAME: &str = "pixelit-worker.exe";
 #[cfg(not(windows))]
 const WORKER_NAME: &str = "pixelit-worker";
 
-/// A 32-bit float tensor.
+/// A tensor. `data` holds `f32` samples. An `i64` tensor stores each integer
+/// as an exact `f32` (token ids fit) and `dtype` says how to send it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tensor {
     pub name: String,
     pub shape: Vec<i64>,
     pub data: Vec<f32>,
+    /// `f32`, `i64`, or empty, which means `f32`.
+    pub dtype: String,
 }
 
 impl Tensor {
@@ -47,6 +50,17 @@ impl Tensor {
             name: name.to_owned(),
             shape: shape.iter().map(|side| *side as i64).collect(),
             data,
+            dtype: String::from("f32"),
+        }
+    }
+
+    /// An `i64` tensor. Values must be exact as `f32`, which token ids are.
+    pub fn integers(name: &str, shape: &[usize], values: &[i64]) -> Self {
+        Self {
+            name: name.to_owned(),
+            shape: shape.iter().map(|side| *side as i64).collect(),
+            data: values.iter().map(|value| *value as f32).collect(),
+            dtype: String::from("i64"),
         }
     }
 
@@ -187,8 +201,15 @@ impl Worker {
         self.input.write_all(&(header.len() as u32).to_le_bytes())?;
         self.input.write_all(header.as_bytes())?;
         for tensor in tensors {
-            for sample in &tensor.data {
-                self.input.write_all(&sample.to_le_bytes())?;
+            if tensor.dtype == "i64" {
+                for sample in &tensor.data {
+                    let value = sample.round() as i64;
+                    self.input.write_all(&value.to_le_bytes())?;
+                }
+            } else {
+                for sample in &tensor.data {
+                    self.input.write_all(&sample.to_le_bytes())?;
+                }
             }
         }
         self.input.flush()
@@ -235,6 +256,7 @@ impl Worker {
                     .chunks_exact(4)
                     .map(|chunk| f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
                     .collect(),
+                dtype: String::from("f32"),
             });
         }
         Ok(tensors)
@@ -286,7 +308,13 @@ impl Worker {
     fn exchange(&mut self, id: &str, inputs: &[Tensor]) -> Result<Vec<Tensor>> {
         let described: Vec<Value> = inputs
             .iter()
-            .map(|tensor| json!({ "name": tensor.name, "dtype": "f32", "shape": tensor.shape }))
+            .map(|tensor| {
+                json!({
+                    "name": tensor.name,
+                    "dtype": if tensor.dtype.is_empty() { "f32" } else { tensor.dtype.as_str() },
+                    "shape": tensor.shape,
+                })
+            })
             .collect();
         self.send(
             &json!({ "op": "run", "model": id, "inputs": described }),

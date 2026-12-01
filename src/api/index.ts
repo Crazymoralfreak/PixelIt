@@ -107,6 +107,7 @@ export const api = {
   pickSave: (fileName: string, name: string, extensions: string[]) =>
     invoke<string | null>("pick_save", { fileName, name, extensions }),
   revealPath: (path: string) => invoke<void>("reveal_path", { path }),
+  openUrl: (url: string) => invoke<void>("open_url", { url }),
   revealLogs: () => invoke<void>("reveal_logs"),
   cacheInfo: () => invoke<{ bytes: number }>("cache_info"),
   cacheClear: () => invoke<{ bytes: number }>("cache_clear"),
@@ -215,7 +216,7 @@ export const api = {
     strokes: Stroke[],
     expand: Expand,
     confirmed: boolean,
-    /** 2 or 4 enlarges every picture with the local model; 0 keeps the generated size. */
+    /** 1 keeps the size and runs the upscaler. 2 or 4 enlarges. 0 keeps the generated size. */
     upscale: number,
   ) => invoke<number>("generate_start", { start: { request, source, strokes, expand, confirmed, upscale } }),
   generationModels: (provider: string) => invoke<ModelList>("generation_models", { provider }),
@@ -223,6 +224,8 @@ export const api = {
   generationOptions: (provider: string) => invoke<GenerationOptions>("generation_options", { provider }),
   generatorStatus: (provider: string) => invoke<GeneratorService>("generator_status", { provider }),
   promptImprove: (text: string, confirmed: boolean) => invoke<string>("prompt_improve", { text, confirmed }),
+  promptTranslate: (text: string, source: "local" | "assistant", confirmed: boolean) =>
+    invoke<string>("prompt_translate", { text, with: source, confirmed }),
   pictureParameters: (path: string) => invoke<PictureParameters | null>("picture_parameters", { path }),
   generatedList: () => invoke<GeneratedRecord[]>("generated_list"),
   generatedDelete: (files: string[]) => invoke<number>("generated_delete", { files }),

@@ -352,7 +352,12 @@
     "editStrengthHint": "Plus la valeur est élevée, plus le résultat s’éloigne de l’image d’origine.",
     "generatorMissing": "Cette étape a besoin d’un générateur d’images.",
     "editModelDefault": "Par défaut",
-    "detailAbout": "Le générateur repasse sur l’image et ajoute du détail fin ; ce qu’elle montre est conservé. À l’enregistrement, le fichier est peint à sa taille réelle.",
+    "detailAbout": "Le générateur repasse sur l’image et ajoute du détail fin ; ce qu’elle montre est conservé. À l’enregistrement, le fichier garde l’image montrée par l’éditeur.",
+    "detailUpscaler": "Upscaler",
+    "detailUpscalerNone": "Sans agrandissement",
+    "detailUpscalerHint": "Le modèle s’exécute, puis l’image est ramenée à la taille choisie. Même taille garde les pixels et ajoute le détail du modèle. Le générateur peut peindre ensuite. Le choix intégré est Real-ESRGAN, sans fichier à choisir.",
+    "detailSameSize": "Même taille",
+    "detailRefine": "Aussi le générateur",
     "detailAreaHint": "Peignez la zone qui manque de détail. Sans marquage, toute l’image est reprise.",
     "detailPrompt": "Ce que montre l’image",
     "detailPromptHint": "Décrivez l’image telle qu’elle est : le générateur peint le détail d’après ce texte. Un champ vide envoie « {prompt} ».",
@@ -700,6 +705,8 @@
     "takeSeed": "Prendre cette graine",
     "upscale2": "Agrandir ×2",
     "upscale4": "Agrandir ×4",
+    "quality": "Améliorer la qualité",
+    "qualityHint": "L’upscaler restaure le détail et garde la taille. Le générateur n’est pas appelé.",
     "upscaleMissing": "Installez le modèle d’agrandissement sur la page « Modèles et IA ».",
     "editThis": "Modifier",
     "open": "Ouvrir",
@@ -782,6 +789,7 @@
     "noticeNeedsGenerator": "Le détail a besoin de ComfyUI ou de Forge. L’image a seulement été agrandie.",
     "noticeNoPrompt": "Aucun prompt n’est enregistré pour cette image, elle a donc seulement été agrandie.",
     "noticeRefineFailed": "Le générateur n’a pas répondu, l’image a donc seulement été agrandie.",
+    "noticeUpscaleFailed": "L’agrandisseur n’a pas répondu, l’image générée est donc restée telle quelle.",
     "tuning": "Sampler, VAE, LoRA et embeddings",
     "tuningSilent": "Le générateur ne répond pas, les listes sont donc vides. Lancez-le et cliquez sur « Actualiser ».",
     "tuningUsual": "Celui du générateur",
@@ -968,7 +976,8 @@
       "upscale": "Agrandissement",
       "inpaint": "Suppression d’objets",
       "faces": "Restauration des visages",
-      "detector": "Détection des visages"
+      "detector": "Détection des visages",
+      "translate": "Traduction"
     },
     "kindText": {
       "runtime": "ONNX Runtime avec DirectML : nécessaire à tous les modèles intégrés.",
@@ -978,7 +987,8 @@
       "upscale": "Agrandit l’image en restituant les détails.",
       "inpaint": "Remplit la zone peinte d’après son entourage.",
       "faces": "Rend les visages des photos plus nets.",
-      "detector": "Repère les visages à restaurer."
+      "detector": "Repère les visages à restaurer.",
+      "translate": "Traduit un prompt en anglais sur cet ordinateur."
     },
     "keyPaste": "Collez la clé : elle est enregistrée aussitôt",
     "allowCloudTitle": "Autoriser les services externes ?",
@@ -1078,6 +1088,8 @@
       "file": "Fichier",
       "downloaded": "Téléchargé",
       "downloadedTo": "Enregistré dans {path}",
+      "loginRequired": "L’auteur n’autorise le téléchargement qu’aux comptes connectés.",
+      "openPage": "Ouvrir la page du modèle",
       "saveTo": "Sera enregistré dans {path}",
       "showFile": "Afficher le fichier"
     },
@@ -1294,5 +1306,12 @@
       "allFiles": "Tous les fichiers",
       "openFolder": "Choisir un dossier"
     }
+  },
+  "english": {
+    "label": "Traduire le prompt",
+    "local": "En local",
+    "assistant": "Assistant",
+    "download": "Télécharger le modèle de traduction",
+    "undo": "Rétablir le texte saisi"
   }
 }

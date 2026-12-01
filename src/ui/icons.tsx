@@ -102,6 +102,15 @@ export function ClearIcon() {
   );
 }
 
+export function BrushIcon() {
+  return (
+    <Glyph>
+      <path d="M14.5 4.5 19 9l-8.5 8.5-5.2 1.2 1.2-5.2z" />
+      <path d="M13 6l5 5" />
+    </Glyph>
+  );
+}
+
 export function FileIcon() {
   return (
     <Glyph>
