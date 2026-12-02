@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-02
+
 ### Editor
 
 - Export and Save as keep the AI edit and the AI detail the editor has shown. The picture is placed on the full file. The generator is asked again only when that picture is not remembered, and a file that is too large to paint again is reported instead of being written unchanged.
