@@ -4,10 +4,12 @@
 
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { useApp } from "../app/context";
 import { useT } from "../i18n";
 import { isMac } from "../lib/platform";
 import type { GenerationModel, GenerationProvider } from "../types";
 import { Button, Field, Select } from "../ui";
+import { ServiceMark } from "./ServiceMark";
 
 const PROVIDERS: readonly GenerationProvider[] = ["comfy", "forge", "sdCpp", "cloud"];
 
@@ -16,6 +18,8 @@ export function GeneratorPicker({
   model,
   allowDefault,
   refresh = 0,
+  service = false,
+  onReady,
   onChange,
 }: {
   provider: GenerationProvider | "";
@@ -24,9 +28,14 @@ export function GeneratorPicker({
   allowDefault?: boolean;
   /** A new value asks the generator for its models again. */
   refresh?: number;
+  /** A mark beside the generator, with start and stop when this computer can do them. */
+  service?: boolean;
+  /** The chosen generator began to answer. */
+  onReady?: () => void;
   onChange: (provider: GenerationProvider | "", model: string) => void;
 }) {
   const { t, td } = useT();
+  const { ai } = useApp();
   const [models, setModels] = useState<GenerationModel[]>([]);
   const [selectable, setSelectable] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -78,6 +87,9 @@ export function GeneratorPicker({
             onChange(next, "");
           }}
         />
+        {service ? (
+          <ServiceMark provider={provider === "" ? (ai?.settings.generation.provider ?? "none") : provider} onReady={onReady} />
+        ) : null}
       </Field>
       <Field label={t("studio.model")} hint={selectable ? undefined : t("studio.modelLockedHint")}>
         <Select

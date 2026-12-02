@@ -352,8 +352,14 @@
     "editStrengthHint": "The higher the value, the further the result is from the original picture.",
     "generatorMissing": "This step needs an image generator.",
     "editModelDefault": "Default",
-    "detailAbout": "The generator goes over the picture and adds fine detail; what it shows stays. On saving, the file is painted at its full size.",
+    "detailAbout": "The generator goes over the picture and adds fine detail; what it shows stays. On saving, the file keeps the picture the editor has shown.",
+    "detailUpscaler": "Upscaler",
+    "detailUpscalerNone": "No enlargement",
+    "detailUpscalerHint": "The model runs, then the picture is fitted to the chosen size. Same size keeps the pixels and adds the model's detail. The generator can paint after that. The built-in choice is Real-ESRGAN, with no file to pick.",
+    "detailSameSize": "Same size",
+    "detailRefine": "Also the generator",
     "detailAreaHint": "Paint over the place that needs detail. With nothing marked the whole picture is gone over.",
+    "detailWhole": "Whole picture",
     "detailPrompt": "What the picture shows",
     "detailPromptHint": "Describe the picture as it is: the generator paints the detail from this text. An empty field sends “{prompt}”.",
     "promptFromFile": "Take the prompt from the file",
@@ -700,6 +706,8 @@
     "takeSeed": "Use this seed",
     "upscale2": "Enlarge ×2",
     "upscale4": "Enlarge ×4",
+    "quality": "Improve quality",
+    "qualityHint": "The upscaler restores detail and keeps the size. The generator is not asked.",
     "upscaleMissing": "Install the upscale model on the Models and AI page.",
     "editThis": "Edit",
     "open": "Open",
@@ -782,6 +790,7 @@
     "noticeNeedsGenerator": "Detail needs ComfyUI or Forge. The picture was only enlarged.",
     "noticeNoPrompt": "This picture has no prompt stored, so it was only enlarged.",
     "noticeRefineFailed": "The generator did not answer, so the picture was only enlarged.",
+    "noticeUpscaleFailed": "The upscaler did not answer, so the generated picture was kept as it is.",
     "tuning": "Sampler, VAE, LoRA and embeddings",
     "tuningSilent": "The generator does not answer, so the lists are empty. Start it and press Refresh.",
     "tuningUsual": "Generator default",
@@ -968,7 +977,8 @@
       "upscale": "Upscaling",
       "inpaint": "Object removal",
       "faces": "Face restoration",
-      "detector": "Face detection"
+      "detector": "Face detection",
+      "translate": "Translation"
     },
     "kindText": {
       "runtime": "ONNX Runtime with DirectML: required by every built-in model.",
@@ -978,7 +988,8 @@
       "upscale": "Enlarges an image and restores details.",
       "inpaint": "Fills the painted area from its surroundings.",
       "faces": "Makes faces in photos sharper.",
-      "detector": "Finds faces for restoration."
+      "detector": "Finds faces for restoration.",
+      "translate": "Turns a prompt into English on this computer."
     },
     "keyPaste": "Paste the key: it is saved at once",
     "allowCloudTitle": "Allow outside services?",
@@ -1078,6 +1089,8 @@
       "file": "File",
       "downloaded": "Downloaded",
       "downloadedTo": "Saved to {path}",
+      "loginRequired": "The author of this model only allows a signed-in download.",
+      "openPage": "Open the model page",
       "saveTo": "Saves to {path}",
       "showFile": "Show file"
     },
@@ -1294,5 +1307,12 @@
       "allFiles": "All files",
       "openFolder": "Choose a folder"
     }
+  },
+  "english": {
+    "label": "Translate prompt",
+    "local": "Local",
+    "assistant": "Assistant",
+    "download": "Download the translation model",
+    "undo": "Restore the typed text"
   }
 }

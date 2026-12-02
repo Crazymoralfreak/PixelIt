@@ -1,10 +1,11 @@
 // The generation form: the generator, the prompt, the styles, and either a
 // new picture or a change of one that is already here.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { useAppEvent } from "../../api/events";
 import { useApp } from "../../app/context";
+import { EnglishField } from "../../components/EnglishField";
 import { GeneratorPicker } from "../../components/GeneratorPicker";
 import { JobRow } from "../../components/JobsPanel";
 import { PathField } from "../../components/PathField";
@@ -25,9 +26,9 @@ import { StyleBar, useStyles } from "./Styles";
 import { UpscaleFields, tellUpscale } from "./UpscaleOptions";
 import { useUpscale } from "./upscale";
 
-/** Enlargement applied to every picture right after it is generated; 0 leaves it as it is. */
-type Enlarge = 0 | 2 | 4;
-const ENLARGE: readonly Enlarge[] = [0, 2, 4];
+/** Scale applied to every picture right after it is generated. 0 leaves it, 1 keeps the size and runs the upscaler. */
+type Enlarge = 0 | 1 | 2 | 4;
+const ENLARGE: readonly Enlarge[] = [0, 1, 2, 4];
 
 const CLOUD_SIZES: ReadonlyArray<readonly [number, number, number, number]> = [
   [1, 1, 1024, 1024],
@@ -73,6 +74,14 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
   const [open, setOpen] = useState<number | null>(null);
   const [seen, setSeen] = useState(0);
   const [launch, setLaunch] = useState<{ token: number; patch: Partial<GenerateRequest>; source: string | null } | null>(null);
+  const applyPrompt = useRef<(text: string) => Promise<string>>(async (text) => text);
+  const applyNegative = useRef<(text: string) => Promise<string>>(async (text) => text);
+  const bindPrompt = useCallback((apply: (text: string) => Promise<string>) => {
+    applyPrompt.current = apply;
+  }, []);
+  const bindNegative = useCallback((apply: (text: string) => Promise<string>) => {
+    applyNegative.current = apply;
+  }, []);
 
   useEffect(() => {
     if (!generation || request) {
@@ -289,7 +298,10 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
   };
 
   const run = async (override?: Partial<GenerateRequest>, sourceOverride?: string | null) => {
-    const next = { ...request, width, height, steps, cfg, ...override };
+    const drafted = { ...request, width, height, steps, cfg, ...override };
+    const prompt = await applyPrompt.current(drafted.prompt);
+    const negative = await applyNegative.current(drafted.negative);
+    const next = { ...drafted, prompt, negative };
     const usedSource = sourceOverride === undefined ? (mode === "edit" ? source : "") : sourceOverride;
     if (next.prompt.trim() === "") {
       return;
@@ -411,15 +423,27 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
             }}
           />
           <Field label={mode === "edit" ? t("studio.editPrompt") : t("studio.prompt")}>
-            <TextArea
+            <EnglishField
               value={request.prompt}
               onChange={(prompt) => {
                 setPreviousPrompt(null);
                 set({ prompt });
               }}
-              rows={4}
-              placeholder={t("studio.promptHint")}
-            />
+              bind={bindPrompt}
+            >
+              {({ onBlur }) => (
+                <TextArea
+                  value={request.prompt}
+                  onChange={(prompt) => {
+                    setPreviousPrompt(null);
+                    set({ prompt });
+                  }}
+                  onBlur={onBlur}
+                  rows={4}
+                  placeholder={t("studio.promptHint")}
+                />
+              )}
+            </EnglishField>
           </Field>
           <div className="tool-run">
             <Button small disabled={!ai.capabilities.assistant || request.prompt.trim() === ""} title={ai.capabilities.assistant ? undefined : t("studio.improveMissing")} onClick={() => void improve()}>
@@ -472,17 +496,22 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
               onChange={(count) => set({ count: Number(count) })}
             />
           </Field>
-          <Field label={t("studio.enlarge")} hint={enlarge === 0 ? undefined : t("studio.enlargeHint")}>
+          <Field
+            label={t("studio.enlarge")}
+            hint={enlarge === 0 ? undefined : enlarge === 1 ? t("studio.qualityHint") : t("studio.enlargeHint")}
+          >
             <Segmented
               value={String(enlarge)}
               options={ENLARGE.map((factor) => ({
                 value: String(factor),
-                label: factor === 0 ? t("studio.enlargeOff") : `×${factor}`,
+                label: factor === 0 ? t("studio.enlargeOff") : factor === 1 ? t("studio.quality") : `×${factor}`,
               }))}
               onChange={(value) => setEnlarge(ENLARGE.find((factor) => String(factor) === value) ?? 0)}
             />
           </Field>
-          {enlarge !== 0 ? <UpscaleFields generation={generation} refresh={started} onChange={saveUpscale} /> : null}
+          {enlarge !== 0 ? (
+            <UpscaleFields generation={generation} refresh={started} hideRefine={enlarge === 1} onChange={saveUpscale} />
+          ) : null}
           {mode === "edit" ? (
             <>
               <Field label={t("studio.source")} hint={t("studio.sourceHint")}>
@@ -506,6 +535,7 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
             defaults={generation}
             embed={generation.embedParameters}
             onRequest={set}
+            bindNegative={bindNegative}
             onSize={(nextWidth, nextHeight) => set({ width: nextWidth, height: nextHeight })}
             onEmbed={(embedParameters) => {
               void api

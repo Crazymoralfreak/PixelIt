@@ -121,8 +121,9 @@ impl Op {
             Self::Inpaint(spec) => !spec.prompt.trim().is_empty(),
             Self::AiEdit(spec) => !spec.prompt.trim().is_empty(),
             // An empty prompt still runs: the generator is given a short
-            // description that asks for detail.
-            Self::AiDetail(_) => true,
+            // description that asks for detail. An upscaler with the generator
+            // switched off does not ask it.
+            Self::AiDetail(spec) => spec.enlarge_factor() == 0 || spec.refine,
             Self::Resize(_)
             | Self::Crop(_)
             | Self::Rotate(_)
@@ -701,9 +702,10 @@ impl Default for AiEdit {
 }
 
 /// A pass of the image generator over a picture that adds fine detail and
-/// keeps what the picture shows. Such a pass is worth only the size it was
-/// painted at, so the real run paints the full file again rather than
-/// stretching the reduced picture the editor has shown.
+/// keeps what the picture shows. An upscaler can enlarge it first. Saving
+/// stretches the picture the editor has shown over the full file, or over
+/// that file enlarged by the step. The generator is asked again only when
+/// that picture is not remembered.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AiDetail {
@@ -730,6 +732,32 @@ pub struct AiDetail {
     /// The sampler, the schedule, the VAE, LoRA files and embeddings, for a
     /// generator that takes them.
     pub tuning: Tuning,
+    /// Upscaler that runs before the detail pass. Empty with `factor` 0 leaves
+    /// the generator on its own. `builtin`, or empty together with a factor,
+    /// is the catalogue Real-ESRGAN model. `onnx:`, `comfy:` and `forge:` name
+    /// a model from the studio list.
+    pub upscaler: String,
+    /// `0` is the generator alone. `1` runs the upscaler and keeps the size.
+    /// `2` or `4` enlarges.
+    pub factor: u32,
+    /// Whether the generator paints after the upscaler. Ignored when `factor`
+    /// is `0`. Old steps leave this off and do not enlarge.
+    pub refine: bool,
+}
+
+impl AiDetail {
+    /// `0` when only the generator runs, otherwise `1`, `2` or `4`.
+    pub fn enlarge_factor(&self) -> u32 {
+        if self.factor == 0 {
+            0
+        } else if self.factor == 1 {
+            1
+        } else if self.factor >= 4 {
+            4
+        } else {
+            2
+        }
+    }
 }
 
 impl Default for AiDetail {
@@ -745,6 +773,9 @@ impl Default for AiDetail {
             steps: 0,
             cfg: 0.0,
             tuning: Tuning::default(),
+            upscaler: String::new(),
+            factor: 0,
+            refine: false,
         }
     }
 }
@@ -1272,6 +1303,38 @@ mod tests {
         }
         assert_eq!(pipeline.output.format, OutputFormat::Webp);
         assert_eq!(pipeline.output.quality, 82);
+    }
+
+    #[test]
+    fn an_old_detail_step_does_not_enlarge() {
+        let pipeline =
+            Pipeline::from_json(r#"{"steps":[{"op":{"type":"aiDetail","prompt":"a street"}}]}"#)
+                .unwrap();
+        match &pipeline.steps[0].op {
+            Op::AiDetail(spec) => {
+                assert_eq!(spec.prompt, "a street");
+                assert_eq!(spec.upscaler, "");
+                assert_eq!(spec.factor, 0);
+                assert!(!spec.refine);
+                assert_eq!(spec.enlarge_factor(), 0);
+                assert!(Op::AiDetail(spec.clone()).uses_generator());
+                assert!((spec.strength - 35.0).abs() < f32::EPSILON);
+            }
+            other => panic!("unexpected op {other:?}"),
+        }
+        let growing = AiDetail {
+            factor: 4,
+            refine: true,
+            ..AiDetail::default()
+        };
+        assert_eq!(growing.enlarge_factor(), 4);
+        let same = AiDetail {
+            factor: 1,
+            ..AiDetail::default()
+        };
+        assert_eq!(same.enlarge_factor(), 1);
+        assert!(!Op::AiDetail(same).uses_generator());
+        assert!(Op::AiDetail(growing).uses_generator());
     }
 
     #[test]

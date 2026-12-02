@@ -94,7 +94,7 @@ pub fn component_install(core: CoreState<'_>, id: String) -> Result<u64> {
     core.ensure_not_updating()?;
     let core = Arc::clone(core.inner());
     let jobs = &core.engine.jobs;
-    Ok(jobs.spawn("install", &id, Lane::Io, {
+    Ok(jobs.spawn_once("install", &id, Lane::Io, {
         let core = Arc::clone(&core);
         let id = id.clone();
         move |job: &JobContext| {

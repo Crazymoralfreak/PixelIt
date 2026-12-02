@@ -238,6 +238,12 @@ export interface AiDetailOp {
   cfg: number;
   /** Ignored by a generator that takes none. */
   tuning: Tuning;
+  /** Empty with `factor` 0 leaves the generator on its own. `builtin` is Real-ESRGAN. */
+  upscaler: string;
+  /** 0 is the generator alone. 1 keeps the size. 2 or 4 enlarges. */
+  factor: number;
+  /** Whether the generator paints after the upscaler. Ignored when `factor` is 0. */
+  refine: boolean;
 }
 
 export type Op =
@@ -888,6 +894,8 @@ export interface ModelHit {
   files?: ModelFile[];
   /** Full path when one of the files is already in a shared folder. */
   installed?: string;
+  /** Page of the model on its site. Empty when the catalogue did not name one. */
+  page?: string;
 }
 
 export interface SearchPage {
@@ -911,6 +919,10 @@ export interface AiSettings {
   assistant: Endpoint;
   generation: Generation;
   apps: LocalApps;
+  /** Prompt fields translate into English before a generation. */
+  translatePrompts: boolean;
+  /** `local` uses the installed model; `assistant` asks the chat model. */
+  translateWith: "local" | "assistant";
 }
 
 export type ComponentKind =
@@ -921,7 +933,8 @@ export type ComponentKind =
   | "upscale"
   | "inpaint"
   | "faces"
-  | "detector";
+  | "detector"
+  | "translate";
 
 export interface ComponentStatus {
   id: string;
@@ -978,7 +991,7 @@ export interface AiStatus {
 export type ServerKind = "ollama" | "lmStudio" | "llamaCpp" | "comfy" | "forge" | "fooocus";
 
 export type UpscaleEngine = "builtin" | "onnx" | "comfy" | "forge" | "file";
-export type UpscaleNotice = "" | "needsGenerator" | "noPrompt" | "refineFailed";
+export type UpscaleNotice = "" | "needsGenerator" | "noPrompt" | "refineFailed" | "upscaleFailed";
 
 export interface Upscaler {
   id: string;

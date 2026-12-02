@@ -32,9 +32,12 @@ filter{kind:sharpen|blur|denoise|grain|vignette|grayscale|sepia|invert,amount,ra
 watermark{kind:text|image,text,image,size,scale,anchor,margin,opacity,tile}; \
 removeBackground{background:'#rrggbb' or null}; upscale{factor:2|4}; restoreFaces{strength:0..100}; \
 aiEdit{prompt,strength:0..100} (changes the whole picture with the image generator of the settings); \
-aiDetail{prompt,strength:0..100,negative,steps,cfg} (the same generator paints fine detail and keeps what the picture shows; \
+aiDetail{prompt,strength:0..100,negative,steps,cfg,upscaler,factor:1|2|4,refine} (the generator paints fine detail and keeps what the picture shows; \
 the prompt describes the picture, an empty one sends 'highly detailed, sharp focus, intricate details', \
-the strength is near 35, omitted fields come from the settings). \
+the strength is near 35, omitted fields come from the settings; \
+factor 1 runs upscaler and fits the picture back to the same size, 2 or 4 enlarges, \
+builtin or an empty upscaler with a factor is Real-ESRGAN, factor 0 runs no upscaler; \
+refine asks the generator after the upscaler). \
 Output fields: format (same|auto|jpeg|png|webp|avif|jxl|tiff|gif|bmp), quality 1..100, lossless, \
 target {kind:'bytes',bytes} or {kind:'quality',score}, metadata {mode:keep|strip}, \
 naming (template such as '{name}-{width}'), conflict (rename|skip). Omitted fields take defaults.";

@@ -124,6 +124,15 @@ pub struct Settings {
     pub agents: AgentAccess,
     /// Folders opened recently, newest first.
     pub recent_folders: Vec<String>,
+    /// The main window has a size the user chose.
+    pub window_remembered: bool,
+    /// Client width and height, in logical pixels.
+    pub window_width: u32,
+    pub window_height: u32,
+    /// Top-left of the window, in logical pixels.
+    pub window_x: i32,
+    pub window_y: i32,
+    pub window_maximized: bool,
 }
 
 impl Default for Settings {
@@ -150,6 +159,12 @@ impl Default for Settings {
             download_folder: String::new(),
             agents: AgentAccess::default(),
             recent_folders: Vec::new(),
+            window_remembered: false,
+            window_width: 0,
+            window_height: 0,
+            window_x: 0,
+            window_y: 0,
+            window_maximized: false,
         }
     }
 }
@@ -176,6 +191,10 @@ impl Settings {
         self.thumb_cache_mb = self.thumb_cache_mb.clamp(16, 65_536);
         self.output.quality = self.output.quality.clamp(1, 100);
         self.recent_folders.truncate(RECENT_LIMIT);
+        if self.window_remembered {
+            self.window_width = self.window_width.clamp(940, 16_000);
+            self.window_height = self.window_height.clamp(600, 16_000);
+        }
     }
 
     /// Number of worker threads to use.

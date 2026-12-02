@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import { useApp } from "../../app/context";
+import { EnglishField } from "../../components/EnglishField";
 import { useT } from "../../i18n";
 import type { Style } from "../../types";
 import { Button, Checkbox, Field, Modal, TextArea, TextInput } from "../../ui";
@@ -180,10 +181,16 @@ function StyleDialog({
             <TextInput value={draft.name} onChange={(name) => setDraft({ ...draft, name })} wide />
           </Field>
           <Field label={t("studio.stylePrompt")} hint={t("studio.stylePromptHint")}>
-            <TextArea value={draft.prompt} onChange={(prompt) => setDraft({ ...draft, prompt })} rows={3} />
+            <EnglishField value={draft.prompt} onChange={(prompt) => setDraft({ ...draft, prompt })}>
+              {({ onBlur }) => <TextArea value={draft.prompt} onChange={(prompt) => setDraft({ ...draft, prompt })} onBlur={onBlur} rows={3} />}
+            </EnglishField>
           </Field>
           <Field label={t("studio.styleNegative")}>
-            <TextInput value={draft.negative} onChange={(negative) => setDraft({ ...draft, negative })} wide />
+            <EnglishField value={draft.negative} onChange={(negative) => setDraft({ ...draft, negative })}>
+              {({ onBlur }) => (
+                <TextInput value={draft.negative} onChange={(negative) => setDraft({ ...draft, negative })} onBlur={onBlur} wide />
+              )}
+            </EnglishField>
           </Field>
           <Button variant="primary" disabled={draft.name.trim() === ""} onClick={() => void save()}>
             {t("common.save")}

@@ -66,6 +66,7 @@ const KINDS: readonly ComponentKind[] = [
   "inpaint",
   "faces",
   "detector",
+  "translate",
   "generator",
   "pdf",
 ];

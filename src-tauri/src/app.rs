@@ -617,6 +617,9 @@ fn tray_menu(app: &AppHandle, id: &str) {
         if id == tray::OPEN {
             window::show_main(app);
         } else if id == tray::QUIT {
+            if let Some(window) = app.get_webview_window(window::MAIN) {
+                window::remember(&window, true);
+            }
             core.quit();
         } else if id == tray::CAPTURE {
             let core = Arc::clone(core);
@@ -630,20 +633,33 @@ fn tray_menu(app: &AppHandle, id: &str) {
 }
 
 /// Closing the main window hides it to the tray when the settings say so,
-/// and quits otherwise.
+/// and quits otherwise. A resize is remembered for the next start.
 pub fn window_event(closing: &Window, event: &WindowEvent) {
-    if let WindowEvent::CloseRequested { api, .. } = event {
-        if closing.label() != window::MAIN {
-            return;
-        }
-        api.prevent_close();
-        with_core(closing.app_handle(), |core| {
-            if core.engine.settings().close_to_tray {
-                let _ = closing.hide();
-            } else {
-                core.quit();
+    if closing.label() != window::MAIN {
+        return;
+    }
+    match event {
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            if let Some(window) = closing.app_handle().get_webview_window(window::MAIN) {
+                window::remember(&window, true);
             }
-        });
+            with_core(closing.app_handle(), |core| {
+                if core.engine.settings().close_to_tray {
+                    let _ = closing.hide();
+                } else {
+                    core.quit();
+                }
+            });
+        }
+        WindowEvent::Resized(_)
+        | WindowEvent::Moved(_)
+        | WindowEvent::ScaleFactorChanged { .. } => {
+            if let Some(window) = closing.app_handle().get_webview_window(window::MAIN) {
+                window::remember(&window, false);
+            }
+        }
+        _ => {}
     }
 }
 

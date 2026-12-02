@@ -25,6 +25,7 @@ pub mod parameters;
 pub mod progress;
 pub mod secrets;
 pub mod styles;
+mod translate;
 pub mod upscale;
 pub mod vision;
 pub mod web;
@@ -296,7 +297,7 @@ impl Ai {
             Kind::Upscale => settings.models.upscale.as_str(),
             Kind::Inpaint => settings.models.inpaint.as_str(),
             Kind::Faces => settings.models.faces.as_str(),
-            Kind::Runtime | Kind::Pdf | Kind::Generator | Kind::Detector => "",
+            Kind::Runtime | Kind::Pdf | Kind::Generator | Kind::Detector | Kind::Translate => "",
         };
         let installed = install::installed_of(&self.paths, kind);
         let requested = requested.trim();
@@ -352,6 +353,40 @@ impl Ai {
                     "Rewrite the user's image prompt into one detailed English prompt. Keep the subject. Return only the prompt, with no quotes and no explanation.",
                 ),
                 Message::new(Role::User, text.trim()),
+            ],
+            &[],
+        )?;
+        let text = reply.content.trim();
+        if text.is_empty() {
+            return Err(Error::new("generationFailed").detail("empty reply"));
+        }
+        Ok(text.to_owned())
+    }
+
+    /// Translates a prompt into English. A local model does it on this computer;
+    /// otherwise the assistant does, and returns only the translation.
+    pub fn translate_prompt(&self, text: &str, local: bool) -> Result<String> {
+        let trimmed = text.trim();
+        if trimmed.is_empty() || translate::plain_english(trimmed) {
+            return Ok(trimmed.to_owned());
+        }
+        if local {
+            return self.onnx.translate(trimmed);
+        }
+        let settings = self.settings();
+        if !settings.assistant.is_set() {
+            return Err(Error::new("providerNotSet"));
+        }
+        let reply = llm::chat(
+            &self.net,
+            &settings,
+            &settings.assistant,
+            &[
+                Message::new(
+                    Role::System,
+                    "Translate the user's text into English. Return only the translation, with no quotes and no explanation.",
+                ),
+                Message::new(Role::User, trimmed),
             ],
             &[],
         )?;
@@ -628,25 +663,47 @@ fn request_of(step: Redraw<'_>) -> GenerateRequest {
 }
 
 /// Whether a picture the generator drew for the editor may stand for the
-/// same step on `image`. A changed picture is stretched over the full file,
-/// so the file shows what the editor has shown. A detail pass is worth only
-/// the size it was painted at: one painted for a clearly smaller copy is
-/// painted again.
-fn serves(step: Redraw<'_>, generated: &Image, image: &Image) -> bool {
+/// same step on `image`. Both an edit and a detail pass are stretched over
+/// the full file, so saving writes what the editor has shown. A generator
+/// gives another picture every time it is asked, and that second picture was
+/// leaving the original file on disk.
+fn serves(step: Redraw<'_>, _generated: &Image, _image: &Image) -> bool {
     match step {
-        Redraw::Edit(_) => true,
-        Redraw::Detail(_) => {
-            let drawn = u64::from(generated.width().max(generated.height()));
-            let wanted = u64::from(image.width().max(image.height()));
-            drawn * DETAIL_SIZE.1 >= wanted * DETAIL_SIZE.0
-        }
+        Redraw::Edit(_) | Redraw::Detail(_) => true,
     }
 }
 
-/// The share of the long side of a file, as a fraction, that a detail pass
-/// must have been painted at to be used for it. A generator rounds a size
-/// down to what it can paint, so the sizes are rarely equal.
-const DETAIL_SIZE: (u64, u64) = (9, 10);
+/// The mask at `width` by `height`. A mask that already has that size is copied.
+fn fit_mask(mask: Option<&Mask>, width: u32, height: u32) -> Option<Mask> {
+    let mask = mask?;
+    if mask.width == width && mask.height == height {
+        return Some(mask.clone());
+    }
+    let mut data = vec![0u8; (width as usize).saturating_mul(height as usize)];
+    let covers = mask.width as usize * mask.height as usize;
+    if mask.width == 0 || mask.height == 0 || width == 0 || height == 0 || mask.data.len() < covers
+    {
+        return Some(Mask {
+            width,
+            height,
+            data,
+        });
+    }
+    for y in 0..height {
+        let src_y = (u64::from(y) * u64::from(mask.height) / u64::from(height)) as usize;
+        let src_row = src_y * mask.width as usize;
+        let dst_row = y as usize * width as usize;
+        for x in 0..width {
+            let src_x = (u64::from(x) * u64::from(mask.width) / u64::from(width)) as usize;
+            data[dst_row + x as usize] = mask.data[src_row + src_x];
+        }
+    }
+    Some(Mask {
+        width,
+        height,
+        data,
+    })
+}
 
 /// Puts a generated picture over the original: inside the mask, or over all
 /// of it without one. The size, the transparency and the depth stay those of
@@ -755,8 +812,128 @@ impl AiBackend for Ai {
         preview: bool,
         cancel: &CancelToken,
     ) -> Result<Image> {
-        self.redrawn(image, mask, Redraw::Detail(spec), preview, cancel)
+        if spec.enlarge_factor() == 0 {
+            return self.redrawn(image, mask, Redraw::Detail(spec), preview, cancel);
+        }
+        self.detail_scaled(image, mask, spec, preview, cancel)
     }
+}
+
+impl Ai {
+    /// Runs the step's upscaler, then the generator when the step asks for it.
+    /// ×1 keeps the size. A picture the editor has already shown is fitted to
+    /// the result size and the generator is not asked again.
+    fn detail_scaled(
+        &self,
+        image: &Image,
+        mask: Option<&Mask>,
+        spec: &AiDetail,
+        preview: bool,
+        cancel: &CancelToken,
+    ) -> Result<Image> {
+        let factor = spec.enlarge_factor();
+        let step = Redraw::Detail(spec);
+        let print = Print::of(image, step)?;
+        let width = image.width().saturating_mul(factor);
+        let height = image.height().saturating_mul(factor);
+        if let Some(generated) = self
+            .edits
+            .find(&print)
+            .filter(|generated| serves(step, generated, image))
+        {
+            return place_at(image, &generated, mask, width, height);
+        }
+        let upscaler = spec.upscaler.trim();
+        let result = if spec.refine {
+            let side = image.width().max(image.height());
+            if side > upscale::REFINE_SIDE {
+                return Err(Error::new("refineTooLarge")
+                    .with("side", side)
+                    .with("limit", upscale::REFINE_SIDE));
+            }
+            // A generator pass at four times the size is too large, so ×4 is
+            // painted at ×2 and enlarged once more. A picture that cannot grow
+            // and still be painted is detailed first, then enlarged.
+            if factor == 1 {
+                let improved = self.enlarge_by(image, upscaler, 1, cancel)?;
+                self.paint_detail(&improved, mask, spec, cancel)?
+            } else if side.saturating_mul(2) <= upscale::REFINE_SIDE {
+                let enlarged = self.enlarge_by(image, upscaler, 2, cancel)?;
+                let painted = self.paint_detail(&enlarged, mask, spec, cancel)?;
+                if factor == 4 {
+                    self.enlarge_by(&painted, upscaler, 2, cancel)?
+                } else {
+                    painted
+                }
+            } else {
+                let painted = self.paint_detail(image, mask, spec, cancel)?;
+                self.enlarge_by(&painted, upscaler, factor, cancel)?
+            }
+        } else {
+            // The size limit belongs to the generator. The model can run on a
+            // larger picture and fit it back.
+            self.enlarge_by(image, upscaler, factor, cancel)?
+        };
+        if preview {
+            self.edits.remember(print, result.clone());
+        }
+        Ok(result)
+    }
+
+    /// One enlargement by the named upscaler. An empty name is Real-ESRGAN.
+    fn enlarge_by(
+        &self,
+        image: &Image,
+        upscaler: &str,
+        factor: u32,
+        cancel: &CancelToken,
+    ) -> Result<Image> {
+        upscale::scale(
+            &self.onnx,
+            &self.net,
+            &self.settings(),
+            image,
+            upscaler,
+            factor,
+            cancel,
+        )
+    }
+
+    /// The detail pass on `image`. `mask` may still have the size of the
+    /// picture from before an enlargement.
+    fn paint_detail(
+        &self,
+        image: &Image,
+        mask: Option<&Mask>,
+        spec: &AiDetail,
+        cancel: &CancelToken,
+    ) -> Result<Image> {
+        let fitted = fit_mask(mask, image.width(), image.height());
+        let generated = self.redraw(
+            image,
+            fitted.as_ref(),
+            &request_of(Redraw::Detail(spec)),
+            cancel,
+        )?;
+        place(image, &generated, fitted.as_ref())
+    }
+}
+
+/// Puts `generated` over `image` resized to `width` by `height`.
+fn place_at(
+    image: &Image,
+    generated: &Image,
+    mask: Option<&Mask>,
+    width: u32,
+    height: u32,
+) -> Result<Image> {
+    let base = if image.width() == width && image.height() == height {
+        image.clone()
+    } else {
+        ops::resize::resize_to(image, width, height, ResizeFilter::Lanczos3, false, None)?
+    };
+    let fitted = fit_mask(mask, width, height);
+    place(&base, generated, fitted.as_ref())
 }
 
 #[cfg(test)]
@@ -888,15 +1065,16 @@ mod tests {
             ..AiEdit::default()
         };
         let print = Print::of(&image, Redraw::Edit(&spec)).unwrap();
-        ai.edits.remember(print, image.clone());
+        let shown = Image::new(32, 24, Depth::Eight, Color::rgb(1, 2, 3)).unwrap();
+        ai.edits.remember(print, shown);
         let step = Step::new("edit", Op::AiEdit(spec));
         assert!(ai.generator_steps_cached(&[&image], std::slice::from_ref(&step)));
 
         let other = Image::new(32, 24, Depth::Eight, Color::rgb(200, 10, 10)).unwrap();
         assert!(!ai.generator_steps_cached(&[&other], &[step]));
 
-        // A change shown on a reduced copy is used for the full file; a
-        // detail pass is used only at about the size it was painted at.
+        // A change shown on a reduced copy is used for the full file, and so
+        // is a detail pass: saving stretches what the editor has shown.
         let full = Image::new(320, 240, Depth::Eight, Color::rgb(40, 80, 120)).unwrap();
         let near = Image::new(33, 25, Depth::Eight, Color::rgb(40, 80, 120)).unwrap();
         let change = AiEdit {
@@ -910,14 +1088,51 @@ mod tests {
         };
         let pass = Redraw::Detail(&detail);
         assert!(!ai.is_cached(&image, pass));
-        ai.edits
-            .remember(Print::of(&image, pass).unwrap(), image.clone());
+        let painted = Image::new(16, 12, Depth::Eight, Color::rgb(9, 8, 7)).unwrap();
+        ai.edits.remember(Print::of(&image, pass).unwrap(), painted);
         assert!(ai.is_cached(&image, pass));
         assert!(ai.is_cached(&near, pass));
-        assert!(!ai.is_cached(&full, pass));
+        assert!(ai.is_cached(&full, pass));
         let step = Step::new("detail", Op::AiDetail(detail.clone()));
         assert!(ai.generator_steps_cached(&[&near], std::slice::from_ref(&step)));
-        assert!(!ai.generator_steps_cached(&[&full], &[step]));
+        assert!(ai.generator_steps_cached(&[&full], &[step]));
+
+        let cancel = CancelToken::new();
+        let saved = ai.detail(&full, None, &detail, false, &cancel).unwrap();
+        assert_eq!(saved.pixel8(10, 10), [9, 8, 7, 255]);
+        assert_eq!(
+            (saved.width(), saved.height()),
+            (full.width(), full.height())
+        );
+
+        // A chosen upscaler changes the size. The remembered picture is fitted
+        // to it, so this does not ask for the upscaler model.
+        let mut growing = detail.clone();
+        growing.upscaler = String::from("builtin");
+        growing.factor = 2;
+        let grown = Redraw::Detail(&growing);
+        let tile = Image::new(8, 6, Depth::Eight, Color::rgb(4, 5, 6)).unwrap();
+        ai.edits.remember(Print::of(&image, grown).unwrap(), tile);
+        let larger = ai.detail(&full, None, &growing, false, &cancel).unwrap();
+        assert_eq!(
+            (larger.width(), larger.height()),
+            (full.width() * 2, full.height() * 2)
+        );
+        assert_eq!(larger.pixel8(10, 10), [4, 5, 6, 255]);
+
+        // ×1 fits the remembered picture back onto the original size and does
+        // not ask for the model.
+        let mut same = growing.clone();
+        same.factor = 1;
+        same.refine = false;
+        let quiet = Image::new(8, 6, Depth::Eight, Color::rgb(7, 8, 9)).unwrap();
+        ai.edits
+            .remember(Print::of(&image, Redraw::Detail(&same)).unwrap(), quiet);
+        let kept = ai.detail(&full, None, &same, false, &cancel).unwrap();
+        assert_eq!((kept.width(), kept.height()), (full.width(), full.height()));
+        assert_eq!(kept.pixel8(10, 10), [7, 8, 9, 255]);
+        let edited = ai.edit(&full, None, &change, false, &cancel).unwrap();
+        assert_eq!(edited.pixel8(10, 10), [1, 2, 3, 255]);
 
         let prompted = Step::new(
             "fill",

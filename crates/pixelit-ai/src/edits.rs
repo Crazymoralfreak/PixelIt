@@ -34,7 +34,7 @@ impl Redraw<'_> {
                 spec.model,
             ),
             Self::Detail(spec) => format!(
-                "detail\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+                "detail\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
                 spec.prompt.trim(),
                 spec.strength,
                 spec.variant,
@@ -45,6 +45,9 @@ impl Redraw<'_> {
                 spec.steps,
                 spec.cfg,
                 serde_json::to_string(&spec.tuning.tidy()).unwrap_or_default(),
+                spec.upscaler.trim(),
+                spec.enlarge_factor(),
+                spec.refine,
             ),
         }
     }
@@ -201,9 +204,29 @@ mod tests {
         let mut avoided = detail.clone();
         avoided.negative = String::from("blur");
         assert!(!first.matches(&detail_print(&image, &avoided)));
-        let mut longer = detail;
+        let mut longer = detail.clone();
         longer.steps = 40;
         assert!(!first.matches(&detail_print(&image, &longer)));
+
+        // Another upscaler, or another size, is another picture.
+        let mut enlarged = detail;
+        enlarged.factor = 2;
+        assert!(!first.matches(&detail_print(&image, &enlarged)));
+        let mut same = enlarged.clone();
+        same.factor = 1;
+        assert!(!detail_print(&image, &enlarged).matches(&detail_print(&image, &same)));
+        same.refine = true;
+        assert!(!detail_print(
+            &image,
+            &AiDetail {
+                factor: 1,
+                ..AiDetail::default()
+            }
+        )
+        .matches(&detail_print(&image, &same)));
+        let builtin = enlarged.clone();
+        enlarged.upscaler = String::from("onnx:C:/models/other.onnx");
+        assert!(!detail_print(&image, &builtin).matches(&detail_print(&image, &enlarged)));
     }
 
     #[test]

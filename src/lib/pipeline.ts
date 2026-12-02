@@ -52,7 +52,7 @@ export const AI_KINDS: readonly OpKind[] = ["removeBackground", "upscale", "rest
 export function usesGenerator(op: Op): boolean {
   // A detail step with nothing written still asks: it sends a short description of its own.
   if (op.type === "aiDetail") {
-    return true;
+    return op.factor < 1 || op.refine;
   }
   return (op.type === "inpaint" || op.type === "aiEdit") && op.prompt.trim() !== "";
 }
@@ -144,6 +144,9 @@ export function defaultOp(kind: OpKind): Op {
         steps: 0,
         cfg: 0,
         tuning: NO_TUNING,
+        upscaler: "",
+        factor: 0,
+        refine: false,
       };
     default: {
       const unreachable: never = kind;

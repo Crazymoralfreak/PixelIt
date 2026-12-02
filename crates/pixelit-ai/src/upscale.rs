@@ -17,7 +17,8 @@ use base64::Engine as _;
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use pixelit_core::{CancelToken, Error, Image, Result};
+use pixelit_core::pipeline::ResizeFilter;
+use pixelit_core::{ops, CancelToken, Error, Image, Result};
 use pixelit_engine::Paths;
 
 use crate::checkpoints::chosen_model;
@@ -130,7 +131,7 @@ fn tuning_for(
 pub struct Enlarged {
     pub image: Image,
     /// Empty when the detail pass ran or was not asked for.
-    /// `needsGenerator`, `noPrompt` or `refineFailed` otherwise.
+    /// `needsGenerator`, `noPrompt`, `refineFailed` or `upscaleFailed` otherwise.
     pub notice: &'static str,
 }
 
@@ -140,11 +141,38 @@ pub fn uses_builtin(settings: &AiSettings) -> bool {
     id.is_empty() || id == BUILTIN
 }
 
+/// `0` leaves the picture alone. `1` runs the model and fits the result back
+/// to the same pixels. `4` and above enlarge four times. Anything else
+/// enlarges twice.
+pub fn output_scale(factor: u32) -> u32 {
+    if factor == 0 {
+        0
+    } else if factor == 1 {
+        1
+    } else if factor >= 4 {
+        4
+    } else {
+        2
+    }
+}
+
 /// The steps of one enlargement. A ×4 with detail is painted at ×2, then
 /// enlarged once more without painting: a generator pass at ×4 is too large
-/// for most video cards.
+/// for most video cards. ×1 runs the model once and keeps the size; the
+/// generator follows only when it was asked for.
 pub fn passes(factor: u32, refine: bool) -> Vec<Pass> {
-    let factor = if factor >= 4 { 4 } else { 2 };
+    let factor = match output_scale(factor) {
+        1 => 1,
+        4 => 4,
+        _ => 2,
+    };
+    if factor == 1 {
+        return if refine {
+            vec![Pass::Enlarge(1), Pass::Refine]
+        } else {
+            vec![Pass::Enlarge(1)]
+        };
+    }
     if !refine {
         return vec![Pass::Enlarge(factor)];
     }
@@ -332,8 +360,9 @@ pub fn refine_check(provider: GenerationProvider, prompt: &str, side: u32) -> Re
     Ok(())
 }
 
-/// Enlarges `image` by 2 or 4, with the detail pass when the settings ask and
-/// the generator can do it.
+/// Enlarges `image` by 1, 2 or 4. ×1 keeps the size and does not ask the
+/// generator: that pass belongs to ×2 and ×4, when the settings ask and the
+/// generator can do it.
 pub fn enlarge(
     onnx: &Onnx,
     net: &Net,
@@ -347,18 +376,28 @@ pub fn enlarge(
     cancel: &CancelToken,
     tick: &Tick<'_>,
 ) -> Result<Enlarged> {
-    let (refine, mut notice) = refine_decision(
-        settings.generation.upscale_refine,
-        settings.generation.provider,
-        &notes.prompt,
-    );
+    let factor = output_scale(factor);
+    let factor = if factor == 0 { 2 } else { factor };
+    // Same-size quality is the model on its own. The refine switch belongs to
+    // an enlargement.
+    let asked = factor != 1 && settings.generation.upscale_refine;
+    let (refine, mut notice) = refine_decision(asked, settings.generation.provider, &notes.prompt);
     let mut current = image.clone();
     for pass in passes(factor, refine) {
         cancel.check()?;
         match pass {
             Pass::Enlarge(times) => {
                 current = scale_once(
-                    onnx, net, settings, &current, times, index, count, cancel, tick,
+                    onnx,
+                    net,
+                    settings,
+                    &current,
+                    settings.generation.upscaler.trim(),
+                    times,
+                    index,
+                    count,
+                    cancel,
+                    tick,
                 )?;
             }
             Pass::Refine => {
@@ -379,18 +418,49 @@ pub fn enlarge(
     })
 }
 
+/// Runs one upscaler and fits the picture to `factor` times its size. `1`
+/// keeps the pixels. An empty id is the built-in model.
+pub fn scale(
+    onnx: &Onnx,
+    net: &Net,
+    settings: &AiSettings,
+    image: &Image,
+    upscaler: &str,
+    factor: u32,
+    cancel: &CancelToken,
+) -> Result<Image> {
+    let factor = match output_scale(factor) {
+        1 => 1,
+        4 => 4,
+        _ => 2,
+    };
+    scale_once(
+        onnx,
+        net,
+        settings,
+        image,
+        upscaler,
+        factor,
+        0,
+        1,
+        cancel,
+        &generate::quiet,
+    )
+}
+
 fn scale_once(
     onnx: &Onnx,
     net: &Net,
     settings: &AiSettings,
     image: &Image,
+    id: &str,
     factor: u32,
     index: u32,
     count: u32,
     cancel: &CancelToken,
     tick: &Tick<'_>,
 ) -> Result<Image> {
-    let id = settings.generation.upscaler.trim();
+    let id = id.trim();
     if id.is_empty() || id == BUILTIN {
         return onnx_builtin(onnx, image, factor, cancel);
     }
@@ -402,16 +472,99 @@ fn scale_once(
         return onnx.upscale_file(image, path, factor, cancel);
     }
     if let Some(model) = id.strip_prefix("comfy:") {
-        return comfy_scale(
-            net, settings, image, model, factor, index, count, cancel, tick,
+        return scale_on_server(
+            net, settings, true, model, image, factor, index, count, cancel, tick,
         );
     }
     if let Some(model) = id.strip_prefix("forge:") {
-        return forge_scale(
-            net, settings, image, model, factor, index, count, cancel, tick,
+        return scale_on_server(
+            net, settings, false, model, image, factor, index, count, cancel, tick,
         );
     }
     Err(Error::new("upscalerMissing").with("model", id))
+}
+
+/// Where a named model runs. ComfyUI lists the file, Forge lists the name
+/// without the extension, so `4x-UltraSharp` and `4x-UltraSharp.pt` are one model.
+enum ServerModel {
+    Comfy(String),
+    Forge(String),
+}
+
+/// The server the id names, when that server lists the model. The same file
+/// on the other server is used when the named one does not answer.
+fn choose_server(
+    prefer_comfy: bool,
+    model: &str,
+    comfy: &[String],
+    forge: &[String],
+) -> ServerModel {
+    let on_comfy = listed_as(comfy, model);
+    let on_forge = listed_as(forge, model);
+    if prefer_comfy {
+        if let Some(name) = on_comfy {
+            return ServerModel::Comfy(name);
+        }
+        if let Some(name) = on_forge {
+            return ServerModel::Forge(name);
+        }
+        return ServerModel::Comfy(model.to_owned());
+    }
+    if let Some(name) = on_forge {
+        return ServerModel::Forge(name);
+    }
+    if let Some(name) = on_comfy {
+        return ServerModel::Comfy(name);
+    }
+    ServerModel::Forge(model.to_owned())
+}
+
+fn listed_as(names: &[String], wanted: &str) -> Option<String> {
+    let wanted = model_stem(wanted);
+    names
+        .iter()
+        .find(|name| model_stem(name) == wanted)
+        .cloned()
+}
+
+fn model_stem(name: &str) -> String {
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let stem = match file.rsplit_once('.') {
+        Some((stem, ext))
+            if matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "pt" | "pth" | "safetensors" | "bin" | "onnx" | "ckpt"
+            ) =>
+        {
+            stem
+        }
+        _ => file,
+    };
+    stem.to_ascii_lowercase()
+}
+
+fn scale_on_server(
+    net: &Net,
+    settings: &AiSettings,
+    prefer_comfy: bool,
+    model: &str,
+    image: &Image,
+    factor: u32,
+    index: u32,
+    count: u32,
+    cancel: &CancelToken,
+    tick: &Tick<'_>,
+) -> Result<Image> {
+    let comfy = remote_comfy(net, settings);
+    let forge = remote_forge(net, settings);
+    match choose_server(prefer_comfy, model, &comfy, &forge) {
+        ServerModel::Comfy(name) => comfy_scale(
+            net, settings, image, &name, factor, index, count, cancel, tick,
+        ),
+        ServerModel::Forge(name) => forge_scale(
+            net, settings, image, &name, factor, index, count, cancel, tick,
+        ),
+    }
 }
 
 fn missing(path: &Path) -> Error {
@@ -449,7 +602,12 @@ fn comfy_scale(
         image.width().saturating_mul(factor),
         image.height().saturating_mul(factor),
     );
-    generate::comfy_once(net, settings, &graph, cancel, tick, index, count, 1)
+    let scaled = generate::comfy_once(net, settings, &graph, cancel, tick, index, count, 1)?;
+    fit(
+        scaled,
+        image.width().saturating_mul(factor),
+        image.height().saturating_mul(factor),
+    )
 }
 
 fn forge_scale(
@@ -480,7 +638,21 @@ fn forge_scale(
     )?;
     let text = answer["image"].as_str().unwrap_or("");
     let text = text.rsplit(',').next().unwrap_or(text);
-    generate::decode_image(&STANDARD.decode(text).map_err(failed)?)
+    let decoded = generate::decode_image(&STANDARD.decode(text).map_err(failed)?)?;
+    fit(
+        decoded,
+        image.width().saturating_mul(factor),
+        image.height().saturating_mul(factor),
+    )
+}
+
+/// The picture at `width` by `height`. A picture that is already that size is
+/// returned as it is.
+fn fit(image: Image, width: u32, height: u32) -> Result<Image> {
+    if width == 0 || height == 0 || (image.width() == width && image.height() == height) {
+        return Ok(image);
+    }
+    ops::resize::resize_to(&image, width, height, ResizeFilter::Lanczos3, false, None)
 }
 
 fn repaint(
@@ -872,6 +1044,29 @@ mod tests {
         assert_eq!(passes(2, true), vec![Pass::Enlarge(2), Pass::Refine]);
         assert_eq!(passes(4, false), vec![Pass::Enlarge(4)]);
         assert_eq!(passes(9, false), vec![Pass::Enlarge(4)]);
+        assert_eq!(passes(1, false), vec![Pass::Enlarge(1)]);
+        assert_eq!(passes(1, true), vec![Pass::Enlarge(1), Pass::Refine]);
+        assert_eq!(output_scale(0), 0);
+        assert_eq!(output_scale(1), 1);
+    }
+
+    #[test]
+    fn a_stopped_forge_model_runs_on_the_server_that_lists_the_file() {
+        let comfy = vec![String::from("4x-UltraSharp.pt")];
+        let silent = Vec::new();
+        let forge = vec![String::from("4x-UltraSharp")];
+        assert!(matches!(
+            choose_server(false, "4x-UltraSharp", &comfy, &silent),
+            ServerModel::Comfy(name) if name == "4x-UltraSharp.pt"
+        ));
+        assert!(matches!(
+            choose_server(false, "4x-UltraSharp", &comfy, &forge),
+            ServerModel::Forge(name) if name == "4x-UltraSharp"
+        ));
+        assert!(matches!(
+            choose_server(true, "4x-UltraSharp.pt", &silent, &forge),
+            ServerModel::Forge(name) if name == "4x-UltraSharp"
+        ));
     }
 
     #[test]
@@ -925,6 +1120,11 @@ mod tests {
         assert_eq!(graph["4"]["inputs"]["width"], 1024);
         assert_eq!(graph["4"]["inputs"]["height"], 768);
         assert_eq!(graph["5"]["inputs"]["images"][0], "4");
+        // ×1 asks the graph for the picture's own size. The model still runs,
+        // and ImageScale fits its output back.
+        let same = comfy_upscale_graph("4x.pt", "in.png", 800, 600);
+        assert_eq!(same["4"]["inputs"]["width"], 800);
+        assert_eq!(same["4"]["inputs"]["height"], 600);
     }
 
     #[test]
@@ -1008,6 +1208,7 @@ mod tests {
         let body = forge_body("4x-UltraSharp", 2);
         assert_eq!(body["upscaler_1"], "4x-UltraSharp");
         assert_eq!(body["upscaling_resize"], 2);
+        assert_eq!(forge_body("4x-UltraSharp", 1)["upscaling_resize"], 1);
         assert_eq!(body["resize_mode"], 0);
         assert!(body.get("image").is_none());
     }

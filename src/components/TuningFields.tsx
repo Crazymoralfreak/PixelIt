@@ -29,12 +29,15 @@ export function TuningFields({
   provider,
   tuning,
   refresh = 0,
+  startOpen = false,
   onChange,
 }: {
   provider: GenerationProvider;
   tuning: Tuning;
   /** A new value asks the generator for its lists again. */
   refresh?: number;
+  /** The group starts open, so the choices are on the form rather than behind the title. */
+  startOpen?: boolean;
   onChange: (tuning: Tuning) => void;
 }) {
   const { t } = useT();
@@ -108,7 +111,12 @@ export function TuningFields({
         .join(" · ");
 
   return (
-    <Section title={t("studio.tuning")} collapsible defaultOpen={!tuningEmpty(tuning)} summary={summary}>
+    <Section
+      title={t("studio.tuning")}
+      collapsible
+      defaultOpen={startOpen || !tuningEmpty(tuning)}
+      summary={summary ?? t("studio.tuningUsual")}
+    >
       {silent ? <p className="tool-text">{t("studio.tuningSilent")}</p> : null}
       <Field label={t("studio.sampler")} hint={t("studio.samplerHint")}>
         <Select
@@ -129,7 +137,7 @@ export function TuningFields({
           />
         </Field>
       ) : null}
-      {vaes.length > 0 ? (
+      {vaes.length > 0 || tuning.vae !== "" || (options?.supported === true && provider === "comfy") ? (
         <Field label={t("studio.vae")} hint={t("studio.vaeHint")}>
           <Select
             value={tuning.vae}

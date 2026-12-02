@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { useApp } from "../app/context";
 import { useT } from "../i18n";
+import { EnglishField } from "./EnglishField";
 import { GeneratorPicker } from "./GeneratorPicker";
 import { TuningFields } from "./TuningFields";
 import { defaultsKey, modelOf } from "../lib/generation";
@@ -27,6 +28,8 @@ import type {
   RotateOp,
   Step,
   Stroke,
+  UpscaleEngine,
+  Upscaler,
   WatermarkOp,
 } from "../types";
 import {
@@ -37,11 +40,14 @@ import {
   Field,
   NumberInput,
   Segmented,
+  IconButton,
+  Section,
   Select,
   Slider,
   TextArea,
   TextInput,
 } from "../ui";
+import { BrushIcon } from "../ui/icons";
 import { PathField } from "./PathField";
 
 const RESIZE_MODES: readonly ResizeMode[] = [
@@ -464,6 +470,12 @@ function WatermarkForm({ op, onChange }: { op: WatermarkOp; onChange: (op: Op) =
   );
 }
 
+/** One line beside a folded group. The full text stays on the row for a pointer. */
+function oneLine(text: string): ReactNode {
+  const line = text.replace(/\s+/g, " ").trim();
+  return <span title={line}>{line}</span>;
+}
+
 /** An area painted with the brush: how many strokes it has, and the ways to take them back. */
 function StrokesField({
   label,
@@ -516,6 +528,7 @@ function chosenProvider(provider: string): GenerationProvider | "" {
 
 function AiEditForm({ op, onChange, interactive }: { op: AiEditOp; onChange: (op: Op) => void; interactive: boolean }) {
   const { t } = useT();
+  const [started, setStarted] = useState(0);
   return (
     <>
       <GeneratorNote />
@@ -523,10 +536,15 @@ function AiEditForm({ op, onChange, interactive }: { op: AiEditOp; onChange: (op
         provider={chosenProvider(op.provider)}
         model={op.model}
         allowDefault
+        refresh={started}
+        service
+        onReady={() => setStarted((count) => count + 1)}
         onChange={(provider, model) => onChange({ ...op, provider, model })}
       />
       <Field label={t("op.editPrompt")} hint={t("op.editPromptHint")}>
-        <TextArea value={op.prompt} onChange={(prompt) => onChange({ ...op, prompt })} rows={3} />
+        <EnglishField value={op.prompt} onChange={(prompt) => onChange({ ...op, prompt })}>
+          {({ onBlur }) => <TextArea value={op.prompt} onChange={(prompt) => onChange({ ...op, prompt })} onBlur={onBlur} rows={3} />}
+        </EnglishField>
       </Field>
       <StrokesField
         label={t("op.editArea")}
@@ -544,9 +562,29 @@ function AiEditForm({ op, onChange, interactive }: { op: AiEditOp; onChange: (op
 /** Sent when the detail step names nothing. The same words are sent by `pixelit-ai`. */
 const DETAIL_PROMPT = "highly detailed, sharp focus, intricate details";
 
-function AiDetailForm({ op, onChange, interactive, file }: { op: AiDetailOp; onChange: (op: Op) => void; interactive: boolean; file?: string }) {
+function AiDetailForm({
+  op,
+  onChange,
+  interactive,
+  file,
+  painting = false,
+  onPaint,
+  brush,
+}: {
+  op: AiDetailOp;
+  onChange: (op: Op) => void;
+  interactive: boolean;
+  file?: string;
+  /** This step's area is being painted. */
+  painting?: boolean;
+  /** Turns that brush on or off. Absent where there is no picture to paint. */
+  onPaint?: () => void;
+  /** The brush width, in percent of the short side. Absent away from the editor. */
+  brush?: { value: number; min: number; max: number; step: number; reset: number; onChange: (value: number) => void };
+}) {
   const { t } = useT();
   const { ai, notify, showError } = useApp();
+  const [started, setStarted] = useState(0);
   const generation = ai?.settings.generation;
   const chosen = chosenProvider(op.provider);
   // The generator the step runs on: its own, or the one of the settings.
@@ -590,56 +628,250 @@ function AiDetailForm({ op, onChange, interactive, file }: { op: AiDetailOp; onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
 
+  const pass = provider !== "cloud" && provider !== "none" ? generation : undefined;
+  const passSummary = pass
+    ? `${op.strength} · ${op.steps || pass.steps} · ${op.cfg || pass.cfg}`
+    : String(op.strength);
+
   return (
     <>
-      <p className="tool-text">{t("op.detailAbout")}</p>
       <GeneratorNote />
-      <GeneratorPicker provider={chosen} model={op.model} allowDefault onChange={(next, nextModel) => set({ provider: next, model: nextModel })} />
-      <Field label={t("op.detailPrompt")} hint={t("op.detailPromptHint", { prompt: DETAIL_PROMPT })}>
-        <TextArea value={op.prompt} onChange={(prompt) => set({ prompt })} placeholder={DETAIL_PROMPT} rows={3} />
-      </Field>
-      {file ? (
-        <Field label="">
-          <Button small title={t("op.promptFromFileHint")} onClick={() => void fromFile(true)}>
-            {t("op.promptFromFile")}
-          </Button>
-        </Field>
-      ) : null}
-      <Field label={t("studio.negative")}>
-        <TextInput value={op.negative} onChange={(negative) => set({ negative })} placeholder={generation?.negative} wide />
-      </Field>
-      <StrokesField
-        label={t("op.editArea")}
-        hint={interactive ? t("op.detailAreaHint") : t("op.drawInEditor")}
-        strokes={op.strokes}
-        onChange={(strokes) => set({ strokes })}
+      <GeneratorPicker
+        provider={chosen}
+        model={op.model}
+        allowDefault
+        refresh={started}
+        service
+        onReady={() => setStarted((count) => count + 1)}
+        onChange={(next, nextModel) => set({ provider: next, model: nextModel })}
       />
-      <Field label={t("studio.upscaleStrength")} hint={t("op.detailStrengthHint")}>
-        <Slider value={op.strength} onChange={(strength) => set({ strength })} min={5} max={100} reset={DETAIL_STRENGTH} />
-      </Field>
-      {generation && provider !== "cloud" && provider !== "none" ? (
-        <>
-          <Field label={t("studio.steps")}>
-            <Slider value={op.steps || generation.steps} onChange={(steps) => set({ steps })} min={1} max={150} reset={generation.steps} />
+      <Section
+        title={t("studio.prompt")}
+        collapsible
+        defaultOpen={false}
+        summary={oneLine(op.prompt.trim() || DETAIL_PROMPT)}
+      >
+        <p className="tool-text">{t("op.detailAbout")}</p>
+        <Field label={t("op.detailPrompt")} hint={t("op.detailPromptHint", { prompt: DETAIL_PROMPT })}>
+          <EnglishField value={op.prompt} onChange={(prompt) => set({ prompt })}>
+            {({ onBlur }) => (
+              <TextArea value={op.prompt} onChange={(prompt) => set({ prompt })} onBlur={onBlur} placeholder={DETAIL_PROMPT} rows={3} />
+            )}
+          </EnglishField>
+        </Field>
+        {file ? (
+          <Field label="">
+            <Button small title={t("op.promptFromFileHint")} onClick={() => void fromFile(true)}>
+              {t("op.promptFromFile")}
+            </Button>
           </Field>
-          <Field label={t("studio.cfg")} hint={t("studio.cfgHint")}>
-            <Slider value={op.cfg || generation.cfg} onChange={(cfg) => set({ cfg })} min={1} max={30} step={0.5} reset={generation.cfg} />
+        ) : null}
+        <Field label={t("studio.negative")}>
+          <EnglishField value={op.negative} onChange={(negative) => set({ negative })}>
+            {({ onBlur }) => (
+              <TextInput
+                value={op.negative}
+                onChange={(negative) => set({ negative })}
+                onBlur={onBlur}
+                placeholder={generation?.negative}
+                wide
+              />
+            )}
+          </EnglishField>
+        </Field>
+      </Section>
+      <Section
+        title={t("op.editArea")}
+        collapsible
+        defaultOpen={painting}
+        summary={oneLine(op.strokes.length === 0 ? t("op.detailWhole") : String(op.strokes.length))}
+      >
+        {onPaint ? (
+          <Field label={t("editor.brush")} hint={painting ? t("editor.brushHint") : undefined}>
+            <IconButton label={t("editor.editArea")} variant={painting ? "primary" : "default"} onClick={onPaint}>
+              <BrushIcon />
+            </IconButton>
+            {brush ? (
+              <Slider
+                value={brush.value}
+                onChange={brush.onChange}
+                min={brush.min}
+                max={brush.max}
+                step={brush.step}
+                reset={brush.reset}
+              />
+            ) : null}
           </Field>
-          {remembered ? (
-            <Field label="">
-              <Button
-                small
-                title={t("op.asInStudioHint")}
-                onClick={() => set({ steps: remembered.steps, cfg: remembered.cfg, tuning: remembered.tuning })}
-              >
-                {t("op.asInStudio")}
-              </Button>
+        ) : null}
+        <StrokesField
+          label=""
+          hint={interactive ? t("op.detailAreaHint") : t("op.drawInEditor")}
+          strokes={op.strokes}
+          onChange={(strokes) => set({ strokes })}
+        />
+      </Section>
+      <Section title={t("studio.upscaleStrength")} collapsible defaultOpen={false} summary={oneLine(passSummary)}>
+        <Field label={t("studio.upscaleStrength")} hint={t("op.detailStrengthHint")}>
+          <Slider value={op.strength} onChange={(strength) => set({ strength })} min={5} max={100} reset={DETAIL_STRENGTH} />
+        </Field>
+        {pass ? (
+          <>
+            <Field label={t("studio.steps")}>
+              <Slider value={op.steps || pass.steps} onChange={(steps) => set({ steps })} min={1} max={150} reset={pass.steps} />
             </Field>
-          ) : null}
+            <Field label={t("studio.cfg")} hint={t("studio.cfgHint")}>
+              <Slider value={op.cfg || pass.cfg} onChange={(cfg) => set({ cfg })} min={1} max={30} step={0.5} reset={pass.cfg} />
+            </Field>
+            {remembered ? (
+              <Field label="">
+                <Button
+                  small
+                  title={t("op.asInStudioHint")}
+                  onClick={() => set({ steps: remembered.steps, cfg: remembered.cfg, tuning: remembered.tuning })}
+                >
+                  {t("op.asInStudio")}
+                </Button>
+              </Field>
+            ) : null}
+          </>
+        ) : null}
+      </Section>
+      <TuningFields provider={provider} tuning={op.tuning} refresh={started} onChange={(tuning) => set({ tuning })} />
+      <DetailUpscaler
+        upscaler={op.upscaler ?? ""}
+        factor={op.factor ?? 0}
+        refine={op.refine ?? false}
+        onChange={(upscaler, factor, refine) => set({ upscaler, factor, refine })}
+      />
+    </>
+  );
+}
+
+function engineMark(engine: UpscaleEngine): string {
+  switch (engine) {
+    case "builtin":
+    case "file":
+      return "";
+    case "onnx":
+      return "ONNX";
+    case "comfy":
+      return "ComfyUI";
+    case "forge":
+      return "Forge";
+    default: {
+      const unreachable: never = engine;
+      return unreachable;
+    }
+  }
+}
+
+/** The upscaler of a detail step. No choice leaves the generator on its own. */
+function DetailUpscaler({
+  upscaler,
+  factor,
+  refine,
+  onChange,
+}: {
+  upscaler: string;
+  factor: number;
+  refine: boolean;
+  onChange: (upscaler: string, factor: number, refine: boolean) => void;
+}) {
+  const { t } = useT();
+  const [models, setModels] = useState<Upscaler[]>([]);
+  const [busy, setBusy] = useState(false);
+  const active = factor >= 1;
+  const selected = active ? upscaler.trim() || "builtin" : "none";
+
+  const load = () => {
+    setBusy(true);
+    api
+      .upscalersList()
+      .then(setModels)
+      .catch(() => setModels([]))
+      .finally(() => setBusy(false));
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const known = selected === "none" || selected === "builtin" || models.some((item) => item.id === selected);
+  const listed = models.map((item) => {
+    const mark = engineMark(item.engine);
+    const name = mark ? `${item.name} · ${mark}` : item.name;
+    const blocked = !item.available && item.engine !== "builtin";
+    return {
+      value: item.id,
+      label: blocked ? `${name} — ${t("studio.upscalerNeedsServer")}` : name,
+      disabled: blocked,
+    };
+  });
+  const options = [
+    { value: "none", label: t("op.detailUpscalerNone"), disabled: false },
+    ...(known ? [] : [{ value: selected, label: selected.replace(/^[^:]+:/, ""), disabled: false }]),
+    ...listed,
+  ];
+  if (!options.some((item) => item.value === "builtin")) {
+    options.splice(1, 0, { value: "builtin", label: t("studio.upscalerBuiltin"), disabled: false });
+  }
+
+  const size = factor >= 4 ? "4×" : factor === 1 ? t("op.detailSameSize") : "2×";
+  const modelName =
+    selected === "builtin"
+      ? t("studio.upscalerBuiltin")
+      : (models.find((item) => item.id === selected)?.name ?? selected.replace(/^[^:]+:/, ""));
+  const summary = active
+    ? [modelName, size, refine ? t("op.detailRefine") : ""].filter((part) => part !== "").join(" · ")
+    : t("op.detailUpscalerNone");
+
+  return (
+    <Section title={t("op.detailUpscaler")} collapsible defaultOpen={false} summary={oneLine(summary)}>
+      <Field label={t("op.detailUpscaler")} hint={known ? t("op.detailUpscalerHint") : t("studio.upscalerMissing")}>
+        <Select
+          value={options.some((item) => item.value === selected) ? selected : "builtin"}
+          options={options}
+          disabled={busy && models.length === 0}
+          onChange={(value) => {
+            if (value === "none") {
+              onChange("", 0, false);
+              return;
+            }
+            if (!active) {
+              onChange(value, 1, false);
+              return;
+            }
+            const kept = factor >= 4 ? 4 : factor === 1 ? 1 : 2;
+            onChange(value, kept, refine);
+          }}
+        />
+        <Button small disabled={busy} onClick={load}>
+          {t("studio.refreshModels")}
+        </Button>
+      </Field>
+      {active ? (
+        <>
+          <Field label={t("op.factor")}>
+            <Segmented
+              value={factor >= 4 ? "4" : factor === 1 ? "1" : "2"}
+              options={[
+                { value: "1", label: t("op.detailSameSize") },
+                { value: "2", label: "2×" },
+                { value: "4", label: "4×" },
+              ]}
+              onChange={(next) => {
+                const chosen = Number(next);
+                const name = selected === "builtin" ? "builtin" : upscaler;
+                onChange(name, chosen, chosen !== 1);
+              }}
+            />
+          </Field>
+          <Field label="">
+            <Checkbox checked={refine} onChange={(next) => onChange(selected === "builtin" ? "builtin" : upscaler, factor, next)} label={t("op.detailRefine")} />
+          </Field>
         </>
       ) : null}
-      <TuningFields provider={provider} tuning={op.tuning} onChange={(tuning) => set({ tuning })} />
-    </>
+    </Section>
   );
 }
 
@@ -652,7 +884,19 @@ interface OpFormProps {
   file?: string;
 }
 
-function OpForm({ op, onChange, interactive, file }: OpFormProps) {
+function OpForm({
+  op,
+  onChange,
+  interactive,
+  file,
+  painting,
+  onPaint,
+  brush,
+}: OpFormProps & {
+  painting?: boolean;
+  onPaint?: () => void;
+  brush?: { value: number; min: number; max: number; step: number; reset: number; onChange: (value: number) => void };
+}) {
   const { t } = useT();
   switch (op.type) {
     case "resize":
@@ -773,12 +1017,27 @@ function OpForm({ op, onChange, interactive, file }: OpFormProps) {
     case "aiEdit":
       return <AiEditForm op={op} onChange={onChange} interactive={interactive} />;
     case "aiDetail":
-      return <AiDetailForm op={op} onChange={onChange} interactive={interactive} file={file} />;
+      return (
+        <AiDetailForm
+          op={op}
+          onChange={onChange}
+          interactive={interactive}
+          file={file}
+          painting={painting}
+          onPaint={onPaint}
+          brush={brush}
+        />
+      );
     default: {
       const unreachable: never = op;
       return unreachable;
     }
   }
+}
+
+/** Whether the step paints an area with the brush. */
+function isBrushStep(op: Op): boolean {
+  return op.type === "inpaint" || op.type === "aiEdit" || op.type === "aiDetail" || op.type === "removeBackground";
 }
 
 interface StepsEditorProps {
@@ -794,6 +1053,12 @@ interface StepsEditorProps {
   interactive?: boolean;
   /** The file the steps are tried on: a step may read what the file says about itself. */
   file?: string;
+  /** The step whose brush is on, when the host paints on the picture. */
+  painting?: string | null;
+  /** Turns that brush on or off. Present only where a picture can be painted. */
+  onPaint?: (id: string) => void;
+  /** The brush width while a detail step's area is open. */
+  brush?: { value: number; min: number; max: number; step: number; reset: number; onChange: (value: number) => void };
 }
 
 export function StepsEditor({
@@ -805,6 +1070,9 @@ export function StepsEditor({
   footer,
   interactive = false,
   file,
+  painting = null,
+  onPaint,
+  brush,
 }: StepsEditorProps) {
   const { t, td } = useT();
   const [own, setOwn] = useState<string | null>(null);
@@ -851,6 +1119,16 @@ export function StepsEditor({
                 {td(`ops.${step.op.type}`)}
                 {AI_KINDS.includes(step.op.type) ? <span className="step-badge">AI</span> : null}
               </button>
+              {onPaint && isBrushStep(step.op) && step.op.type !== "aiDetail" ? (
+                <IconButton
+                  label={t("editor.brush")}
+                  variant={painting === step.id ? "primary" : "default"}
+                  disabled={!step.enabled}
+                  onClick={() => onPaint(step.id)}
+                >
+                  <BrushIcon />
+                </IconButton>
+              ) : null}
               <Button small variant="ghost" disabled={index === 0} title={t("steps.up")} onClick={() => move(index, -1)}>
                 ↑
               </Button>
@@ -880,7 +1158,15 @@ export function StepsEditor({
             {isOpen ? (
               <div className="step-body">
                 {extra?.(step)}
-                <OpForm op={step.op} onChange={(op) => replace(step.id, { op })} interactive={interactive} file={file} />
+                <OpForm
+                  op={step.op}
+                  onChange={(op) => replace(step.id, { op })}
+                  interactive={interactive}
+                  file={file}
+                  painting={painting === step.id}
+                  onPaint={onPaint ? () => onPaint(step.id) : undefined}
+                  brush={step.op.type === "aiDetail" ? brush : undefined}
+                />
                 {footer?.(step)}
               </div>
             ) : null}

@@ -2482,8 +2482,53 @@ pub fn download_model(
     let mut report = |have: u64| progress(have, total);
     let bytes = (hit.bytes > 0).then_some(hit.bytes);
     let sha = (!hit.sha256.is_empty()).then_some(hit.sha256.as_str());
-    net.download_sha256(&hit.url, &target, bytes, sha, &mut report, cancel)?;
+    // A stored CivitAI key is sent only on that host. Errors keep the address
+    // without the key, so a failure cannot show it.
+    let url = civitai_download_url(&hit.url);
+    net.download_sha256(&url, &target, bytes, sha, &mut report, cancel)
+        .map_err(|error| hide_download_key(error, &url, &hit.url))?;
     Ok(target)
+}
+
+/// A failed download must not show the key that was added to the address.
+fn hide_download_key(mut error: Error, fetched: &str, shown: &str) -> Error {
+    let token = fetched
+        .split_once("token=")
+        .map_or("", |(_, rest)| rest.split(['&', '#']).next().unwrap_or(""));
+    for value in error.params.values_mut() {
+        if fetched != shown {
+            *value = value.replace(fetched, shown);
+        }
+        if !token.is_empty() {
+            *value = value.replace(token, "token");
+        }
+    }
+    error
+}
+
+/// Adds the stored CivitAI key to a download on that site. Other addresses
+/// are returned unchanged.
+fn civitai_download_url(url: &str) -> String {
+    let Ok(mut parsed) = url::Url::parse(url) else {
+        return url.to_owned();
+    };
+    let Some(host) = parsed.host_str() else {
+        return url.to_owned();
+    };
+    if host != "civitai.com" && !host.ends_with(".civitai.com") {
+        return url.to_owned();
+    }
+    if parsed.query_pairs().any(|(name, _)| name == "token") {
+        return url.to_owned();
+    }
+    let Some(token) = crate::secrets::get("civitai.com") else {
+        return url.to_owned();
+    };
+    if token.is_empty() {
+        return url.to_owned();
+    }
+    parsed.query_pairs_mut().append_pair("token", &token);
+    parsed.to_string()
 }
 
 /// Model files in the shared checkpoint folders and beside the chosen file.
@@ -2527,6 +2572,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_download_outside_civitai_keeps_its_address() {
+        let url = "https://huggingface.co/org/model/resolve/main/file.onnx";
+        assert_eq!(civitai_download_url(url), url);
+    }
+
+    #[test]
+    fn a_failed_download_does_not_show_the_key() {
+        let fetched = "https://civitai.com/api/download/models/1?token=secret-key";
+        let error = Error::new("network")
+            .with("url", fetched)
+            .detail(format!("failed {fetched}"));
+        let clean = hide_download_key(error, fetched, "https://civitai.com/api/download/models/1");
+        let text = format!("{clean:?}");
+        assert!(!text.contains("secret-key"));
+        assert!(text.contains("https://civitai.com/api/download/models/1"));
+    }
+
+    #[test]
     fn an_installed_file_is_found_by_any_of_its_names() {
         let folder = tempfile::tempdir().unwrap();
         fs::write(folder.path().join("sharp.onnx"), b"model").unwrap();
@@ -2544,6 +2607,7 @@ mod tests {
             sha256: String::new(),
             base_model: String::new(),
             previews: Vec::new(),
+            page: String::new(),
             files: vec![crate::browse::ModelFile {
                 file_name: String::from("sharp.onnx"),
                 url: String::new(),

@@ -352,8 +352,14 @@
     "editStrengthHint": "Değer büyüdükçe sonuç özgün görüntüden o kadar uzaklaşır.",
     "generatorMissing": "Bu adım bir görüntü üretici gerektirir.",
     "editModelDefault": "Varsayılan",
-    "detailAbout": "Üretici görüntünün üzerinden geçip ince ayrıntı ekler; görüntünün gösterdiği şey değişmez. Kaydederken dosya tam boyutunda boyanır.",
+    "detailAbout": "Üretici görüntünün üzerinden geçip ince ayrıntı ekler; görüntünün gösterdiği şey değişmez. Kaydederken dosya, düzenleyicinin gösterdiği görüntüyü tutar.",
+    "detailUpscaler": "Yükseltici",
+    "detailUpscalerNone": "Büyütme yok",
+    "detailUpscalerHint": "Model çalışır, sonra görüntü seçilen boyuta oturtulur. Aynı boyut pikselleri korur ve modelin ayrıntısını ekler. Üretici ardından boyayabilir. Yerleşik seçenek Real-ESRGAN’dır, dosya seçilmez.",
+    "detailSameSize": "Aynı boyut",
+    "detailRefine": "Üretici de",
     "detailAreaHint": "Ayrıntı gereken yeri fırçayla boyayın. İşaret yoksa görüntünün tamamının üzerinden geçilir.",
+    "detailWhole": "Tüm resim",
     "detailPrompt": "Görüntüde ne var",
     "detailPromptHint": "Görüntüyü olduğu gibi anlatın: üretici ayrıntıyı bu metne göre boyar. Boş alan “{prompt}” gönderir.",
     "promptFromFile": "İsteği dosyadan al",
@@ -700,6 +706,8 @@
     "takeSeed": "Bu tohumu al",
     "upscale2": "Büyüt ×2",
     "upscale4": "Büyüt ×4",
+    "quality": "Kaliteyi yükselt",
+    "qualityHint": "Yükseltici ayrıntıyı geri getirir ve boyutu korur. Üretici çağrılmaz.",
     "upscaleMissing": "Büyütme modelini Modeller ve YZ sayfasından kurun.",
     "editThis": "Değiştir",
     "open": "Aç",
@@ -782,6 +790,7 @@
     "noticeNeedsGenerator": "Ayrıntı için ComfyUI veya Forge gerekir. Resim yalnızca büyütüldü.",
     "noticeNoPrompt": "Bu resimde kayıtlı bir istem yok, bu yüzden yalnızca büyütüldü.",
     "noticeRefineFailed": "Üretici yanıt vermedi, bu yüzden resim yalnızca büyütüldü.",
+    "noticeUpscaleFailed": "Büyütücü yanıt vermedi, bu yüzden üretilen resim olduğu gibi kaldı.",
     "tuning": "Örnekleyici, VAE, LoRA ve embedding’ler",
     "tuningSilent": "Üretici yanıt vermiyor, bu yüzden listeler boş. Onu başlatın ve “Yenile”ye basın.",
     "tuningUsual": "Üreticinin seçimi",
@@ -968,7 +977,8 @@
       "upscale": "Büyütme",
       "inpaint": "Nesne kaldırma",
       "faces": "Yüzleri onarma",
-      "detector": "Yüz bulma"
+      "detector": "Yüz bulma",
+      "translate": "Çeviri"
     },
     "kindText": {
       "runtime": "DirectML’li ONNX Runtime: tüm yerleşik modeller için gereklidir.",
@@ -978,7 +988,8 @@
       "upscale": "Görüntüyü büyütür ve ayrıntıları geri kazandırır.",
       "inpaint": "Boyanan alanı çevresine göre doldurur.",
       "faces": "Fotoğraflardaki yüzleri netleştirir.",
-      "detector": "Onarılacak yüzleri bulur."
+      "detector": "Onarılacak yüzleri bulur.",
+      "translate": "Bir istemi bu bilgisayarda İngilizceye çevirir."
     },
     "keyPaste": "Anahtarı yapıştırın: hemen kaydedilir",
     "allowCloudTitle": "Dış hizmetlere izin verilsin mi?",
@@ -1078,6 +1089,8 @@
       "file": "Dosya",
       "downloaded": "İndirildi",
       "downloadedTo": "Kaydedildi: {path}",
+      "loginRequired": "Bu modeli yalnızca oturum açmış kullanıcı indirebilir.",
+      "openPage": "Model sayfasını aç",
       "saveTo": "Şuraya kaydedilir: {path}",
       "showFile": "Dosyayı göster"
     },
@@ -1294,5 +1307,12 @@
       "allFiles": "Tüm dosyalar",
       "openFolder": "Klasör seç"
     }
+  },
+  "english": {
+    "label": "İstemi çevir",
+    "local": "Yerel",
+    "assistant": "Asistan",
+    "download": "Çeviri modelini indir",
+    "undo": "Yazılan metni geri getir"
   }
 }

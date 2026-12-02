@@ -1,6 +1,7 @@
 // The folded part of the generation form: the negative prompt, the exact
 // size, the sampler and the seed.
 
+import { EnglishField } from "../../components/EnglishField";
 import { useT } from "../../i18n";
 import type { GenerateRequest } from "../../types";
 import { Button, Checkbox, Field, NumberInput, Section, Slider, TextInput } from "../../ui";
@@ -16,6 +17,7 @@ export function Advanced({
   onRequest,
   onSize,
   onEmbed,
+  bindNegative,
 }: {
   request: GenerateRequest;
   width: number;
@@ -27,6 +29,7 @@ export function Advanced({
   onRequest: (patch: Partial<GenerateRequest>) => void;
   onSize: (width: number, height: number) => void;
   onEmbed: (embed: boolean) => void;
+  bindNegative: (apply: (text: string) => Promise<string>) => void;
 }) {
   const { t } = useT();
   const pin = () => {
@@ -37,7 +40,11 @@ export function Advanced({
   return (
     <Section title={t("studio.advanced")} collapsible defaultOpen={false}>
       <Field label={t("studio.negative")}>
-        <TextInput value={request.negative} onChange={(negative) => onRequest({ negative })} wide />
+        <EnglishField value={request.negative} onChange={(negative) => onRequest({ negative })} bind={bindNegative}>
+          {({ onBlur }) => (
+            <TextInput value={request.negative} onChange={(negative) => onRequest({ negative })} onBlur={onBlur} wide />
+          )}
+        </EnglishField>
       </Field>
       <Field label={t("op.size")}>
         <NumberInput value={width} onChange={(value) => onSize(value, height)} min={64} max={4096} step={64} suffix="×" wide />

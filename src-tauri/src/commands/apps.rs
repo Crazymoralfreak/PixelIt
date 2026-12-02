@@ -93,36 +93,39 @@ pub fn apps_install(core: CoreState<'_>, kind: String, home: String, replace: bo
         return Err(Error::new("folderNotEmpty").with("path", folder.display()));
     }
     let core = Arc::clone(core.inner());
-    Ok(core.engine.jobs.spawn("install", kind.name(), Lane::Io, {
-        let core = Arc::clone(&core);
-        move |job: &JobContext| {
-            let _ = core.ai.apps_host.stop(kind);
-            let mut progress = |done: u64, total: u64| job.progress(done, total, kind.name());
-            let mut installed = apps::install_pinned(
-                core.ai.net(),
-                core.ai.paths(),
-                kind,
-                &folder,
-                &mut progress,
-                &job.cancel,
-            )?;
-            let current = core.ai.settings().apps.of(kind).port;
-            if current > 0 {
-                installed.port = current;
+    Ok(core
+        .engine
+        .jobs
+        .spawn_once("install", kind.name(), Lane::Io, {
+            let core = Arc::clone(&core);
+            move |job: &JobContext| {
+                let _ = core.ai.apps_host.stop(kind);
+                let mut progress = |done: u64, total: u64| job.progress(done, total, kind.name());
+                let mut installed = apps::install_pinned(
+                    core.ai.net(),
+                    core.ai.paths(),
+                    kind,
+                    &folder,
+                    &mut progress,
+                    &job.cancel,
+                )?;
+                let current = core.ai.settings().apps.of(kind).port;
+                if current > 0 {
+                    installed.port = current;
+                }
+                let home = std::path::PathBuf::from(&installed.home);
+                let mut apps = core.ai.settings().apps;
+                *apps.of_mut(kind) = installed;
+                apps::fill_empty_model_folders(kind, &home, &mut apps.models);
+                core.ai.set_settings({
+                    let mut settings = core.ai.settings();
+                    settings.apps = apps;
+                    settings
+                })?;
+                let _ = core.app().emit("ai:changed", ());
+                Ok(json!({ "installed": kind.name() }))
             }
-            let home = std::path::PathBuf::from(&installed.home);
-            let mut apps = core.ai.settings().apps;
-            *apps.of_mut(kind) = installed;
-            apps::fill_empty_model_folders(kind, &home, &mut apps.models);
-            core.ai.set_settings({
-                let mut settings = core.ai.settings();
-                settings.apps = apps;
-                settings
-            })?;
-            let _ = core.app().emit("ai:changed", ());
-            Ok(json!({ "installed": kind.name() }))
-        }
-    }))
+        }))
 }
 
 #[tauri::command(async)]
@@ -219,36 +222,39 @@ pub fn apps_update(core: CoreState<'_>, kind: String) -> Result<u64> {
         return Err(Error::new("notFound"));
     }
     let core = Arc::clone(core.inner());
-    Ok(core.engine.jobs.spawn("install", kind.name(), Lane::Io, {
-        let core = Arc::clone(&core);
-        move |job: &JobContext| {
-            let _ = core.ai.apps_host.stop(kind);
-            let settings = core.ai.settings();
-            let port = settings.apps.of(kind).port;
-            let home = settings.apps.of(kind).home.clone();
-            let info = apps::check_update(core.ai.net(), settings.apps.of(kind), kind)?;
-            let mut progress = |done: u64, total: u64| job.progress(done, total, kind.name());
-            let installed = apps::install_update(
-                core.ai.net(),
-                core.ai.paths(),
-                kind,
-                &info,
-                &home,
-                port,
-                &mut progress,
-                &job.cancel,
-            )?;
-            let home_path = std::path::PathBuf::from(&installed.home);
-            let mut apps = core.ai.settings().apps;
-            *apps.of_mut(kind) = installed;
-            apps::fill_empty_model_folders(kind, &home_path, &mut apps.models);
-            let mut settings = core.ai.settings();
-            settings.apps = apps;
-            core.ai.set_settings(settings)?;
-            let _ = core.app().emit("ai:changed", ());
-            Ok(json!({ "updated": kind.name() }))
-        }
-    }))
+    Ok(core
+        .engine
+        .jobs
+        .spawn_once("install", kind.name(), Lane::Io, {
+            let core = Arc::clone(&core);
+            move |job: &JobContext| {
+                let _ = core.ai.apps_host.stop(kind);
+                let settings = core.ai.settings();
+                let port = settings.apps.of(kind).port;
+                let home = settings.apps.of(kind).home.clone();
+                let info = apps::check_update(core.ai.net(), settings.apps.of(kind), kind)?;
+                let mut progress = |done: u64, total: u64| job.progress(done, total, kind.name());
+                let installed = apps::install_update(
+                    core.ai.net(),
+                    core.ai.paths(),
+                    kind,
+                    &info,
+                    &home,
+                    port,
+                    &mut progress,
+                    &job.cancel,
+                )?;
+                let home_path = std::path::PathBuf::from(&installed.home);
+                let mut apps = core.ai.settings().apps;
+                *apps.of_mut(kind) = installed;
+                apps::fill_empty_model_folders(kind, &home_path, &mut apps.models);
+                let mut settings = core.ai.settings();
+                settings.apps = apps;
+                core.ai.set_settings(settings)?;
+                let _ = core.app().emit("ai:changed", ());
+                Ok(json!({ "updated": kind.name() }))
+            }
+        }))
 }
 
 #[tauri::command(async)]
@@ -297,7 +303,7 @@ pub fn apps_download(core: CoreState<'_>, hit: ModelHit) -> Result<u64> {
     let core = Arc::clone(core.inner());
     let title = hit.file_name.clone();
     let label = title.clone();
-    Ok(core.engine.jobs.spawn("install", &label, Lane::Io, {
+    Ok(core.engine.jobs.spawn_once("install", &label, Lane::Io, {
         let core = Arc::clone(&core);
         move |job: &JobContext| {
             let mut progress = |done: u64, total: u64| job.progress(done, total, &title);

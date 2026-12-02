@@ -352,8 +352,14 @@
     "editStrengthHint": "값이 클수록 결과가 원본 이미지와 더 많이 달라집니다.",
     "generatorMissing": "이 단계에는 이미지 생성기가 필요합니다.",
     "editModelDefault": "기본값",
-    "detailAbout": "생성기가 그림을 다시 훑으며 세밀한 디테일을 더합니다. 그림의 내용은 그대로입니다. 저장할 때는 파일을 원래 크기로 다시 그립니다.",
+    "detailAbout": "생성기가 그림을 다시 훑으며 세밀한 디테일을 더합니다. 그림의 내용은 그대로입니다. 저장하면 편집기가 보여 준 그림이 파일에 남습니다.",
+    "detailUpscaler": "업스케일러",
+    "detailUpscalerNone": "확대 없음",
+    "detailUpscalerHint": "모델이 먼저 돌고, 그림은 고른 크기로 맞춰집니다. 같은 크기는 픽셀을 유지하고 모델의 디테일을 더합니다. 그다음 생성기를 켤 수 있습니다. 기본 선택은 Real-ESRGAN이며 파일을 고르지 않습니다.",
+    "detailSameSize": "같은 크기",
+    "detailRefine": "생성기도",
     "detailAreaHint": "디테일이 필요한 부분을 브러시로 칠하세요. 표시가 없으면 이미지 전체에 적용됩니다.",
+    "detailWhole": "이미지 전체",
     "detailPrompt": "그림의 내용",
     "detailPromptHint": "그림을 있는 그대로 설명하세요. 생성기가 이 글을 바탕으로 디테일을 그립니다. 비워 두면 “{prompt}”가 전달됩니다.",
     "promptFromFile": "파일의 프롬프트 사용",
@@ -700,6 +706,8 @@
     "takeSeed": "이 시드 사용",
     "upscale2": "확대 ×2",
     "upscale4": "확대 ×4",
+    "quality": "품질 높이기",
+    "qualityHint": "업스케일러가 디테일을 되돌리고 크기는 유지합니다. 생성기는 호출되지 않습니다.",
     "upscaleMissing": "「모델과 AI」 페이지에서 확대 모델을 설치하세요.",
     "editThis": "고치기",
     "open": "열기",
@@ -782,6 +790,7 @@
     "noticeNeedsGenerator": "디테일에는 ComfyUI 또는 Forge가 필요합니다. 그림은 확대만 되었습니다.",
     "noticeNoPrompt": "이 그림에는 저장된 프롬프트가 없어 확대만 되었습니다.",
     "noticeRefineFailed": "생성기가 응답하지 않아 그림은 확대만 되었습니다.",
+    "noticeUpscaleFailed": "업스케일러가 응답하지 않아 생성한 그림을 그대로 남겼습니다.",
     "tuning": "샘플러, VAE, LoRA, 임베딩",
     "tuningSilent": "생성기가 응답하지 않아 목록이 비어 있습니다. 생성기를 시작한 뒤 “새로고침”을 누르세요.",
     "tuningUsual": "생성기 기본값",
@@ -968,7 +977,8 @@
       "upscale": "확대",
       "inpaint": "개체 제거",
       "faces": "얼굴 복원",
-      "detector": "얼굴 감지"
+      "detector": "얼굴 감지",
+      "translate": "번역"
     },
     "kindText": {
       "runtime": "DirectML을 지원하는 ONNX Runtime: 모든 내장 모델에 필요합니다.",
@@ -978,7 +988,8 @@
       "upscale": "이미지를 확대하고 세부를 되살립니다.",
       "inpaint": "칠한 영역을 주변에 맞춰 채웁니다.",
       "faces": "사진 속 얼굴을 더 선명하게 만듭니다.",
-      "detector": "복원할 얼굴을 찾습니다."
+      "detector": "복원할 얼굴을 찾습니다.",
+      "translate": "이 컴퓨터에서 프롬프트를 영어로 바꿉니다."
     },
     "keyPaste": "키를 붙여 넣으면 바로 저장됩니다",
     "allowCloudTitle": "외부 서비스를 허용할까요?",
@@ -1078,6 +1089,8 @@
       "file": "파일",
       "downloaded": "받음",
       "downloadedTo": "저장했습니다: {path}",
+      "loginRequired": "이 모델은 로그인한 사람만 받을 수 있습니다.",
+      "openPage": "모델 페이지 열기",
       "saveTo": "저장 위치: {path}",
       "showFile": "파일 보기"
     },
@@ -1294,5 +1307,12 @@
       "allFiles": "모든 파일",
       "openFolder": "폴더 선택"
     }
+  },
+  "english": {
+    "label": "프롬프트 번역",
+    "local": "로컬",
+    "assistant": "도우미",
+    "download": "번역 모델 받기",
+    "undo": "입력한 글로 되돌리기"
   }
 }

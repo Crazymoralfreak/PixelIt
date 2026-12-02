@@ -352,8 +352,14 @@
     "editStrengthHint": "数值越大，结果与原图的差别越大。",
     "generatorMissing": "此步骤需要图像生成器。",
     "editModelDefault": "默认",
-    "detailAbout": "生成器会重新走一遍图片并补上细节，画面内容不变。保存时会按文件的完整尺寸绘制。",
+    "detailAbout": "生成器会重新走一遍图片并补上细节，画面内容不变。保存时写入编辑器已经显示的画面。",
+    "detailUpscaler": "放大器",
+    "detailUpscalerNone": "不放大",
+    "detailUpscalerHint": "模型先运行，再把图片放到所选尺寸。原尺寸保留像素并加上模型的细节。之后可以再让生成器绘制。内置选项是 Real-ESRGAN，不必选择文件。",
+    "detailSameSize": "原尺寸",
+    "detailRefine": "再用生成器",
     "detailAreaHint": "用画笔涂抹需要补细节的位置。未涂抹时处理整幅图像。",
+    "detailWhole": "整幅图像",
     "detailPrompt": "图片内容",
     "detailPromptHint": "按图片本来的样子描述：生成器根据这段文字补细节。留空则发送“{prompt}”。",
     "promptFromFile": "使用文件中的提示词",
@@ -700,6 +706,8 @@
     "takeSeed": "使用这个种子",
     "upscale2": "放大 ×2",
     "upscale4": "放大 ×4",
+    "quality": "提升画质",
+    "qualityHint": "放大器恢复细节并保持尺寸。不会调用生成器。",
     "upscaleMissing": "请在「模型与 AI」页安装放大模型。",
     "editThis": "修改",
     "open": "打开",
@@ -782,6 +790,7 @@
     "noticeNeedsGenerator": "补细节需要 ComfyUI 或 Forge。图片只做了放大。",
     "noticeNoPrompt": "这张图片没有保存提示词，所以只做了放大。",
     "noticeRefineFailed": "生成器没有响应，所以图片只做了放大。",
+    "noticeUpscaleFailed": "放大器没有响应，所以生成的图片保持原样。",
     "tuning": "采样器、VAE、LoRA 和嵌入",
     "tuningSilent": "生成器没有响应，所以列表是空的。请启动它，然后点击“刷新”。",
     "tuningUsual": "由生成器决定",
@@ -968,7 +977,8 @@
       "upscale": "放大",
       "inpaint": "移除物体",
       "faces": "修复人脸",
-      "detector": "人脸检测"
+      "detector": "人脸检测",
+      "translate": "翻译"
     },
     "kindText": {
       "runtime": "带 DirectML 的 ONNX Runtime：所有内置模型都需要它。",
@@ -978,7 +988,8 @@
       "upscale": "放大图像并恢复细节。",
       "inpaint": "根据周围内容填充涂抹的区域。",
       "faces": "让照片中的人脸更清晰。",
-      "detector": "找出需要修复的人脸。"
+      "detector": "找出需要修复的人脸。",
+      "translate": "在这台电脑上把提示词译成英语。"
     },
     "keyPaste": "粘贴密钥后立即保存",
     "allowCloudTitle": "允许外部服务？",
@@ -1078,6 +1089,8 @@
       "file": "文件",
       "downloaded": "已下载",
       "downloadedTo": "已保存到 {path}",
+      "loginRequired": "作者只允许登录后下载这个模型。",
+      "openPage": "打开模型页面",
       "saveTo": "将保存到 {path}",
       "showFile": "显示文件"
     },
@@ -1294,5 +1307,12 @@
       "allFiles": "所有文件",
       "openFolder": "选择文件夹"
     }
+  },
+  "english": {
+    "label": "翻译提示词",
+    "local": "本地",
+    "assistant": "助手",
+    "download": "下载翻译模型",
+    "undo": "恢复输入的文字"
   }
 }

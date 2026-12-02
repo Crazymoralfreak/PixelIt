@@ -352,8 +352,14 @@
     "editStrengthHint": "Je höher der Wert, desto weiter entfernt sich das Ergebnis vom Originalbild.",
     "generatorMissing": "Dieser Schritt braucht einen Bildgenerator.",
     "editModelDefault": "Standard",
-    "detailAbout": "Der Generator geht über das Bild und ergänzt feine Details; der Inhalt bleibt. Beim Speichern wird die Datei in voller Größe gemalt.",
+    "detailAbout": "Der Generator geht über das Bild und ergänzt feine Details; der Inhalt bleibt. Beim Speichern bleibt das Bild, das der Editor gezeigt hat.",
+    "detailUpscaler": "Upscaler",
+    "detailUpscalerNone": "Keine Vergrößerung",
+    "detailUpscalerHint": "Das Modell läuft, danach wird das Bild auf die gewählte Größe gesetzt. Gleiche Größe behält die Pixel und fügt die Details des Modells hinzu. Der Generator kann danach malen. Die eingebaute Wahl ist Real-ESRGAN, ohne eine Datei zu wählen.",
+    "detailSameSize": "Gleiche Größe",
+    "detailRefine": "Auch der Generator",
     "detailAreaHint": "Übermalen Sie die Stelle, die mehr Details braucht. Ohne Markierung wird das ganze Bild überarbeitet.",
+    "detailWhole": "Ganzes Bild",
     "detailPrompt": "Was das Bild zeigt",
     "detailPromptHint": "Beschreiben Sie das Bild, wie es ist: nach diesem Text ergänzt der Generator die Details. Ein leeres Feld sendet „{prompt}“.",
     "promptFromFile": "Anfrage aus der Datei übernehmen",
@@ -700,6 +706,8 @@
     "takeSeed": "Diesen Seed nehmen",
     "upscale2": "Vergrößern ×2",
     "upscale4": "Vergrößern ×4",
+    "quality": "Qualität verbessern",
+    "qualityHint": "Der Upscaler stellt Details wieder her und behält die Größe. Der Generator wird nicht gefragt.",
     "upscaleMissing": "Installieren Sie das Vergrößerungsmodell auf der Seite „Modelle und KI“.",
     "editThis": "Ändern",
     "open": "Öffnen",
@@ -782,6 +790,7 @@
     "noticeNeedsGenerator": "Details brauchen ComfyUI oder Forge. Das Bild wurde nur vergrößert.",
     "noticeNoPrompt": "Zu diesem Bild ist kein Prompt gespeichert, daher wurde es nur vergrößert.",
     "noticeRefineFailed": "Der Generator hat nicht geantwortet, daher wurde das Bild nur vergrößert.",
+    "noticeUpscaleFailed": "Der Upscaler hat nicht geantwortet, daher blieb das erzeugte Bild unverändert.",
     "tuning": "Sampler, VAE, LoRA und Embeddings",
     "tuningSilent": "Der Generator antwortet nicht, daher sind die Listen leer. Starten Sie ihn und klicken Sie auf „Aktualisieren“.",
     "tuningUsual": "Standard des Generators",
@@ -968,7 +977,8 @@
       "upscale": "Hochskalieren",
       "inpaint": "Objekte entfernen",
       "faces": "Gesichter wiederherstellen",
-      "detector": "Gesichtserkennung"
+      "detector": "Gesichtserkennung",
+      "translate": "Übersetzung"
     },
     "kindText": {
       "runtime": "ONNX Runtime mit DirectML: wird von allen eingebauten Modellen benötigt.",
@@ -978,7 +988,8 @@
       "upscale": "Vergrößert ein Bild und stellt Details wieder her.",
       "inpaint": "Füllt den übermalten Bereich aus der Umgebung.",
       "faces": "Macht Gesichter auf Fotos schärfer.",
-      "detector": "Findet Gesichter für die Wiederherstellung."
+      "detector": "Findet Gesichter für die Wiederherstellung.",
+      "translate": "Übersetzt einen Prompt auf diesem Computer ins Englische."
     },
     "keyPaste": "Schlüssel einfügen – er wird sofort gespeichert",
     "allowCloudTitle": "Externe Dienste erlauben?",
@@ -1078,6 +1089,8 @@
       "file": "Datei",
       "downloaded": "Heruntergeladen",
       "downloadedTo": "Gespeichert unter {path}",
+      "loginRequired": "Der Autor erlaubt den Download nur nach der Anmeldung.",
+      "openPage": "Modellseite öffnen",
       "saveTo": "Wird gespeichert in {path}",
       "showFile": "Datei zeigen"
     },
@@ -1294,5 +1307,12 @@
       "allFiles": "Alle Dateien",
       "openFolder": "Ordner wählen"
     }
+  },
+  "english": {
+    "label": "Prompt übersetzen",
+    "local": "Lokal",
+    "assistant": "Assistent",
+    "download": "Übersetzungsmodell herunterladen",
+    "undo": "Eingegebenen Text zurück"
   }
 }

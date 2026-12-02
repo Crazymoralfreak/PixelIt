@@ -352,8 +352,14 @@
     "editStrengthHint": "値が大きいほど、結果は元の画像から離れます。",
     "generatorMissing": "このステップには画像生成器が必要です。",
     "editModelDefault": "既定",
-    "detailAbout": "ジェネレーターが画像をなぞって細かなディテールを足します。写っている内容は変わりません。保存時にはファイルを実寸で描き直します。",
+    "detailAbout": "ジェネレーターが画像をなぞって細かなディテールを足します。写っている内容は変わりません。保存時にはエディターが見せた画像が書き込まれます。",
+    "detailUpscaler": "アップスケーラー",
+    "detailUpscalerNone": "拡大しない",
+    "detailUpscalerHint": "モデルが動いたあと、画像は選んだサイズに合わせられます。同じサイズはピクセルを保ち、モデルのディテールを足します。そのあとジェネレーターも描けます。内蔵は Real-ESRGAN で、ファイルは選びません。",
+    "detailSameSize": "同じサイズ",
+    "detailRefine": "ジェネレーターも",
     "detailAreaHint": "ディテールを足したい部分をブラシで塗ってください。何も塗らない場合は画像全体が対象になります。",
+    "detailWhole": "画像全体",
     "detailPrompt": "画像の内容",
     "detailPromptHint": "画像をそのまま説明してください。この文章をもとにディテールを描き足します。空のままでは「{prompt}」が送られます。",
     "promptFromFile": "ファイルのプロンプトを使う",
@@ -700,6 +706,8 @@
     "takeSeed": "このシードを使う",
     "upscale2": "拡大 ×2",
     "upscale4": "拡大 ×4",
+    "quality": "品質を上げる",
+    "qualityHint": "アップスケーラーがディテールを戻し、サイズはそのままです。ジェネレーターは呼びません。",
     "upscaleMissing": "「モデルと AI」ページで拡大モデルを入れてください。",
     "editThis": "変更",
     "open": "開く",
@@ -782,6 +790,7 @@
     "noticeNeedsGenerator": "ディテールには ComfyUI か Forge が必要です。画像は拡大のみです。",
     "noticeNoPrompt": "この画像にはプロンプトが保存されていないため、拡大のみです。",
     "noticeRefineFailed": "生成器が応答しなかったため、画像は拡大のみです。",
+    "noticeUpscaleFailed": "アップスケーラーが応答しなかったため、生成した画像をそのまま残しました。",
     "tuning": "サンプラー、VAE、LoRA、エンベディング",
     "tuningSilent": "生成器が応答しないため、一覧は空です。起動してから「更新」を押してください。",
     "tuningUsual": "生成器の既定",
@@ -968,7 +977,8 @@
       "upscale": "拡大",
       "inpaint": "オブジェクトの削除",
       "faces": "顔の復元",
-      "detector": "顔の検出"
+      "detector": "顔の検出",
+      "translate": "翻訳"
     },
     "kindText": {
       "runtime": "DirectML 対応の ONNX Runtime。すべての内蔵モデルに必要です。",
@@ -978,7 +988,8 @@
       "upscale": "画像を拡大し、細部を復元します。",
       "inpaint": "塗った範囲を周囲に合わせて埋めます。",
       "faces": "写真の顔をくっきりさせます。",
-      "detector": "復元する顔を見つけます。"
+      "detector": "復元する顔を見つけます。",
+      "translate": "このコンピューターでプロンプトを英語にします。"
     },
     "keyPaste": "キーを貼り付けるとすぐに保存されます",
     "allowCloudTitle": "外部サービスを許可しますか？",
@@ -1078,6 +1089,8 @@
       "file": "ファイル",
       "downloaded": "ダウンロード済み",
       "downloadedTo": "保存しました: {path}",
+      "loginRequired": "このモデルはログインした人だけがダウンロードできます。",
+      "openPage": "モデルのページを開く",
       "saveTo": "保存先: {path}",
       "showFile": "ファイルを表示"
     },
@@ -1294,5 +1307,12 @@
       "allFiles": "すべてのファイル",
       "openFolder": "フォルダーを選択"
     }
+  },
+  "english": {
+    "label": "プロンプトを翻訳",
+    "local": "ローカル",
+    "assistant": "アシスタント",
+    "download": "翻訳モデルをダウンロード",
+    "undo": "入力した文に戻す"
   }
 }

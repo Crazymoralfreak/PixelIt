@@ -24,6 +24,8 @@ pub enum Kind {
     Faces,
     /// Helper models that other models need, hidden from the task lists.
     Detector,
+    /// M2M100 model that translates a prompt into English.
+    Translate,
 }
 
 impl Kind {
@@ -132,7 +134,8 @@ impl Entry {
             | Kind::Upscale
             | Kind::Inpaint
             | Kind::Faces
-            | Kind::Detector => match self.downloads.first().map(|download| download.unpack) {
+            | Kind::Detector
+            | Kind::Translate => match self.downloads.first().map(|download| download.unpack) {
                 Some(Unpack::File(name)) => name,
                 Some(Unpack::Entries(entries)) => entries.first().map_or("", |entry| entry.1),
                 Some(Unpack::All) | None => "",
@@ -493,7 +496,45 @@ pub const ENTRIES: &[Entry] = &[
         requires: NEEDS_RUNTIME,
         spec: Spec::Detector { size: 640 },
     },
+    Entry {
+        id: TRANSLATE,
+        kind: Kind::Translate,
+        name: "M2M100 translation to English",
+        license: "MIT",
+        source: "https://huggingface.co/Xenova/m2m100_418M",
+        downloads: &[
+            Download {
+                url: "https://huggingface.co/Xenova/m2m100_418M/resolve/main/onnx/encoder_model_quantized.onnx",
+                bytes: 287_856_370,
+                checksum: Checksum::Sha256(
+                    "13a94e354a9140764eb81102d77d3ec6952d796e6f113c651eeb3c3443da0386",
+                ),
+                unpack: Unpack::File("encoder_model_quantized.onnx"),
+            },
+            Download {
+                url: "https://huggingface.co/Xenova/m2m100_418M/resolve/main/onnx/decoder_model_quantized.onnx",
+                bytes: 339_181_945,
+                checksum: Checksum::Sha256(
+                    "6015e31c8976659aedb06058c4dadf0f400d087a3f9830f838e68f220d79bcb6",
+                ),
+                unpack: Unpack::File("decoder_model_quantized.onnx"),
+            },
+            Download {
+                url: "https://huggingface.co/Xenova/m2m100_418M/resolve/main/tokenizer.json",
+                bytes: 7_988_527,
+                checksum: Checksum::Sha256(
+                    "03d9e111731c2d71f39a2c2a88499743e4c251385d07f0384b4349a23ba54363",
+                ),
+                unpack: Unpack::File("tokenizer.json"),
+            },
+        ],
+        requires: NEEDS_RUNTIME,
+        spec: Spec::None,
+    },
 ];
+
+/// The local model that translates a prompt into English.
+pub const TRANSLATE: &str = "m2m100-418m";
 
 pub fn find(id: &str) -> Option<&'static Entry> {
     ENTRIES

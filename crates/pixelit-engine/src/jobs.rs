@@ -109,6 +109,8 @@ struct Shared {
     lane_changed: Condvar,
     listener: Mutex<Option<Listener>>,
     next_id: AtomicU64,
+    /// One check-and-start at a time, so two clicks cannot both miss the running job.
+    once: Mutex<()>,
 }
 
 impl Shared {
@@ -231,6 +233,7 @@ impl Jobs {
                 lane_changed: Condvar::new(),
                 listener: Mutex::new(None),
                 next_id: AtomicU64::new(1),
+                once: Mutex::new(()),
             }),
         }
     }
@@ -321,6 +324,33 @@ impl Jobs {
             finish(&self.shared, id, lane, Err(Error::new("io").detail(error)));
         }
         id
+    }
+
+    /// Starts a job unless one with the same kind and title is already queued,
+    /// running or paused. A second request returns that job instead of starting
+    /// another copy.
+    pub fn spawn_once<F>(&self, kind: &str, title: &str, lane: Lane, work: F) -> u64
+    where
+        F: FnOnce(&JobContext) -> Result<Value> + Send + 'static,
+    {
+        let _gate = lock(&self.shared.once);
+        if let Some(id) = self.active_id(kind, title) {
+            return id;
+        }
+        self.spawn(kind, title, lane, work)
+    }
+
+    /// A job of this kind and title that has not finished.
+    fn active_id(&self, kind: &str, title: &str) -> Option<u64> {
+        lock(&self.shared.state)
+            .jobs
+            .values()
+            .find(|entry| {
+                entry.info.kind == kind
+                    && entry.info.title == title
+                    && !entry.info.state.is_finished()
+            })
+            .map(|entry| entry.info.id)
     }
 
     /// Asks a job to stop. A queued job never starts.
@@ -554,6 +584,26 @@ mod tests {
         let states: Vec<JobState> = receiver.try_iter().collect();
         assert_eq!(states.first(), Some(&JobState::Queued));
         assert_eq!(states.last(), Some(&JobState::Done));
+    }
+
+    #[test]
+    fn a_second_request_joins_the_running_job() {
+        let jobs = Jobs::new();
+        let (started, wait_started) = mpsc::channel();
+        let first = jobs.spawn_once("install", "m2m100-418m", Lane::Io, move |_| {
+            let _ = started.send(());
+            thread::sleep(Duration::from_millis(150));
+            Ok(Value::Null)
+        });
+        wait_started.recv().unwrap();
+        let second = jobs.spawn_once("install", "m2m100-418m", Lane::Io, |_| {
+            panic!("a second download must not start");
+        });
+        assert_eq!(second, first);
+        assert_eq!(jobs.wait(first).unwrap().state, JobState::Done);
+        let third = jobs.spawn_once("install", "m2m100-418m", Lane::Io, |_| Ok(Value::Null));
+        assert_ne!(third, first);
+        assert_eq!(jobs.wait(third).unwrap().state, JobState::Done);
     }
 
     #[test]

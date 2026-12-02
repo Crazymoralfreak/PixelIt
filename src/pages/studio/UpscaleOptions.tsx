@@ -34,11 +34,14 @@ function bare(id: string): string {
 export function UpscaleFields({
   generation,
   refresh = 0,
+  hideRefine = false,
   onChange,
 }: {
   generation: Generation;
   /** A new value asks for the list again: a generator that has started brings its own models. */
   refresh?: number;
+  /** Same-size quality uses the model on its own, so the generator switch stays hidden. */
+  hideRefine?: boolean;
   onChange: (patch: Partial<Generation>) => void;
 }) {
   const { t } = useT();
@@ -91,7 +94,7 @@ export function UpscaleFields({
           {t("studio.refreshModels")}
         </Button>
       </Field>
-      <Field label={t("studio.upscaleMode")} hint={refine ? t("studio.upscaleRefineHint") : t("studio.upscaleFastHint")}>
+      {hideRefine ? null : <Field label={t("studio.upscaleMode")} hint={refine ? t("studio.upscaleRefineHint") : t("studio.upscaleFastHint")}>
         <Segmented
           value={refine ? "refine" : "fast"}
           options={[
@@ -100,8 +103,8 @@ export function UpscaleFields({
           ]}
           onChange={(value) => onChange({ upscaleRefine: value === "refine" })}
         />
-      </Field>
-      {refine ? (
+      </Field>}
+      {!hideRefine && refine ? (
         <Field label={t("studio.upscaleStrength")} hint={t("studio.upscaleStrengthHint")}>
           <Slider
             value={generation.upscaleStrength || 0.35}
@@ -148,7 +151,13 @@ export function UpscaleMenu() {
 
 export function tellUpscale(
   notice: UpscaleNotice | undefined,
-  t: (key: "studio.noticeNeedsGenerator" | "studio.noticeNoPrompt" | "studio.noticeRefineFailed") => string,
+  t: (
+    key:
+      | "studio.noticeNeedsGenerator"
+      | "studio.noticeNoPrompt"
+      | "studio.noticeRefineFailed"
+      | "studio.noticeUpscaleFailed",
+  ) => string,
   notify: (text: string) => void,
 ) {
   const code = notice ?? "";
@@ -163,6 +172,9 @@ export function tellUpscale(
       return;
     case "refineFailed":
       notify(t("studio.noticeRefineFailed"));
+      return;
+    case "upscaleFailed":
+      notify(t("studio.noticeUpscaleFailed"));
       return;
     default: {
       const unreachable: never = code;

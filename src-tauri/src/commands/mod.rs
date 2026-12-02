@@ -74,7 +74,15 @@ pub fn settings_get(core: CoreState<'_>) -> Settings {
 }
 
 #[tauri::command(async)]
-pub fn settings_set(core: CoreState<'_>, settings: Settings) -> Result<Settings> {
+pub fn settings_set(core: CoreState<'_>, mut settings: Settings) -> Result<Settings> {
+    // The window writes its own size. A settings form must not put the default back.
+    let current = core.engine.settings();
+    settings.window_remembered = current.window_remembered;
+    settings.window_width = current.window_width;
+    settings.window_height = current.window_height;
+    settings.window_x = current.window_x;
+    settings.window_y = current.window_y;
+    settings.window_maximized = current.window_maximized;
     core.set_settings(settings)
 }
 
@@ -207,6 +215,90 @@ pub fn pick_save(
         .blocking_save_file()
         .and_then(|file| file.into_path().ok())
         .map(|path| display(&path))
+}
+
+/// Hosts a model page may be opened on. Anything else is refused.
+fn page_host(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.split(':').next().unwrap_or(host);
+    matches!(
+        host,
+        "civitai.com"
+            | "www.civitai.com"
+            | "civarchive.com"
+            | "www.civarchive.com"
+            | "huggingface.co"
+            | "www.huggingface.co"
+            | "openmodeldb.info"
+            | "www.openmodeldb.info"
+    )
+}
+
+/// Opens a model page in the browser. Only https pages of the catalogues are accepted.
+#[tauri::command(async)]
+pub fn open_url(url: String) -> Result<()> {
+    if !page_host(&url) {
+        return Err(Error::new("badUrl").with("url", url));
+    }
+    open_page(&url).map_err(|error| Error::from(error).with("url", url))
+}
+
+/// Opens an address the way a hyperlink does. Explorer is the file manager:
+/// handing it an address opens a folder window.
+fn open_page(url: &str) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        let operation: Vec<u16> = std::ffi::OsStr::new("open")
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let file: Vec<u16> = std::ffi::OsStr::new(url)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        // SAFETY: both strings are NUL-terminated and live until the call
+        // returns. A result above 32 means the shell accepted the address.
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                operation.as_ptr(),
+                file.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+            )
+        };
+        if result > 32 {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(format!("open failed ({result})")))
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open").arg(url).spawn().map(|_| ())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        Command::new("xdg-open").arg(url).spawn().map(|_| ())
+    }
+}
+
+#[cfg(windows)]
+#[link(name = "shell32")]
+extern "system" {
+    fn ShellExecuteW(
+        hwnd: *mut std::ffi::c_void,
+        operation: *const u16,
+        file: *const u16,
+        parameters: *const u16,
+        directory: *const u16,
+        show: i32,
+    ) -> isize;
 }
 
 /// Shows a file selected in the file manager, or opens a folder.
