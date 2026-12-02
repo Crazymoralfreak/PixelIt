@@ -677,6 +677,8 @@ impl Onnx {
     /// on that shape, and the application then reports that the model process
     /// ended. A prompt is short, so the session stays on the processor.
     pub fn translate(&self, text: &str) -> Result<String> {
+        const ENCODER: &str = "m2m-encoder";
+        const DECODER: &str = "m2m-decoder";
         let entry = catalog::find(catalog::TRANSLATE)
             .ok_or_else(|| Error::new("modelMissing").with("model", catalog::TRANSLATE))?;
         if !install::is_installed(&self.paths, entry.id) {
@@ -686,8 +688,6 @@ impl Onnx {
         let encoder = folder.join("encoder_model_quantized.onnx");
         let decoder = folder.join("decoder_model_quantized.onnx");
         let tokenizer = folder.join("tokenizer.json");
-        const ENCODER: &str = "m2m-encoder";
-        const DECODER: &str = "m2m-decoder";
         self.cpu_only
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

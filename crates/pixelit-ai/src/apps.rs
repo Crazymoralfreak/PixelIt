@@ -2494,8 +2494,7 @@ pub fn download_model(
 fn hide_download_key(mut error: Error, fetched: &str, shown: &str) -> Error {
     let token = fetched
         .split_once("token=")
-        .map(|(_, rest)| rest.split(['&', '#']).next().unwrap_or(""))
-        .unwrap_or("");
+        .map_or("", |(_, rest)| rest.split(['&', '#']).next().unwrap_or(""));
     for value in error.params.values_mut() {
         if fetched != shown {
             *value = value.replace(fetched, shown);

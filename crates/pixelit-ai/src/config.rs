@@ -465,17 +465,12 @@ pub struct AiSettings {
 }
 
 /// Where a prompt is translated.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TranslateWith {
+    #[default]
     Local,
     Assistant,
-}
-
-impl Default for TranslateWith {
-    fn default() -> Self {
-        Self::Local
-    }
 }
 
 impl Default for AiSettings {

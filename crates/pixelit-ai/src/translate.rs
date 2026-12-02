@@ -78,7 +78,7 @@ pub fn source_token(text: &str) -> i64 {
             'ã' | 'õ' | 'Ã' | 'Õ' => portuguese = true,
             'à' | 'â' | 'ç' | 'è' | 'é' | 'ê' | 'ë' | 'î' | 'ï' | 'ô' | 'ù' | 'û' | 'œ' | 'À'
             | 'Â' | 'Ç' | 'È' | 'É' | 'Ê' | 'Ë' | 'Î' | 'Ï' | 'Ô' | 'Ù' | 'Û' => {
-                french = true
+                french = true;
             }
             _ => {}
         }
@@ -229,7 +229,7 @@ fn bind(info: &ModelInfo, made: &[(&str, Tensor)]) -> Result<Vec<Tensor>> {
             )));
         };
         let mut tensor = tensor.1.clone();
-        tensor.name = port.name.clone();
+        tensor.name.clone_from(&port.name);
         inputs.push(tensor);
     }
     if inputs.is_empty() {

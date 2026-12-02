@@ -652,12 +652,9 @@ pub fn window_event(closing: &Window, event: &WindowEvent) {
                 }
             });
         }
-        WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
-            if let Some(window) = closing.app_handle().get_webview_window(window::MAIN) {
-                window::remember(&window, false);
-            }
-        }
-        WindowEvent::ScaleFactorChanged { .. } => {
+        WindowEvent::Resized(_)
+        | WindowEvent::Moved(_)
+        | WindowEvent::ScaleFactorChanged { .. } => {
             if let Some(window) = closing.app_handle().get_webview_window(window::MAIN) {
                 window::remember(&window, false);
             }

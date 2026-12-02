@@ -844,11 +844,7 @@ impl Ai {
             return place_at(image, &generated, mask, width, height);
         }
         let upscaler = spec.upscaler.trim();
-        let result = if !spec.refine {
-            // The size limit belongs to the generator. The model can run on a
-            // larger picture and fit it back.
-            self.enlarge_by(image, upscaler, factor, cancel)?
-        } else {
+        let result = if spec.refine {
             let side = image.width().max(image.height());
             if side > upscale::REFINE_SIDE {
                 return Err(Error::new("refineTooLarge")
@@ -873,6 +869,10 @@ impl Ai {
                 let painted = self.paint_detail(image, mask, spec, cancel)?;
                 self.enlarge_by(&painted, upscaler, factor, cancel)?
             }
+        } else {
+            // The size limit belongs to the generator. The model can run on a
+            // larger picture and fit it back.
+            self.enlarge_by(image, upscaler, factor, cancel)?
         };
         if preview {
             self.edits.remember(print, result.clone());
