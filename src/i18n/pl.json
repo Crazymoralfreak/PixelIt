@@ -359,6 +359,7 @@
     "detailSameSize": "Ten sam rozmiar",
     "detailRefine": "Także generator",
     "detailAreaHint": "Zamaluj miejsce, któremu brakuje szczegółów. Bez zaznaczenia domalowywany jest cały obraz.",
+    "detailWhole": "Cały obraz",
     "detailPrompt": "Co jest na obrazie",
     "detailPromptHint": "Opisz obraz taki, jaki jest: według tego tekstu generator domalowuje szczegóły. Puste pole wysyła „{prompt}”.",
     "promptFromFile": "Weź zapytanie z pliku",

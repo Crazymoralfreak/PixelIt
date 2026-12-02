@@ -359,6 +359,7 @@
     "detailSameSize": "Mesmo tamanho",
     "detailRefine": "Também o gerador",
     "detailAreaHint": "Pinte a área que precisa de detalhe. Sem marcação, a imagem inteira é percorrida.",
+    "detailWhole": "Imagem inteira",
     "detailPrompt": "O que a imagem mostra",
     "detailPromptHint": "Descreva a imagem tal como é: o gerador pinta o detalhe a partir deste texto. Um campo vazio envia «{prompt}».",
     "promptFromFile": "Usar o pedido do ficheiro",

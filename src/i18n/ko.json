@@ -359,6 +359,7 @@
     "detailSameSize": "같은 크기",
     "detailRefine": "생성기도",
     "detailAreaHint": "디테일이 필요한 부분을 브러시로 칠하세요. 표시가 없으면 이미지 전체에 적용됩니다.",
+    "detailWhole": "이미지 전체",
     "detailPrompt": "그림의 내용",
     "detailPromptHint": "그림을 있는 그대로 설명하세요. 생성기가 이 글을 바탕으로 디테일을 그립니다. 비워 두면 “{prompt}”가 전달됩니다.",
     "promptFromFile": "파일의 프롬프트 사용",

@@ -359,6 +359,7 @@
     "detailSameSize": "Aynı boyut",
     "detailRefine": "Üretici de",
     "detailAreaHint": "Ayrıntı gereken yeri fırçayla boyayın. İşaret yoksa görüntünün tamamının üzerinden geçilir.",
+    "detailWhole": "Tüm resim",
     "detailPrompt": "Görüntüde ne var",
     "detailPromptHint": "Görüntüyü olduğu gibi anlatın: üretici ayrıntıyı bu metne göre boyar. Boş alan “{prompt}” gönderir.",
     "promptFromFile": "İsteği dosyadan al",

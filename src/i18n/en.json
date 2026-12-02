@@ -359,6 +359,7 @@
     "detailSameSize": "Same size",
     "detailRefine": "Also the generator",
     "detailAreaHint": "Paint over the place that needs detail. With nothing marked the whole picture is gone over.",
+    "detailWhole": "Whole picture",
     "detailPrompt": "What the picture shows",
     "detailPromptHint": "Describe the picture as it is: the generator paints the detail from this text. An empty field sends “{prompt}”.",
     "promptFromFile": "Take the prompt from the file",

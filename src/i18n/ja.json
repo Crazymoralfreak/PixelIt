@@ -359,6 +359,7 @@
     "detailSameSize": "同じサイズ",
     "detailRefine": "ジェネレーターも",
     "detailAreaHint": "ディテールを足したい部分をブラシで塗ってください。何も塗らない場合は画像全体が対象になります。",
+    "detailWhole": "画像全体",
     "detailPrompt": "画像の内容",
     "detailPromptHint": "画像をそのまま説明してください。この文章をもとにディテールを描き足します。空のままでは「{prompt}」が送られます。",
     "promptFromFile": "ファイルのプロンプトを使う",

@@ -185,6 +185,10 @@ function ToolControls({
 }) {
   const { t, td } = useT();
   if (isBrushed(step.op)) {
+    // The detail step keeps its brush with the area it paints.
+    if (step.op.type === "aiDetail") {
+      return null;
+    }
     // The brush is always in sight; while it is off, the hint names the button that turns it on.
     const button = paintLabel(step.op, t);
     return (
@@ -275,12 +279,20 @@ function RunControls({
         </div>
       );
     case "aiEdit":
-    case "aiDetail":
       return (
         <div className="step-run">
           <Button small onClick={() => onPaint(true)}>
             {t("editor.editArea")}
           </Button>
+          <Button small disabled={busy} onClick={onAgain}>
+            {t("editor.anotherVariant")}
+          </Button>
+          {busy ? <span className="step-run-state">{t("common.working")}</span> : null}
+        </div>
+      );
+    case "aiDetail":
+      return (
+        <div className="step-run">
           <Button small disabled={busy} onClick={onAgain}>
             {t("editor.anotherVariant")}
           </Button>
@@ -974,6 +986,14 @@ export default function EditorPage({ active }: { active: boolean }) {
                     }
                     setSelected(id);
                     setPainting(id);
+                  }}
+                  brush={{
+                    value: tool.brush,
+                    min: BRUSH_MIN,
+                    max: BRUSH_MAX,
+                    step: 0.5,
+                    reset: DEFAULT_TOOL.brush,
+                    onChange: (size) => setTool((current) => ({ ...current, brush: size })),
                   }}
                   extra={(step) => (
                     <ToolControls

@@ -5,11 +5,13 @@
 ### Editor
 
 - Export and Save as keep the AI edit and the AI detail the editor has shown. The picture is placed on the full file. The generator is asked again only when that picture is not remembered, and a file that is too large to paint again is reported instead of being written unchanged.
-- A brush button in the header of a step that paints a mask turns the existing brush on and off, including while the step is folded.
+- A brush button in the header of an edit, inpaint or background-removal step turns the existing brush on and off, including while the step is folded.
+- On an AI detail step the brush and its size sit in the area group. That group starts open while the brush is on.
 - An AI detail step can enlarge with a chosen upscaler before it paints detail. The built-in choice is Real-ESRGAN, with no file to pick. Leaving enlargement off keeps the size and runs no upscaler.
-- The sampler, VAE, LoRA and embedding choices of an AI detail step are open on the form. While that group is folded, it shows that the generator's own defaults are in use.
+- A folded sampler, VAE, LoRA and embedding group on an AI detail step shows that the generator's own defaults are in use.
 - An AI edit or AI detail step shows a mark beside its generator: running, starting or stopped. Starting and stopping are the same actions as in the studio, for the copy PixelIt installed.
 - A studio enlargement uses the server that answers. A Forge upscaler whose server is silent runs the same file on ComfyUI, and the other way around. When the upscaler still does not answer, the picture already generated is kept.
+- An AI detail step folds the prompt, the painted area, the pass strength, the sampler and the upscaler into groups. The groups stay closed until opened, and the current value stays beside the title. The generator and its model stay in view.
 - An AI detail step and the studio can run an upscaler at the original size. The model restores detail and the picture is fitted back. A checkbox asks the generator afterwards. In the studio the button is Improve quality. Enlargement by 2 or 4 still offers that checkbox, on when you pick that size.
 
 ### Studio

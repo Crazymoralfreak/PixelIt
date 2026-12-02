@@ -359,6 +359,7 @@
     "detailSameSize": "Même taille",
     "detailRefine": "Aussi le générateur",
     "detailAreaHint": "Peignez la zone qui manque de détail. Sans marquage, toute l’image est reprise.",
+    "detailWhole": "Image entière",
     "detailPrompt": "Ce que montre l’image",
     "detailPromptHint": "Décrivez l’image telle qu’elle est : le générateur peint le détail d’après ce texte. Un champ vide envoie « {prompt} ».",
     "promptFromFile": "Prendre la demande du fichier",

@@ -359,6 +359,7 @@
     "detailSameSize": "Gleiche Größe",
     "detailRefine": "Auch der Generator",
     "detailAreaHint": "Übermalen Sie die Stelle, die mehr Details braucht. Ohne Markierung wird das ganze Bild überarbeitet.",
+    "detailWhole": "Ganzes Bild",
     "detailPrompt": "Was das Bild zeigt",
     "detailPromptHint": "Beschreiben Sie das Bild, wie es ist: nach diesem Text ergänzt der Generator die Details. Ein leeres Feld sendet „{prompt}“.",
     "promptFromFile": "Anfrage aus der Datei übernehmen",

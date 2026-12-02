@@ -359,6 +359,7 @@
     "detailSameSize": "原尺寸",
     "detailRefine": "再用生成器",
     "detailAreaHint": "用画笔涂抹需要补细节的位置。未涂抹时处理整幅图像。",
+    "detailWhole": "整幅图像",
     "detailPrompt": "图片内容",
     "detailPromptHint": "按图片本来的样子描述：生成器根据这段文字补细节。留空则发送“{prompt}”。",
     "promptFromFile": "使用文件中的提示词",
