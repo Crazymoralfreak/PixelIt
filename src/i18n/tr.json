@@ -94,7 +94,7 @@
   },
   "about": {
     "text": "Görüntüleri görüntüleme, düzenleme, toplu işleme ve üretme. Her şey bilgisayarınızda çalışır; program ağa yalnızca siz istediğinizde bağlanır.",
-    "license": "MIT Lisansı",
+    "license": "Apache Lisansı 2.0",
     "whatsNew": "Yenilikler",
     "whatsNewIn": "{version} sürümündeki yenilikler",
     "noNews": "Değişiklik listesi boş",
@@ -382,7 +382,8 @@
       "kit": "ComfyUI’de bu görev için video şablonu yok. Wan 2.2 setini kurun.",
       "cloudOff": "Bu bir dış hizmettir ve dış hizmetler kapalı. Stüdyonun “Video” modunda açın.",
       "key": "Hizmetin anahtarı yok. Anahtarı stüdyonun “Video” modunda girin.",
-      "none": "Bu görev için kaynak yok. ComfyUI için bir video seti kurun veya bir dış hizmet bağlayın."
+      "none": "Bu görev için kaynak yok. ComfyUI için bir video seti kurun veya bir dış hizmet bağlayın.",
+      "engine": "Yerel video henüz hazır değil: motor, FFmpeg ve bir model gerekir. Stüdyonun “Video” modunda tek düğmeyle hazırlayın."
     },
     "videoOpenStudio": "Stüdyoyu aç",
     "videoPromptHint": "Metin olmadan adım klip oluşturmaz.",
@@ -902,7 +903,7 @@
       "emptyTitle": "Video burada görünecek",
       "emptyText": "Bir görev ve kaynak seçin, klibi tarif edin ve “Videoyu oluştur” düğmesine basın.",
       "animated": "Şablon hareketli bir resim kaydetti. İzlemek için dosyayı gösterin.",
-      "needKit": "ComfyUI’de bu görev için video şablonu yok. “Modeller ve YZ” sayfasında Wan 2.2 setini kurun veya kendi şablonunuzu ekleyin.",
+      "needKit": "ComfyUI’de bu görev için henüz video şablonu yok. Set modelleri indirir ve şablonları ekler; indirme bitince PixelIt bunları kendisi bağlar. Kendi şablonunuzu “Modeller ve YZ” sayfasında ekleyebilirsiniz.",
       "openKits": "Setleri aç",
       "needCloud": "{name} bir dış hizmettir: istem, resim veya klip bu bilgisayardan çıkar. Dış hizmetler şu anda kapalı.",
       "noSource": "Bu görev için kaynak yok. ComfyUI için bir video seti kurun veya “Modeller ve YZ” sayfasında bir dış hizmet bağlayın.",
@@ -919,7 +920,108 @@
       "trimRange": "Kırp: {from} – {to}",
       "toEnd": "son",
       "trimHint": "Kırpma model gerektirmez: parça yeni bir MP4 klip olarak kaydedilir, kaynak yerinde kalır.",
-      "fromPlayer": "Oynatıcıdan"
+      "fromPlayer": "Oynatıcıdan",
+      "builtin": "Yerleşik",
+      "model": "Model",
+      "continue": "Devam ettir",
+      "setup": "Yerel videoyu hazırla · {size}",
+      "setupNoSize": "Yerel videoyu hazırla",
+      "setupHint": "Yerleşik kaynak için motor, FFmpeg ve bir model gerekir. PixelIt bunları tek bir işte indirip kurar.",
+      "setupParts": "Kurulacaklar: {parts}.",
+      "setupSlow": "Bu bilgisayarda yeterli belleğe sahip bir ekran kartı yok: klip çok uzun sürecek.",
+      "mediaTitle": "FFmpeg gerekli",
+      "mediaText": "Klipleri devam ettirme ve birleştirme FFmpeg ile çalışır. İndirilsin mi ({size})?",
+      "mediaInstall": "İndir",
+      "kitSetup": "{name} setini kur · {size}"
+    },
+    "board": {
+      "title": "Storyboard",
+      "open": "Bu klibin storyboard’unu aç",
+      "name": "Ad",
+      "scene": "Sahne",
+      "sceneHint": "Kahramanlar, mekân ve tarz. Her yeni parçanın isteğine eklenir.",
+      "piece": "Parça {number}",
+      "piecePrompt": "Bu parçada ne oluyor",
+      "stale": "Geçiş eskidi",
+      "missing": "Dosya bulunamadı",
+      "again": "Yeniden üret",
+      "againHint": "Parçanın aynı başlangıçla yeni bir çeşidi",
+      "rejoin": "Yeni geçişten yeniden üret",
+      "earlier": "Öne al",
+      "later": "Sona al",
+      "drop": "Çıkar",
+      "next": "Sonraki parça",
+      "addFromHistory": "Geçmişten ekle…",
+      "addFile": "Dosya ekle…",
+      "build": "Birleştir",
+      "built": "Storyboard yeni bir klipte birleştirildi",
+      "joined": "Storyboard’dan birleştirildi",
+      "hide": "Gizle",
+      "remove": "Storyboard’u sil",
+      "removeText": "Storyboard silinecek. Klipleri geçmişte kalır.",
+      "limit": "Devamın görünümü son kareye, hikâyesi metne dayanır. Dört beş devamdan sonra renk ve ayrıntılar kayabilir.",
+      "willBe": "oluşturulacak",
+      "making": "oluşturuluyor…",
+      "total": "Klip uzunluğu: {length} · parça: {count}.",
+      "nextFrom": "Kesik çizgili parça oluşturulacak olandır: {number}. parçayı sürdürür.",
+      "pick": "Değiştirmek için zaman çizelgesinde bir parça veya bir geçiş seçin.",
+      "joint": "Geçiş {from} → {to}",
+      "transition": "Geçiş efekti",
+      "fade": "Efekt süresi",
+      "fadeHint": "Efekt önceki parçanın sonunun üzerine biner, klip efektin süresi kadar kısalır. Parçalar birleştirildikten sonra klipte görünür.",
+      "cutNote": "Parçalar kare kare birbirini izler. Son kareden başlayan bir devam en iyi böyle görünür.",
+      "staleText": "{number}. parça başka bir kareden başlamıştı: önceki parça o zamandan beri değişti. Geçiş fark edilebilir.",
+      "keep": "Tut",
+      "startHere": "Başlangıç: gösterilen kare",
+      "endHere": "Bitiş: gösterilen kare",
+      "whole": "Tüm klip",
+      "cutHint": "Çubuğun kenarlarını sürükleyin veya oynatıcıyı bir karede durdurup o kareyi başlangıç ya da bitiş yapın. Sonraki parça tutulan son kareyi sürdürür.",
+      "transitions": {
+        "cut": "Kesme",
+        "fade": "Çözülme",
+        "black": "Siyahtan geçiş",
+        "slide": "Kaydırma",
+        "wipe": "Silme"
+      },
+      "wholeClip": "Tüm klip",
+      "pause": "Duraklat",
+      "fresh": "Birleştirildi",
+      "changed": "Birleştirmeden sonra değişti — taslak önizleme",
+      "unbuilt": "Henüz birleştirilmedi — taslak önizleme",
+      "draftHint": "Taslak önizleme parçaları art arda oynatır: geçiş efektleri kesme gibi görünür, parçalar arasında kısa bir duraklama olabilir. “Birleştir” klibi tam olarak gösterir.",
+      "fromHere": "Buradan sona kadar",
+      "wholeAt": "Tüm klip · parça {number} / {count}"
+    },
+    "enhance": {
+      "open": "İyileştir",
+      "title": "Klibi iyileştir",
+      "sharp": "Netlik ×2",
+      "smooth": "Akıcılık ×2",
+      "sharpBuiltin": "Her kare Real-ESRGAN modeliyle büyütülür. ComfyUI olmadan çalışır; uzun bir klip çok zaman alır, ince ayrıntılar hafifçe titreyebilir.",
+      "sharpComfy": "ComfyUI içindeki SeedVR2 ayrıntıları kareler arasında tutarlı biçimde ekler.",
+      "smoothHint": "ComfyUI içindeki RIFE ara kareleri çizer: kare hızı ikiye katlanır.",
+      "smoothNeedsKit": "Akıcılık ComfyUI ile çalışır. “Modeller ve YZ” sayfasında “Video Enhance” setini kurun.",
+      "way": "Model",
+      "needs": "İndirilmesi gerekenler: {names}.",
+      "download": "İndir · {size}",
+      "remote": "ComfyUI başka bir bilgisayarda çalışıyor: klip oraya gönderilir.",
+      "keeps": "İyileştirilen klip geçmişte yeni bir dosya olarak saklanır, kaynak yerinde kalır. Önce netlik, sonra akıcılık uygulanır.",
+      "made": "İyileştirilmiş"
+    },
+    "nextPiece": {
+      "title": "Devamı: {name}",
+      "from": "Yeni parça bu kareden, storyboard'un bittiği kareden başlar. Başka bir kareden başlamak için zaman çizelgesinde son parçanın sonunu kaydırın.",
+      "prompt": "Sonra ne olur",
+      "promptHint": "Yeni parçada ne olduğunu anlatın: eylem, kamera hareketi. Storyboard'un sahnesi isteğe kendiliğinden eklenir.",
+      "placeholder": "Örneğin: kamera yavaşça geri çekilir, kahraman dönüp sisin içine yürür",
+      "before": "Öncesi: {text}",
+      "useBefore": "Temel al"
+    },
+    "recent": {
+      "label": "Program açıldığından beri oluşturulanlar",
+      "making": "Oluşturuluyor…",
+      "board": "Bir storyboard’un parçası",
+      "keys": "{next} — sonraki sonuç, {previous} — önceki"
     }
   },
   "vision": {
@@ -1071,7 +1173,8 @@
       "inpaint": "Nesne kaldırma",
       "faces": "Yüzleri onarma",
       "detector": "Yüz bulma",
-      "translate": "Çeviri"
+      "translate": "Çeviri",
+      "media": "Video dosyaları"
     },
     "kindText": {
       "runtime": "DirectML’li ONNX Runtime: tüm yerleşik modeller için gereklidir.",
@@ -1082,7 +1185,8 @@
       "inpaint": "Boyanan alanı çevresine göre doldurur.",
       "faces": "Fotoğraflardaki yüzleri netleştirir.",
       "detector": "Onarılacak yüzleri bulur.",
-      "translate": "Bir istemi bu bilgisayarda İngilizceye çevirir."
+      "translate": "Bir istemi bu bilgisayarda İngilizceye çevirir.",
+      "media": "FFmpeg: klipleri birleştirir, karelerini çıkarır ve MP4 dosyaları yazar."
     },
     "keyPaste": "Anahtarı yapıştırın: hemen kaydedilir",
     "allowCloudTitle": "Dış hizmetlere izin verilsin mi?",
@@ -1152,7 +1256,8 @@
         "upscale": "Upscalers",
         "clips": "Text encoders (CLIP)",
         "diffusion": "Diffusion models",
-        "clipVision": "CLIP Vision"
+        "clipVision": "CLIP Vision",
+        "interpolation": "Frame interpolation"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1245,7 +1350,8 @@
         "edit": "Resim düzenleme",
         "textVideo": "Metinden video",
         "imageVideo": "Resimden video",
-        "clipVideo": "Klipten video"
+        "clipVideo": "Klipten video",
+        "enhance": "Klip iyileştirme"
       },
       "origin": {
         "kit": "Bir setten",
@@ -1254,8 +1360,8 @@
     },
     "kits": {
       "title": "Model setleri",
-      "text": "Bir set, tek bir iş türü için gereken model dosyalarını ve bunları çalıştıran ComfyUI şablonlarını içerir. Dosyalar ortak model klasörlerine, şablonlar şablon kitaplığına eklenir.",
-      "textNoComfy": "Setler ComfyUI içinde çalışır. Yukarıdan kurun veya klasörünü gösterin; setin dosyaları ve şablonları şimdiden indirilebilir.",
+      "text": "Bir set, tek bir iş türü için gereken model dosyalarını içerir. “Yerleşik motor” işaretli setleri PixelIt kendisi çalıştırır. Diğerleri ComfyUI şablonlarıyla gelir: dosyalar ortak model klasörlerine, şablonlar şablon kitaplığına eklenir.",
+      "textNoComfy": "“ComfyUI” işaretli setler ComfyUI içinde çalışır. Yukarıdan kurun veya klasörünü gösterin; böyle bir setin dosyaları ve şablonları şimdiden indirilebilir.",
       "ready": "Kurulu",
       "install": "Kur · {size}",
       "addTemplates": "Şablonları ekle",
@@ -1264,8 +1370,24 @@
       "outdated": "Bu setin şablonları ComfyUI {version} veya daha yenisini ister. ComfyUI’yi yukarıdaki kartından güncelleyin.",
       "about": {
         "ideogram46": "Açıklamadan resim ve sözle düzenleme, hatasız yazılarla. 24 GB belleği olan ekran kartı için int8 sürümü. Kullanım koşulları “Lisans” düğmesinin ardında.",
-        "wan22": "Metinden ve resimden klipler: beş saniyeye kadar, 720p. 8 GB ve üzeri ekran kartı için 5B sürümü."
-      }
+        "wan22": "Metinden ve resimden klipler: beş saniyeye kadar, 720p. 8 GB ve üzeri ekran kartı için 5B sürümü.",
+        "wan22-gguf": "Yerleşik motorla metinden ve resimden klipler: en çok beş saniye, 720p, sessiz. En az 8 GB bellekli ekran kartı. Yerel video bu setle başlar.",
+        "ltx23-gguf": "Yerleşik motorla metinden ve resimden sesli klipler: en çok on saniye, 1024×576. En az 12 GB bellekli ekran kartı; 16 GB ile daha rahat.",
+        "minimax-h3-gguf": "Yerleşik motorla metinden ve resimden sesli klipler: en çok on beş saniye, 1344×768. Dosyalar yaklaşık 35 GB yer tutar ve 24 GB bellekli bir ekran kartı gerekir; daha küçüğünde klip çok uzun sürer veya başarısız olur.",
+        "video-enhance": "Hazır klipleri ComfyUI içinde iyileştirir: SeedVR2 netliği iki katına çıkarır, RIFE kare hızını ikiye katlar. Klibin “İyileştir” düğmesiyle başlatılır."
+      },
+      "engine": "Yerleşik motor",
+      "sound": "Sesli",
+      "memory": "Görüntü belleği en az {count} GB",
+      "lowMemory": "Bu bilgisayarın ekran kartında {have} GB bellek var, set en az {need} GB ister: klip başarısız olabilir veya çok uzun sürebilir.",
+      "licenceNamed": "Lisans: {name}",
+      "home": "Set klasörü",
+      "homeNone": "Standart klasörler",
+      "homeUsual": "ComfyUI modelleri onun model klasörlerine, yerleşik motorun modelleri PixelIt’in veri klasörüne indirilir. Setleri başka bir yerde tutmak için kendi klasörünüzü seçin.",
+      "homeChosen": "Yeni setler bu klasöre indirilir. PixelIt dosyaları alt klasörlere yerleştirir ve bunları ComfyUI’ye ve yerleşik motora kendisi bağlar. Daha önce indirilen setler yerinde kalır ve çalışmaya devam eder.",
+      "folder": "Klasör: {path}",
+      "folderNext": "Şuraya indirilecek: {path}",
+      "noFolder": "Set dosyaları için henüz klasör yok. Bir set klasörü seçin veya ComfyUI’yi kurun."
     }
   },
   "assistant": {
@@ -1456,10 +1578,19 @@
     "videoFailed": "Video oluşturulamadı",
     "videoNeedsClip": "Değiştirilecek klibi seçin",
     "videoNeedsImage": "Klibin başlayacağı resmi seçin",
-    "videoNoSource": "Bu görev için hazır bir video kaynağı yok. ComfyUI için bir video seti kurun veya stüdyonun “Video” modunda bir dış hizmet bağlayın.",
+    "videoNoSource": "Bu görev için hazır bir video kaynağı yok. Stüdyonun “Video” modunda yerel videoyu hazırlayın veya bir dış hizmet bağlayın.",
     "videoNoTemplate": "ComfyUI’de bu görev için video şablonu yok. “Modeller ve YZ” sayfasında Wan 2.2 setini kurun veya kendi şablonunuzu ekleyin.",
     "videoStalled": "Hizmet {minutes} dk boyunca ilerleme bildirmedi, bekleme durduruldu. Klip yine de oluşturulmuş olabilir: hizmetteki hesabınıza bakın.",
-    "videoTaskUnsupported": "{source} bu görevi yapmıyor. Başka bir kaynak seçin."
+    "videoTaskUnsupported": "{source} bu görevi yapmıyor. Başka bir kaynak seçin.",
+    "mediaMissing": "FFmpeg kurulu değil: video dosyalarıyla çalışmak için gerekli",
+    "mediaFailed": "FFmpeg klibi işleyemedi",
+    "enhanceNeedsComfy": "Akıcılık ComfyUI ile çalışır: “Modeller ve YZ” sayfasında “Video Enhance” setini kurun.",
+    "sequenceEmpty": "Storyboard’da parça yok",
+    "sequenceMissing": "Storyboard bulunamadı",
+    "sequenceNoRequest": "Bu parçanın isteği yok: kırpılmış, birleştirilmiş, iyileştirilmiş veya dosyadan eklenmiş. Yerine yeni bir klip koyun.",
+    "videoNoEngine": "Yerleşik video motoru kurulu değil. Stüdyonun “Video” modunda yerel videoyu hazırlayın.",
+    "videoNoModel": "Yerleşik video motorunun modeli yok. “Modeller ve YZ” sayfasında Wan 2.2 (5B) GGUF setini kurun.",
+    "videoTooSlow": "Motor klibi {hours} saatte bitiremedi ve durduruldu. Daha kısa veya daha küçük bir klip seçin."
   },
   "native": {
     "tray": {
@@ -1501,6 +1632,9 @@
       "pictures": "Görüntüler",
       "allFiles": "Tüm dosyalar",
       "openFolder": "Klasör seç"
+    },
+    "job": {
+      "videoSetup": "Yerel video"
     }
   },
   "english": {

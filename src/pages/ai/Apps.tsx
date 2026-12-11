@@ -205,6 +205,7 @@ function knownKind(kind: ModelKind): ModelKind {
     case "clips":
     case "diffusion":
     case "clipVision":
+    case "interpolation":
       return kind;
     default: {
       const unreachable: never = kind;
@@ -741,6 +742,7 @@ function sourceFor(kind: ModelKind, current: SearchSource): SearchSource {
     case "clips":
     case "diffusion":
     case "clipVision":
+    case "interpolation":
       return "huggingface";
     case "checkpoints":
     case "loras":

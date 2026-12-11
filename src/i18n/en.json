@@ -94,7 +94,7 @@
   },
   "about": {
     "text": "Viewing, editing, batch processing and generation of images. Everything runs on your computer; the application goes online only when you ask it to.",
-    "license": "MIT License",
+    "license": "Apache License 2.0",
     "whatsNew": "What's new",
     "whatsNewIn": "What's new in version {version}",
     "noNews": "The change log is empty",
@@ -382,7 +382,8 @@
       "kit": "ComfyUI has no video template for this task. Install the Wan 2.2 kit.",
       "cloudOff": "This is an outside service, and outside services are switched off. Switch them on in the Video mode of the studio.",
       "key": "The service has no key. Enter the key in the Video mode of the studio.",
-      "none": "There is no source for this task. Install a video kit for ComfyUI or connect an outside service."
+      "none": "There is no source for this task. Install a video kit for ComfyUI or connect an outside service.",
+      "engine": "Local video is not prepared yet: it needs the engine, FFmpeg and a model. Prepare it with one button in the Video mode of the studio."
     },
     "videoOpenStudio": "Open the studio",
     "videoPromptHint": "Without a text the step makes no clip.",
@@ -902,7 +903,7 @@
       "emptyTitle": "The video will appear here",
       "emptyText": "Choose a task and a source, describe the clip and press “Make the video”.",
       "animated": "The template saved an animated picture. Show the file to watch it.",
-      "needKit": "ComfyUI has no video template for this task. Install the Wan 2.2 kit on the “Models and AI” page or add a template of your own.",
+      "needKit": "ComfyUI has no video template for this task yet. The kit downloads the models and adds the templates, and PixelIt connects them once the download ends. A template of your own can be added on the “Models and AI” page.",
       "openKits": "Open kits",
       "needCloud": "{name} is an outside service: the prompt, the picture or the clip leave this computer. Outside services are switched off now.",
       "noSource": "There is no source for this task. Install a video kit for ComfyUI or connect an outside service on the “Models and AI” page.",
@@ -919,7 +920,108 @@
       "trimRange": "Trim: {from} – {to}",
       "toEnd": "end",
       "trimHint": "Trimming needs no model: the part is kept as a new MP4 clip, and the source stays.",
-      "fromPlayer": "From the player"
+      "fromPlayer": "From the player",
+      "builtin": "Built-in",
+      "model": "Model",
+      "continue": "Continue",
+      "setup": "Prepare local video · {size}",
+      "setupNoSize": "Prepare local video",
+      "setupHint": "The built-in source needs the engine, FFmpeg and a model. PixelIt downloads and sets them up as one job.",
+      "setupParts": "To be installed: {parts}.",
+      "setupSlow": "This computer has no video card with enough memory: a clip will take very long.",
+      "mediaTitle": "FFmpeg is needed",
+      "mediaText": "Continuing and joining clips is the work of FFmpeg. Download it ({size})?",
+      "mediaInstall": "Download",
+      "kitSetup": "Install the {name} kit · {size}"
+    },
+    "board": {
+      "title": "Storyboard",
+      "open": "Open the storyboard of this clip",
+      "name": "Name",
+      "scene": "Scene",
+      "sceneHint": "The heroes, the place and the look. It is added to the prompt of every new piece.",
+      "piece": "Piece {number}",
+      "piecePrompt": "What happens in this piece",
+      "stale": "The joint is out of date",
+      "missing": "The file was not found",
+      "again": "Regenerate",
+      "againHint": "Another take of the piece with the same start",
+      "rejoin": "Regenerate from the new joint",
+      "earlier": "Earlier",
+      "later": "Later",
+      "drop": "Remove",
+      "next": "Next piece",
+      "addFromHistory": "Add from the history…",
+      "addFile": "Add a file…",
+      "build": "Build",
+      "built": "The storyboard was built into a new clip",
+      "joined": "Built from a storyboard",
+      "hide": "Hide",
+      "remove": "Delete the storyboard",
+      "removeText": "The storyboard will be deleted. Its clips stay in the history.",
+      "limit": "The look of a continuation is held by the last frame and the story by the text. After four or five continuations the colours and the detail may drift.",
+      "willBe": "to be made",
+      "making": "being made…",
+      "total": "Clip length: {length} · pieces: {count}.",
+      "nextFrom": "The dashed piece is the one to be made: it continues piece {number}.",
+      "pick": "Pick a piece or a joint on the timeline to change it.",
+      "joint": "Joint {from} → {to}",
+      "transition": "Transition",
+      "fade": "Transition length",
+      "fadeHint": "The transition lies over the end of the piece before it, so the clip gets shorter by its length. It shows in the clip after the pieces are joined.",
+      "cutNote": "The pieces follow each other frame after frame. This suits a continuation that starts from the last frame best.",
+      "staleText": "Piece {number} started from another frame: the piece before it has changed since. The joint may show.",
+      "keep": "Keep",
+      "startHere": "Start at the frame shown",
+      "endHere": "End at the frame shown",
+      "whole": "Whole clip",
+      "cutHint": "Drag the edges of the bar, or stop the player at a frame and make it the start or the end. The next piece continues the last frame that is kept.",
+      "transitions": {
+        "cut": "Cut",
+        "fade": "Dissolve",
+        "black": "Through black",
+        "slide": "Slide",
+        "wipe": "Wipe"
+      },
+      "wholeClip": "Whole clip",
+      "pause": "Pause",
+      "fresh": "Built",
+      "changed": "Changed since it was built — draft preview",
+      "unbuilt": "Not built yet — draft preview",
+      "draftHint": "A draft preview plays the pieces one after another: transitions look like cuts, and there may be a short pause between pieces. “Build” shows the clip exactly.",
+      "fromHere": "From here to the end",
+      "wholeAt": "Whole clip · piece {number} of {count}"
+    },
+    "enhance": {
+      "open": "Enhance",
+      "title": "Enhance the clip",
+      "sharp": "Sharpness ×2",
+      "smooth": "Smoothness ×2",
+      "sharpBuiltin": "Every frame is enlarged by the Real-ESRGAN model. It works without ComfyUI; a long clip takes much time, and fine detail may flicker a little.",
+      "sharpComfy": "SeedVR2 in ComfyUI draws the detail in and keeps the frames alike.",
+      "smoothHint": "RIFE in ComfyUI draws the frames between frames: the frame rate doubles.",
+      "smoothNeedsKit": "Smoothness is the work of ComfyUI. Install the “Video Enhance” kit on the “Models and AI” page.",
+      "way": "Model",
+      "needs": "To be downloaded: {names}.",
+      "download": "Download · {size}",
+      "remote": "ComfyUI runs on another computer: the clip is sent there.",
+      "keeps": "The better clip is kept as a new file in the history, and the source stays. Sharpness comes first, smoothness after it.",
+      "made": "Enhanced"
+    },
+    "nextPiece": {
+      "title": "Continuing: {name}",
+      "from": "The new piece starts from this frame, the one the storyboard ends with. To start from another frame, move the end of the last piece on the timeline.",
+      "prompt": "What happens next",
+      "promptHint": "Describe what happens in the new piece: the action, the camera move. The scene of the storyboard is added to the prompt by itself.",
+      "placeholder": "For example: the camera slowly pulls back, the hero turns around and walks into the fog",
+      "before": "Before it: {text}",
+      "useBefore": "Start from it"
+    },
+    "recent": {
+      "label": "Made since the program was opened",
+      "making": "Making…",
+      "board": "Part of a storyboard",
+      "keys": "{next} — next result, {previous} — previous one"
     }
   },
   "vision": {
@@ -1071,7 +1173,8 @@
       "inpaint": "Object removal",
       "faces": "Face restoration",
       "detector": "Face detection",
-      "translate": "Translation"
+      "translate": "Translation",
+      "media": "Video files"
     },
     "kindText": {
       "runtime": "ONNX Runtime with DirectML: required by every built-in model.",
@@ -1082,7 +1185,8 @@
       "inpaint": "Fills the painted area from its surroundings.",
       "faces": "Makes faces in photos sharper.",
       "detector": "Finds faces for restoration.",
-      "translate": "Turns a prompt into English on this computer."
+      "translate": "Turns a prompt into English on this computer.",
+      "media": "FFmpeg: joins clips, takes frames out of them and writes MP4 files."
     },
     "keyPaste": "Paste the key: it is saved at once",
     "allowCloudTitle": "Allow outside services?",
@@ -1152,7 +1256,8 @@
         "upscale": "Upscalers",
         "clips": "Text encoders (CLIP)",
         "diffusion": "Diffusion models",
-        "clipVision": "CLIP Vision"
+        "clipVision": "CLIP Vision",
+        "interpolation": "Frame interpolation"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1245,7 +1350,8 @@
         "edit": "Picture edit",
         "textVideo": "Video from text",
         "imageVideo": "Video from a picture",
-        "clipVideo": "Video from a clip"
+        "clipVideo": "Video from a clip",
+        "enhance": "A clip made better"
       },
       "origin": {
         "kit": "From a kit",
@@ -1254,8 +1360,8 @@
     },
     "kits": {
       "title": "Model kits",
-      "text": "A kit is the model files one kind of work needs and the ComfyUI templates that run them. The files go into the shared model folders, the templates into the template library.",
-      "textNoComfy": "Kits run in ComfyUI. Install it above or point at its folder; the files and templates of a kit can be downloaded right away.",
+      "text": "A kit is the model files one kind of work needs. PixelIt runs the kits marked “Built-in engine” itself. The others come with ComfyUI templates: the files go into the shared model folders, the templates into the template library.",
+      "textNoComfy": "The kits marked “ComfyUI” run in ComfyUI. Install it above or point at its folder; the files and templates of such a kit can be downloaded right away.",
       "ready": "Installed",
       "install": "Install · {size}",
       "addTemplates": "Add the templates",
@@ -1264,8 +1370,24 @@
       "outdated": "The templates of this kit need ComfyUI {version} or newer. Update ComfyUI on its card above.",
       "about": {
         "ideogram46": "Pictures from a description and edits in words, with lettering that is spelled right. The int8 build for a 24 GB graphics card. The terms of use are behind the Licence button.",
-        "wan22": "Clips from a text and from a picture: up to five seconds, 720p. The 5B build for a graphics card with 8 GB or more."
-      }
+        "wan22": "Clips from a text and from a picture: up to five seconds, 720p. The 5B build for a graphics card with 8 GB or more.",
+        "wan22-gguf": "Clips from a text and from a picture on the built-in engine: up to five seconds, 720p, without sound. A video card with 8 GB of memory or more. Local video starts with this kit.",
+        "ltx23-gguf": "Clips with sound from a text and from a picture on the built-in engine: up to ten seconds, 1024×576. A video card with 12 GB of memory or more; 16 GB is more comfortable.",
+        "minimax-h3-gguf": "Clips with sound from a text and from a picture on the built-in engine: up to fifteen seconds, 1344×768. The files take about 35 GB and a video card with 24 GB of memory is needed; on a smaller one a clip takes very long or fails.",
+        "video-enhance": "Finished clips made better in ComfyUI: SeedVR2 makes a clip twice as sharp, RIFE doubles the frame rate. It runs from the “Enhance” button of a clip."
+      },
+      "engine": "Built-in engine",
+      "sound": "With sound",
+      "memory": "Video memory from {count} GB",
+      "lowMemory": "The video card of this computer has {have} GB of memory and the kit needs {need} GB or more: a clip may fail or take very long.",
+      "licenceNamed": "Licence: {name}",
+      "home": "Kits folder",
+      "homeNone": "The usual folders",
+      "homeUsual": "Models for ComfyUI are downloaded into its model folders, and models of the built-in engine into the data folder of PixelIt. Choose a folder of your own to keep kits in another place.",
+      "homeChosen": "New kits are downloaded into this folder. PixelIt sorts the files into subfolders and connects them to ComfyUI and the built-in engine itself. Kits that are already downloaded stay where they are and keep working.",
+      "folder": "Folder: {path}",
+      "folderNext": "Will be downloaded into: {path}",
+      "noFolder": "There is no folder for the files of the kit yet. Choose a kits folder or install ComfyUI."
     }
   },
   "assistant": {
@@ -1456,10 +1578,19 @@
     "videoFailed": "Could not make the video",
     "videoNeedsClip": "Choose the clip to change",
     "videoNeedsImage": "Choose the picture the clip starts from",
-    "videoNoSource": "No video source is ready for this task. Install a video kit for ComfyUI or connect an outside service in the Video mode of the studio.",
+    "videoNoSource": "No video source is ready for this task. Prepare local video or connect an outside service in the Video mode of the studio.",
     "videoNoTemplate": "ComfyUI has no video template for this task. Install the Wan 2.2 kit on the “Models and AI” page or add a template of your own.",
     "videoStalled": "The service reported no progress for {minutes} min, so the wait was stopped. The clip may still have been made: look in your account at the service.",
-    "videoTaskUnsupported": "{source} does not do this task. Choose another source."
+    "videoTaskUnsupported": "{source} does not do this task. Choose another source.",
+    "mediaMissing": "FFmpeg is not installed: it is needed to work with video files",
+    "mediaFailed": "FFmpeg could not process the clip",
+    "enhanceNeedsComfy": "Smoothness is the work of ComfyUI: install the “Video Enhance” kit on the “Models and AI” page.",
+    "sequenceEmpty": "The storyboard has no pieces",
+    "sequenceMissing": "The storyboard was not found",
+    "sequenceNoRequest": "This piece has no request: it was cut, joined, enhanced or added from a file. Put a new clip in its place.",
+    "videoNoEngine": "The built-in video engine is not installed. Prepare local video in the Video mode of the studio.",
+    "videoNoModel": "The built-in video engine has no model. Install the Wan 2.2 (5B) GGUF kit on the “Models and AI” page.",
+    "videoTooSlow": "The engine did not finish the clip in {hours} h and was stopped. Choose a shorter or a smaller clip."
   },
   "native": {
     "tray": {
@@ -1501,6 +1632,9 @@
       "pictures": "Images",
       "allFiles": "All files",
       "openFolder": "Choose a folder"
+    },
+    "job": {
+      "videoSetup": "Local video"
     }
   },
   "english": {

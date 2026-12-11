@@ -340,14 +340,7 @@ pub fn kit_install(core: CoreState<'_>, id: String) -> Result<u64> {
         let core = Arc::clone(&core);
         move |job: &JobContext| {
             let mut progress = |done: u64, total: u64, file: &str| job.progress(done, total, file);
-            let installed = kits::install(
-                core.ai.net(),
-                core.ai.paths(),
-                &core.ai.settings().apps,
-                &id,
-                &mut progress,
-                &job.cancel,
-            );
+            let installed = core.ai.kit_install(&id, &mut progress, &job.cancel);
             // A file that arrived before a failure is already in its folder.
             let _ = core.app().emit("ai:changed", ());
             let _ = core.app().emit("templates:changed", ());

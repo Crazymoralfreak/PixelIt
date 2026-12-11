@@ -425,21 +425,31 @@ export interface KitFile {
   path: string;
 }
 
-/** The model files one kind of work needs, with the ComfyUI templates that run them. */
+/** The model files one kind of work needs, with what runs them: ComfyUI templates or the built-in video engine. */
 export interface Kit {
   id: string;
   name: string;
   /** The page of the models, where their terms are accepted. */
   page: string;
   licence: string;
+  /** The name of the licence, when the kit tells it. */
+  terms: string;
   /** Whether the repository asks for consent before a download. */
   gated: boolean;
+  /** Whether the built-in engine runs the kit; ComfyUI runs the others. */
+  engine: boolean;
+  /** Whether the clips of the kit come with sound. */
+  sound: boolean;
+  /** Video memory the kit is comfortable with, in gigabytes; 0 when it is not told. */
+  memoryGb: number;
   /** The oldest ComfyUI the templates run on. */
   needs: string;
   /** Whether the installed ComfyUI is known to be older than that. */
   outdated: boolean;
   files: KitFile[];
   templates: string[];
+  /** The folder the files lie in; while some are missing, the folder they are downloaded into. Empty when there is no place for them yet. */
+  folder: string;
   missingBytes: number;
   ready: boolean;
 }
@@ -881,7 +891,8 @@ export type ModelKind =
   | "upscale"
   | "clips"
   | "diffusion"
-  | "clipVision";
+  | "clipVision"
+  | "interpolation";
 
 /** Every kind of model file, in the order lists show them. */
 export const MODEL_KINDS: readonly ModelKind[] = [
@@ -894,6 +905,7 @@ export const MODEL_KINDS: readonly ModelKind[] = [
   "embeddings",
   "controlNet",
   "upscale",
+  "interpolation",
 ];
 export type SearchSource = "civitai" | "civarchive" | "huggingface" | "openmodeldb";
 
@@ -907,6 +919,7 @@ export interface ModelLibrary {
   clips: string[];
   diffusion: string[];
   clipVision: string[];
+  interpolation: string[];
 }
 
 export interface LocalApp {
@@ -921,6 +934,8 @@ export interface LocalApps {
   comfy: LocalApp;
   forge: LocalApp;
   models: ModelLibrary;
+  /** The folder chosen for the model files of kits; empty keeps the usual places. */
+  kitsHome: string;
   showNsfw: boolean;
 }
 
@@ -1029,7 +1044,8 @@ export type ComponentKind =
   | "inpaint"
   | "faces"
   | "detector"
-  | "translate";
+  | "translate"
+  | "media";
 
 export interface ComponentStatus {
   id: string;
@@ -1165,7 +1181,8 @@ export const TEMPLATE_ROLES: readonly TemplateRole[] = [
   "fps",
 ];
 
-export type TemplateTask = "create" | "edit" | "textVideo" | "imageVideo" | "clipVideo";
+/** `enhance` takes a clip and no text: it makes the clip sharper or smoother. */
+export type TemplateTask = "create" | "edit" | "textVideo" | "imageVideo" | "clipVideo" | "enhance";
 
 /** One field of a template: the input of a node and what goes into it. */
 export interface TemplateSlot {
@@ -1230,8 +1247,8 @@ export type GeneratedKind = "create" | "edit" | "outpaint" | "upscale" | "refine
 /** What a clip is made from. */
 export type VideoTask = "text" | "image" | "clip";
 
-/** Where a clip is made. */
-export type VideoSource = "comfy" | "kling" | "luma" | "runway";
+/** Where a clip is made. `builtin` is the engine PixelIt installs itself. */
+export type VideoSource = "builtin" | "comfy" | "kling" | "luma" | "runway";
 
 /** One request for a clip. */
 export interface VideoRequest {
@@ -1249,11 +1266,11 @@ export interface VideoRequest {
   aspect: string;
   resolution: string;
   seed: number | null;
-  /** ComfyUI template; empty is the first one for the task. */
+  /** ComfyUI template or model of the engine; empty is the first one for the task. */
   template: string;
 }
 
-/** A ComfyUI template for a video task, with the numbers it has of its own. */
+/** A ComfyUI template or a model of the engine for a video task, with the numbers it has of its own. */
 export interface VideoTemplateChoice {
   id: string;
   name: string;
@@ -1262,13 +1279,15 @@ export interface VideoTemplateChoice {
   /** The shape nearest to its size; empty when it has no fields for the size. */
   aspect: string;
   negative: boolean;
+  /** Lengths the model takes, in seconds; empty for the lengths of the task. */
+  durations: number[];
 }
 
 /** One task of a video source, with what the form may offer for it. */
 export interface VideoTaskChoice {
   task: VideoTask;
-  /** What is still needed: a kit of models, the permission for services, or a key. Empty when ready. */
-  missing: "" | "kit" | "cloudOff" | "key";
+  /** What is still needed: the programs of the engine, a kit of models, the permission for services, or a key. Empty when ready. */
+  missing: "" | "engine" | "kit" | "cloudOff" | "key";
   durations: number[];
   duration: number;
   /** Empty when the shape follows the picture or the clip. */
@@ -1281,6 +1300,99 @@ export interface VideoTaskChoice {
   /** Longest clip the source changes, in seconds; 0 without a limit. */
   longest: number;
   templates: VideoTemplateChoice[];
+  /** The kit that brings what a ComfyUI without a template lacks; empty otherwise. */
+  kit: string;
+}
+
+/** What local video still needs on this computer. */
+export interface VideoSetup {
+  /** The build of the engine to install; empty when one is installed. */
+  engine: string;
+  /** Whether FFmpeg is still to be installed. */
+  media: boolean;
+  /** The kit of models to install; empty when a model is in place. */
+  kit: string;
+  kitName: string;
+  /** What is left to download. */
+  bytes: number;
+  /** Whether a clip on this computer is expected to take very long. */
+  slow: boolean;
+}
+
+/** How a piece of a storyboard comes in after the one before it. */
+export type Transition = "cut" | "fade" | "black" | "slide" | "wipe";
+
+/** One piece of a storyboard. */
+export interface SequencePiece {
+  /** The clip, a full path. */
+  file: string;
+  /** What happens in the piece. */
+  prompt: string;
+  /** The part that is kept, in milliseconds; an end of 0 is the end of the clip. */
+  startMs: number;
+  endMs: number;
+  /** The clip whose frame the piece starts from and the moment of that frame; empty for a piece of its own. */
+  after: string;
+  afterMs: number;
+  /** How the piece comes in after the one before it, and how long that takes; a cut takes no time. */
+  transition: Transition;
+  fadeMs: number;
+  /** The piece before changed after this one was made from its frame. */
+  stale: boolean;
+  /** The file is gone. */
+  missing: boolean;
+}
+
+/** A storyboard: a longer clip put together from pieces. */
+export interface Sequence {
+  id: string;
+  name: string;
+  /** The heroes and the look, added to the prompt of every piece. */
+  scene: string;
+  pieces: SequencePiece[];
+  /** The clip the pieces were last joined into; empty before the first join. */
+  built: string;
+  /** What that clip was joined from, as the core tells it; handed back unchanged. */
+  joined: string;
+  /** The joined clip is in place and shows the pieces as they are now. */
+  fresh: boolean;
+}
+
+/** What a continuation of a clip starts from. */
+export interface VideoContinuation {
+  /** The last frame of the clip, a PNG file. */
+  frame: string;
+  /** The storyboard or the clip that is continued. */
+  name: string;
+  /** What happened in the piece the frame comes from: the text the next piece starts with. */
+  prompt: string;
+  /** The request of the piece the frame comes from, when the history has it. */
+  record: GeneratedRecord | null;
+  /** The storyboard the next piece goes to: the one the clip ends, or a new one that starts with the clip. */
+  sequence: Sequence;
+}
+
+/** What makes a clip better: the upscaler of PixelIt or the templates of the ComfyUI kit. */
+export type EnhanceWay = "builtin" | "comfy";
+
+export interface EnhanceRequest {
+  file: string;
+  /** Twice the size, with the detail drawn in. */
+  sharp: boolean;
+  /** Twice the frames a second. */
+  smooth: boolean;
+  way: EnhanceWay;
+}
+
+/** What is in place for making clips better. */
+export interface EnhanceChoice {
+  /** Components the built-in sharpness still needs. */
+  needs: string[];
+  needsBytes: number;
+  /** Whether the ComfyUI kit is in place. */
+  comfy: boolean;
+  /** Whether ComfyUI runs on another computer. */
+  remote: boolean;
 }
 
 export interface VideoSourceChoice {
@@ -1327,8 +1439,11 @@ export interface GeneratedRecord {
   references?: string[];
   /** What a clip was made from; empty for a picture. Absent in old records. */
   task?: VideoTask | "";
-  /** Where a clip was made, or `trim` for a part cut out of another clip. */
-  service?: VideoSource | "trim" | "";
+  /**
+   * Where a clip was made. `trim` is a part cut out of another clip, `join`
+   * the clip of a storyboard, `enhance` a clip made sharper or smoother.
+   */
+  service?: VideoSource | "trim" | "join" | "enhance" | "";
   /** Seconds a clip was asked for; 0 when the source decided. */
   duration?: number;
   aspect?: string;

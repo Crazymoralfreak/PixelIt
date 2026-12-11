@@ -1562,7 +1562,7 @@ p {
 }
 
 /* The pictures the editor keeps open, as a strip beside the canvas. */
-.editor-tray {
+.tray {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -1573,7 +1573,7 @@ p {
   overflow-y: auto;
 }
 
-.editor-tray-item {
+.tray-item {
   position: relative;
   flex: none;
   border: 1px solid var(--border);
@@ -1581,12 +1581,12 @@ p {
   background: var(--surface);
 }
 
-.editor-tray-item-active {
+.tray-item-active {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-.editor-tray-pick {
+.tray-pick {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1600,7 +1600,7 @@ p {
   cursor: pointer;
 }
 
-.editor-tray-pick img {
+.tray-pick img {
   display: block;
   width: 100%;
   aspect-ratio: 1;
@@ -1609,7 +1609,7 @@ p {
   background: var(--stage);
 }
 
-.editor-tray-name {
+.tray-name {
   overflow: hidden;
   color: var(--text-dim);
   font-size: 11px;
@@ -1618,11 +1618,11 @@ p {
   white-space: nowrap;
 }
 
-.editor-tray-item-active .editor-tray-name {
+.tray-item-active .tray-name {
   color: var(--text);
 }
 
-.editor-tray-dot {
+.tray-dot {
   position: absolute;
   top: 8px;
   left: 8px;
@@ -1634,7 +1634,7 @@ p {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
 
-.editor-tray-close {
+.tray-close {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -1653,30 +1653,30 @@ p {
   opacity: 0;
 }
 
-.editor-tray-item:hover .editor-tray-close,
-.editor-tray-item-active .editor-tray-close,
-.editor-tray-close:focus-visible {
+.tray-item:hover .tray-close,
+.tray-item-active .tray-close,
+.tray-close:focus-visible {
   opacity: 1;
 }
 
 /* The same pictures in the dialog that asks which one to close. */
-.editor-tray-choice {
+.tray-choice {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 8px;
   margin-top: 12px;
 }
 
-.editor-tray-choice .editor-tray-pick {
+.tray-choice .tray-pick {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
-.editor-tray-choice .editor-tray-pick:hover {
+.tray-choice .tray-pick:hover {
   border-color: var(--accent);
 }
 
-.editor-tray-add {
+.tray-add {
   flex: none;
   height: 30px;
   border: 1px dashed var(--border);
@@ -1688,9 +1688,82 @@ p {
   cursor: pointer;
 }
 
-.editor-tray-add:hover:not(:disabled) {
+.tray-add:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--text);
+}
+
+/* What the studio made since it was opened, as the same tray beside the
+   preview. It stays in sight while the page is scrolled, and scrolls by
+   itself when it is taller than the window. */
+.session {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.session-tray {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 150px);
+}
+
+.session-view {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tray-pick .clip-tile {
+  object-fit: cover;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* The tile of a result that is being made. */
+.session-making {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--stage);
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  animation: session-making 1.4s ease-in-out infinite;
+}
+
+@keyframes session-making {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The mark of a clip that stands in a storyboard. */
+.session-mark {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: none;
 }
 
 .editor-view {
@@ -2548,6 +2621,355 @@ p {
   object-fit: contain;
   border-radius: 0;
   background: none;
+}
+
+/* The storyboard of a longer clip as a strip of time: its pieces in a row,
+   each as wide as it lasts, the joints between them, and at the end the
+   piece that is about to be made. */
+.strip {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  margin: 8px 0 4px;
+  padding: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+/* Pieces share the width of the strip by their lengths; a strip with more
+   pieces than fit is scrolled. */
+.strip-piece {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 72px;
+  height: 92px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--stage);
+  cursor: pointer;
+}
+
+.strip-piece:focus-visible,
+.strip-joint:focus-visible,
+.strip-add:focus-visible,
+.trim-edge:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.strip-piece .clip-tile,
+.strip-piece img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+  border-radius: 0;
+  pointer-events: none;
+}
+
+.strip-picked {
+  border-color: var(--accent);
+}
+
+/* The piece the whole clip stands at, and the playhead that runs along it. */
+.strip-playing {
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+.strip-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+/* The row above the strip: the whole clip is played from it, and it tells
+   whether the joined clip still shows the pieces. */
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.transport-time {
+  color: var(--text-dim);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.transport-state {
+  color: var(--warning);
+  font-size: 12.5px;
+}
+
+/* What the player beside a storyboard shows: the whole clip, or one piece. */
+.clip-caption {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+.strip-label {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  max-width: calc(100% - 8px);
+  padding: 1px 7px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.66);
+  color: #ffffff;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strip-gone {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 0 6px;
+  color: var(--danger);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* The joint between two pieces: a cut, or a transition that takes time. */
+.strip-joint {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: center;
+  width: 24px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.strip-joint-soft {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.strip-joint-stale {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.strip-joint.strip-picked {
+  border-color: var(--accent);
+}
+
+.strip-joint-next {
+  border-style: dashed;
+  background: none;
+  cursor: default;
+}
+
+/* The piece that is about to be made: the frame it starts from, dimmed. */
+.strip-next {
+  min-width: 150px;
+  border: 2px dashed var(--accent);
+}
+
+.strip-next img {
+  opacity: 0.5;
+}
+
+.strip-making img {
+  animation: strip-making 1.4s ease-in-out infinite;
+}
+
+@keyframes strip-making {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 0.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip-making img {
+    animation: none;
+  }
+}
+
+.strip-add {
+  flex: none;
+  width: 104px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  border: 2px dashed var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.strip-add:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.strip-add:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.strip-total {
+  min-height: 18px;
+  margin-bottom: 8px;
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+/* What is picked on the strip, a piece or a joint, with the things that
+   change it. */
+.strip-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.strip-panel .tool-text {
+  margin-bottom: 0;
+}
+
+.strip-spacer {
+  flex: 1;
+}
+
+/* The kept part of a clip: a bar with two edges that are dragged. */
+.trim {
+  position: relative;
+  height: 24px;
+  margin: 0 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  touch-action: none;
+}
+
+.trim-kept {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-top: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.trim-edge {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 12px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.trim-edge:disabled {
+  background: var(--border);
+  cursor: default;
+}
+
+.board-head,
+.board-cut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The next piece of a storyboard in the form: the frame it starts from
+   and what it continues. */
+.next-piece {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 6px 0;
+  padding: 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.next-piece img {
+  flex: none;
+  width: 136px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--stage);
+}
+
+.next-piece-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.next-piece-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.next-piece-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.next-field {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.next-before {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+.next-before span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .studio-source,

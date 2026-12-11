@@ -25,8 +25,10 @@ pub mod net;
 pub mod onnx;
 pub mod outpaint;
 pub mod parameters;
+mod program;
 pub mod progress;
 pub mod secrets;
+pub mod sequence;
 pub mod styles;
 pub mod templates;
 mod translate;
@@ -36,8 +38,11 @@ pub mod vision;
 pub mod web;
 pub mod worker;
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
@@ -96,6 +101,14 @@ pub struct Ai {
     /// ComfyUI and Forge processes this section started.
     pub apps_host: apps::Host,
 }
+
+/// How long a ComfyUI started for a request may take to answer. A first
+/// start prepares its Python environment, which takes minutes.
+const WAKE_TIMEOUT: Duration = Duration::from_secs(600);
+/// How long ComfyUI is given to tell what is in its queue.
+const QUEUE_TIMEOUT: Duration = Duration::from_secs(3);
+/// How long an address is given to show that a program listens on it.
+const ANSWER_TIMEOUT: Duration = Duration::from_millis(800);
 
 fn remember_comfy_url(settings: &mut config::AiSettings) {
     let app = &settings.apps.comfy;
@@ -257,6 +270,134 @@ impl Ai {
         self.save_apps(apps)
     }
 
+    /// Whether the ComfyUI at `base` works on a request or holds one in its
+    /// queue. A ComfyUI that does not answer is not busy.
+    fn comfy_busy(&self, base: &str) -> bool {
+        let url = format!("{}/queue", base.trim_end_matches('/'));
+        self.net
+            .get_json(&url, None, Some(QUEUE_TIMEOUT))
+            .is_ok_and(|queue| {
+                ["queue_running", "queue_pending"].iter().any(|key| {
+                    queue[*key]
+                        .as_array()
+                        .is_some_and(|waiting| !waiting.is_empty())
+                })
+            })
+    }
+
+    /// Whether the ComfyUI this program started reads a list of model
+    /// folders that is no longer the one of the library, and is free to be
+    /// started again.
+    fn comfy_outdated(&self, settings: &AiSettings) -> bool {
+        self.apps_host.owns(AppKind::Comfy)
+            && apps::comfy_paths_stale(&self.paths, &settings.apps.models)
+            && !self.comfy_busy(&settings.generation.comfy_url)
+    }
+
+    /// Starts the ComfyUI this program started again when the model folders
+    /// changed since its start, so it reads the new ones. A ComfyUI that is
+    /// busy with a request is left to finish it.
+    pub fn refresh_comfy(&self) {
+        let settings = self.settings();
+        if self.comfy_outdated(&settings) && self.apps_host.stop(AppKind::Comfy).is_ok() {
+            let _ = apps::start(
+                &self.apps_host,
+                &self.net,
+                &self.paths,
+                &settings.apps,
+                AppKind::Comfy,
+            );
+        }
+    }
+
+    /// Makes the ComfyUI of this computer ready for a request. An installed
+    /// one that does not run is started, one started here whose model
+    /// folders changed is started again, and the answer is waited for. A
+    /// ComfyUI on another computer, at another address or without a program
+    /// here is left to the request itself.
+    pub fn wake_comfy(&self, cancel: &CancelToken) -> Result<()> {
+        let settings = self.settings();
+        let base = settings.generation.comfy_url.as_str();
+        let app = settings.apps.of(AppKind::Comfy);
+        let managed = discover::local_port(base) == Some(app.port)
+            && !app.home.is_empty()
+            && app.origin != AppOrigin::Missing
+            && apps::program_found(AppKind::Comfy, Path::new(&app.home));
+        if !managed {
+            return Ok(());
+        }
+        let answers = || self.net.get(base, None, Some(ANSWER_TIMEOUT)).is_ok();
+        if self.comfy_outdated(&settings) {
+            self.apps_host.stop(AppKind::Comfy)?;
+        }
+        if !self.apps_host.owns(AppKind::Comfy) {
+            if answers() {
+                // Started by the user: it serves the address as it is.
+                return Ok(());
+            }
+            apps::start(
+                &self.apps_host,
+                &self.net,
+                &self.paths,
+                &settings.apps,
+                AppKind::Comfy,
+            )?;
+        }
+        let started = Instant::now();
+        while !answers() {
+            cancel.check()?;
+            if !self.apps_host.owns(AppKind::Comfy) || started.elapsed() > WAKE_TIMEOUT {
+                return Err(Error::new("appLaunchFailed"));
+            }
+            thread::sleep(Duration::from_secs(1));
+        }
+        Ok(())
+    }
+
+    /// Wakes the program a clip from this source is made by.
+    fn wake(&self, source: VideoSource, cancel: &CancelToken) -> Result<()> {
+        match source {
+            VideoSource::Comfy => self.wake_comfy(cancel),
+            VideoSource::Builtin | VideoSource::Kling | VideoSource::Luma | VideoSource::Runway => {
+                Ok(())
+            }
+        }
+    }
+
+    /// Writes the folders a kit is about to be downloaded into into the
+    /// library, when the user chose a folder for kits. Returns the settings
+    /// the download works with.
+    fn enlist_kit(&self, id: &str) -> Result<AiSettings> {
+        let mut settings = self.settings();
+        let folders = kits::unlisted(&self.paths, &settings.apps, id)?;
+        if folders.is_empty() {
+            return Ok(settings);
+        }
+        for (_, folder) in &folders {
+            fs::create_dir_all(folder)?;
+        }
+        kits::enlist(&mut settings.apps, &folders);
+        self.set_settings(settings)
+    }
+
+    /// Downloads the files of a kit that are missing and puts its templates
+    /// into the library. A ComfyUI started here is started again when the
+    /// kit brought it a new folder.
+    pub fn kit_install(
+        &self,
+        id: &str,
+        progress: &mut dyn FnMut(u64, u64, &str),
+        cancel: &CancelToken,
+    ) -> Result<kits::KitState> {
+        let settings = self.enlist_kit(id)?;
+        let installed =
+            kits::install(&self.net, &self.paths, &settings.apps, id, progress, cancel)?;
+        if !installed.engine {
+            self.refresh_comfy();
+        }
+        Ok(installed)
+    }
+
     /// Frees the memory of the loaded models.
     pub fn release(&self) {
         self.apps_host.stop_all();
@@ -310,7 +451,12 @@ impl Ai {
             Kind::Upscale => settings.models.upscale.as_str(),
             Kind::Inpaint => settings.models.inpaint.as_str(),
             Kind::Faces => settings.models.faces.as_str(),
-            Kind::Runtime | Kind::Pdf | Kind::Generator | Kind::Detector | Kind::Translate => "",
+            Kind::Runtime
+            | Kind::Pdf
+            | Kind::Generator
+            | Kind::Detector
+            | Kind::Translate
+            | Kind::Media => "",
         };
         let installed = install::installed_of(&self.paths, kind);
         let requested = requested.trim();
@@ -485,6 +631,34 @@ impl Ai {
         video::options(&self.paths, &self.settings())
     }
 
+    /// What local video still needs on this computer.
+    pub fn video_setup(&self) -> video::setup::Setup {
+        video::setup::plan(&self.paths, &self.settings(), self.hardware())
+    }
+
+    /// Installs the engine, FFmpeg and the lightest kit of models, whatever
+    /// of them is missing.
+    pub fn video_prepare(
+        &self,
+        progress: &mut dyn FnMut(u64, u64, &str),
+        cancel: &CancelToken,
+    ) -> Result<()> {
+        let kit = self.video_setup().kit;
+        let settings = if kit.is_empty() {
+            self.settings()
+        } else {
+            self.enlist_kit(&kit)?
+        };
+        video::setup::run(
+            &self.net,
+            &self.paths,
+            &settings,
+            self.hardware(),
+            progress,
+            cancel,
+        )
+    }
+
     /// Whether a clip from this source is made off this computer.
     pub fn video_leaves_computer(&self, source: VideoSource) -> bool {
         video::leaves(&self.settings(), source)
@@ -501,6 +675,7 @@ impl Ai {
         cancel: &CancelToken,
         progress: &video::Progress<'_>,
     ) -> Result<Record> {
+        self.wake(request.source, cancel)?;
         let made = video::make(
             &self.net,
             &self.paths,
@@ -511,6 +686,88 @@ impl Ai {
             progress,
         )?;
         video::remember(&self.paths, request, &made, origin)
+    }
+
+    /// Takes the frame a continuation of a clip starts from.
+    pub fn video_continuation(
+        &self,
+        file: &str,
+        cancel: &CancelToken,
+    ) -> Result<sequence::Continuation> {
+        sequence::continuation(&self.paths, file, cancel)
+    }
+
+    /// Makes the next piece of the clip `continues` and joins the pieces
+    /// into a new clip. The result is the joined clip.
+    pub fn video_extend(
+        &self,
+        request: &VideoRequest,
+        continues: &str,
+        cancel: &CancelToken,
+        progress: &video::Progress<'_>,
+    ) -> Result<Record> {
+        self.wake(request.source, cancel)?;
+        sequence::extend(
+            &self.net,
+            &self.paths,
+            &self.settings(),
+            request,
+            continues,
+            cancel,
+            progress,
+        )
+    }
+
+    /// Makes a piece of a storyboard again.
+    pub fn sequence_regenerate(
+        &self,
+        remake: &sequence::Remake,
+        cancel: &CancelToken,
+        progress: &video::Progress<'_>,
+    ) -> Result<sequence::Sequence> {
+        if let Ok(source) = sequence::source_of(&self.paths, remake) {
+            self.wake(source, cancel)?;
+        }
+        sequence::regenerate(
+            &self.net,
+            &self.paths,
+            &self.settings(),
+            remake,
+            cancel,
+            progress,
+        )
+    }
+
+    /// What is in place for making clips better.
+    pub fn enhance_choice(&self) -> video::enhance::EnhanceChoice {
+        video::enhance::choice(&self.paths, &self.settings())
+    }
+
+    /// Whether making this clip better sends it off this computer.
+    pub fn enhance_leaves_computer(&self, request: &video::enhance::EnhanceRequest) -> bool {
+        video::enhance::leaves(&self.settings(), request)
+    }
+
+    /// Makes a clip sharper, smoother or both and writes the new clip into
+    /// the history.
+    pub fn video_enhance(
+        &self,
+        request: &video::enhance::EnhanceRequest,
+        cancel: &CancelToken,
+        progress: &video::Progress<'_>,
+    ) -> Result<Record> {
+        if request.way == video::enhance::Way::Comfy {
+            self.wake_comfy(cancel)?;
+        }
+        video::enhance::run(
+            &self.onnx,
+            &self.net,
+            &self.paths,
+            &self.settings(),
+            request,
+            cancel,
+            progress,
+        )
     }
 
     /// Asks the vision model about a picture.

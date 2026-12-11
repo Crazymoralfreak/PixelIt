@@ -2,10 +2,8 @@
 //! AUTOMATIC1111, stable-diffusion.cpp on this computer, or a cloud API.
 
 use std::fs;
-#[cfg(windows)]
-use std::os::windows::process::CommandExt as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::thread;
@@ -28,14 +26,11 @@ use crate::config::{AiSettings, Embedding, GenerationProvider, Lora, Tuning};
 use crate::ideogram;
 use crate::install;
 use crate::net::{self, Net, Part, SocketMessage};
+use crate::program::{self, End};
 use crate::progress::{self, comfy_preview, comfy_step, forge_progress, sampler_step};
 use crate::secrets;
 use crate::styles;
 use crate::templates::{self, Loaded, Output, Role, Values};
-
-/// Keeps stable-diffusion.cpp from opening a console window.
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Longest wait for one generation.
 const GENERATION_TIMEOUT: Duration = Duration::from_mins(30);
@@ -1056,18 +1051,16 @@ fn forge(
 
 // ------------------------------------------------------ stable-diffusion.cpp
 
-fn sdcpp_program(paths: &Paths) -> Result<PathBuf> {
+/// The program of the first installed build of stable-diffusion.cpp.
+pub(crate) fn sdcpp_program(paths: &Paths) -> Result<PathBuf> {
     install::installed_of(paths, Kind::Generator)
         .first()
         .ok_or_else(|| Error::new("componentMissing").with("id", "sdcpp-vulkan"))
         .and_then(|entry| install::main_path(paths, entry.id))
 }
 
-fn tail(path: &Path) -> String {
-    let text = fs::read_to_string(path).unwrap_or_default();
-    let lines: Vec<&str> = text.lines().rev().take(6).collect();
-    lines.into_iter().rev().collect::<Vec<_>>().join("\n")
-}
+/// Lines of the log a failure is told with.
+const LOG_LINES: usize = 6;
 
 fn sdcpp(
     paths: &Paths,
@@ -1124,37 +1117,27 @@ fn sdcpp(
                 .arg("-o")
                 .arg(&out)
                 .args(&extra)
-                .args(settings.generation.sdcpp_arguments.split_whitespace())
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(fs::File::create(&log).map_or_else(|_| Stdio::null(), Stdio::from));
+                .args(settings.generation.sdcpp_arguments.split_whitespace());
             if !job.negative.is_empty() {
                 command.arg("-n").arg(job.negative);
             }
             if let Some(home) = program.parent() {
                 command.current_dir(home);
             }
-            #[cfg(windows)]
-            command.creation_flags(CREATE_NO_WINDOW);
-            let mut child = command.spawn().map_err(failed)?;
-            let started = Instant::now();
-            let status = loop {
-                if let Some(status) = child.try_wait().map_err(failed)? {
-                    break status;
-                }
-                if let Some((step, total)) = sampler_step(&tail(&log)) {
+            let mut watch = || {
+                if let Some((step, total)) = sampler_step(&program::tail_text(&log)) {
                     tick(index, job.count, step, total, None);
                 }
-                if cancel.is_cancelled() || started.elapsed() > GENERATION_TIMEOUT {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    cancel.check()?;
-                    return Err(failed("timed out"));
-                }
-                thread::sleep(Duration::from_millis(200));
             };
-            if !status.success() || !out.is_file() {
-                return Err(failed(tail(&log)));
+            let end = program::run(command, &log, GENERATION_TIMEOUT, cancel, &mut watch)
+                .map_err(failed)?;
+            match end {
+                End::Success if out.is_file() => {}
+                End::Success | End::Failure => {
+                    return Err(failed(program::tail(&log, LOG_LINES)));
+                }
+                End::TimedOut => return Err(failed("timed out")),
+                End::Cancelled => return Err(Error::cancelled()),
             }
             images.push(decode_image(&fs::read(&out)?)?);
         }

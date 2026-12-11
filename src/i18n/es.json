@@ -94,7 +94,7 @@
   },
   "about": {
     "text": "Visualización, edición, procesamiento por lotes y generación de imágenes. Todo funciona en su equipo; el programa se conecta a la red solo cuando usted lo pide.",
-    "license": "Licencia MIT",
+    "license": "Licencia Apache 2.0",
     "whatsNew": "Novedades",
     "whatsNewIn": "Novedades de la versión {version}",
     "noNews": "La lista de cambios está vacía",
@@ -382,7 +382,8 @@
       "kit": "ComfyUI no tiene plantilla de vídeo para esta tarea. Instale el kit Wan 2.2.",
       "cloudOff": "Es un servicio externo y los servicios externos están desactivados. Actívelos en el modo «Vídeo» del estudio.",
       "key": "El servicio no tiene clave. Introdúzcala en el modo «Vídeo» del estudio.",
-      "none": "No hay origen para esta tarea. Instale un kit de vídeo para ComfyUI o conecte un servicio externo."
+      "none": "No hay origen para esta tarea. Instale un kit de vídeo para ComfyUI o conecte un servicio externo.",
+      "engine": "El vídeo local aún no está preparado: hacen falta el motor, FFmpeg y un modelo. Prepárelo con un solo botón en el modo «Vídeo» del estudio."
     },
     "videoOpenStudio": "Abrir el estudio",
     "videoPromptHint": "Sin texto, el paso no crea ningún clip.",
@@ -902,7 +903,7 @@
       "emptyTitle": "El vídeo aparecerá aquí",
       "emptyText": "Elija una tarea y un origen, describa el clip y pulse «Crear el vídeo».",
       "animated": "La plantilla guardó una imagen animada. Muestre el archivo para verla.",
-      "needKit": "ComfyUI no tiene plantilla de vídeo para esta tarea. Instale el kit Wan 2.2 en la página «Modelos e IA» o añada una plantilla propia.",
+      "needKit": "ComfyUI aún no tiene plantilla de vídeo para esta tarea. El kit descarga los modelos y añade las plantillas; al terminar la descarga, PixelIt las conecta por sí mismo. Una plantilla propia se añade en la página «Modelos e IA».",
       "openKits": "Abrir kits",
       "needCloud": "{name} es un servicio externo: el texto, la imagen o el clip salen de este equipo. Los servicios externos están desactivados ahora.",
       "noSource": "No hay origen para esta tarea. Instale un kit de vídeo para ComfyUI o conecte un servicio externo en la página «Modelos e IA».",
@@ -919,7 +920,108 @@
       "trimRange": "Recortar: {from} – {to}",
       "toEnd": "fin",
       "trimHint": "El recorte no necesita modelo: el fragmento se guarda como un clip MP4 nuevo y el original se conserva.",
-      "fromPlayer": "Del reproductor"
+      "fromPlayer": "Del reproductor",
+      "builtin": "Integrado",
+      "model": "Modelo",
+      "continue": "Continuar",
+      "setup": "Preparar el vídeo local · {size}",
+      "setupNoSize": "Preparar el vídeo local",
+      "setupHint": "El origen integrado necesita el motor, FFmpeg y un modelo. PixelIt los descarga y los configura en una sola tarea.",
+      "setupParts": "Se instalará: {parts}.",
+      "setupSlow": "Este equipo no tiene una tarjeta gráfica con memoria suficiente: un clip tardará mucho.",
+      "mediaTitle": "Se necesita FFmpeg",
+      "mediaText": "La continuación y la unión de clips funcionan con FFmpeg. ¿Descargarlo ({size})?",
+      "mediaInstall": "Descargar",
+      "kitSetup": "Instalar el kit {name} · {size}"
+    },
+    "board": {
+      "title": "Guion gráfico",
+      "open": "Abrir el guion gráfico de este clip",
+      "name": "Nombre",
+      "scene": "Escena",
+      "sceneHint": "Los personajes, el lugar y el estilo. Se añade a la petición de cada fragmento nuevo.",
+      "piece": "Fragmento {number}",
+      "piecePrompt": "Qué ocurre en este fragmento",
+      "stale": "Unión desactualizada",
+      "missing": "No se encontró el archivo",
+      "again": "Regenerar",
+      "againHint": "Otra versión del fragmento con el mismo comienzo",
+      "rejoin": "Regenerar desde la nueva unión",
+      "earlier": "Antes",
+      "later": "Después",
+      "drop": "Quitar",
+      "next": "Siguiente fragmento",
+      "addFromHistory": "Añadir del historial…",
+      "addFile": "Añadir archivo…",
+      "build": "Montar",
+      "built": "El guion gráfico se montó en un clip nuevo",
+      "joined": "Montado desde un guion gráfico",
+      "hide": "Ocultar",
+      "remove": "Eliminar el guion gráfico",
+      "removeText": "El guion gráfico se eliminará. Sus clips permanecen en el historial.",
+      "limit": "El aspecto de una continuación depende del último fotograma y la historia del texto. Tras cuatro o cinco continuaciones, el color y los detalles pueden desviarse.",
+      "willBe": "por crear",
+      "making": "creándose…",
+      "total": "Duración del clip: {length} · fragmentos: {count}.",
+      "nextFrom": "El fragmento con línea discontinua es el que se creará: continúa el fragmento {number}.",
+      "pick": "Elige un fragmento o una unión en la línea de tiempo para cambiarlo.",
+      "joint": "Unión {from} → {to}",
+      "transition": "Transición",
+      "fade": "Duración de la transición",
+      "fadeHint": "La transición se superpone al final del fragmento anterior, así que el clip se acorta en su duración. Aparece en el clip después de unir los fragmentos.",
+      "cutNote": "Los fragmentos se siguen fotograma a fotograma. Es lo que mejor queda en una continuación que empieza en el último fotograma.",
+      "staleText": "El fragmento {number} empezaba en otro fotograma: el fragmento anterior ha cambiado desde entonces. La unión puede notarse.",
+      "keep": "Conservar",
+      "startHere": "Inicio en el fotograma mostrado",
+      "endHere": "Final en el fotograma mostrado",
+      "whole": "Clip entero",
+      "cutHint": "Arrastra los bordes de la barra o detén el reproductor en un fotograma y conviértelo en el inicio o el final. El siguiente fragmento continúa el último fotograma conservado.",
+      "transitions": {
+        "cut": "Corte",
+        "fade": "Fundido",
+        "black": "Fundido a negro",
+        "slide": "Deslizamiento",
+        "wipe": "Cortinilla"
+      },
+      "wholeClip": "Clip completo",
+      "pause": "Pausa",
+      "fresh": "Montado",
+      "changed": "Cambiado desde el montaje — vista de borrador",
+      "unbuilt": "Aún sin montar — vista de borrador",
+      "draftHint": "La vista de borrador reproduce los fragmentos uno tras otro: las transiciones se ven como cortes y puede haber una pausa breve entre fragmentos. «Montar» muestra el clip con exactitud.",
+      "fromHere": "Desde aquí hasta el final",
+      "wholeAt": "Clip completo · fragmento {number} de {count}"
+    },
+    "enhance": {
+      "open": "Mejorar",
+      "title": "Mejorar el clip",
+      "sharp": "Nitidez ×2",
+      "smooth": "Fluidez ×2",
+      "sharpBuiltin": "Cada fotograma se amplía con el modelo Real-ESRGAN. Funciona sin ComfyUI; un clip largo lleva mucho tiempo y los detalles finos pueden parpadear un poco.",
+      "sharpComfy": "SeedVR2 en ComfyUI añade detalles y mantiene los fotogramas coherentes entre sí.",
+      "smoothHint": "RIFE en ComfyUI dibuja los fotogramas intermedios: la frecuencia de fotogramas se duplica.",
+      "smoothNeedsKit": "La fluidez funciona con ComfyUI. Instale el kit «Video Enhance» en la página «Modelos e IA».",
+      "way": "Modelo",
+      "needs": "Hay que descargar: {names}.",
+      "download": "Descargar · {size}",
+      "remote": "ComfyUI funciona en otro equipo: el clip se enviará allí.",
+      "keeps": "El clip mejorado se guarda como archivo nuevo en el historial y el original se conserva. Primero se aplica la nitidez y después la fluidez.",
+      "made": "Mejorado"
+    },
+    "nextPiece": {
+      "title": "Continuación: {name}",
+      "from": "El nuevo fragmento empieza en este fotograma, con el que termina el guion gráfico. Para empezar en otro fotograma, mueve el final del último fragmento en la línea de tiempo.",
+      "prompt": "Qué pasa después",
+      "promptHint": "Describe lo que pasa en el nuevo fragmento: la acción, el movimiento de cámara. La escena del guion gráfico se añade sola a la petición.",
+      "placeholder": "Por ejemplo: la cámara se aleja despacio, el protagonista se da la vuelta y se adentra en la niebla",
+      "before": "Antes: {text}",
+      "useBefore": "Usar como base"
+    },
+    "recent": {
+      "label": "Creado desde que se abrió el programa",
+      "making": "Creando…",
+      "board": "Forma parte de un guion gráfico",
+      "keys": "{next} — resultado siguiente, {previous} — anterior"
     }
   },
   "vision": {
@@ -1071,7 +1173,8 @@
       "inpaint": "Quitar objetos",
       "faces": "Restauración de rostros",
       "detector": "Detección de rostros",
-      "translate": "Traducción"
+      "translate": "Traducción",
+      "media": "Archivos de vídeo"
     },
     "kindText": {
       "runtime": "ONNX Runtime con DirectML: lo necesitan todos los modelos integrados.",
@@ -1082,7 +1185,8 @@
       "inpaint": "Rellena la zona pintada a partir del entorno.",
       "faces": "Hace más nítidos los rostros de las fotos.",
       "detector": "Encuentra rostros para restaurarlos.",
-      "translate": "Traduce un prompt al inglés en este equipo."
+      "translate": "Traduce un prompt al inglés en este equipo.",
+      "media": "FFmpeg: une clips, extrae sus fotogramas y escribe archivos MP4."
     },
     "keyPaste": "Pegue la clave: se guarda al instante",
     "allowCloudTitle": "¿Permitir servicios externos?",
@@ -1152,7 +1256,8 @@
         "upscale": "Upscalers",
         "clips": "Text encoders (CLIP)",
         "diffusion": "Diffusion models",
-        "clipVision": "CLIP Vision"
+        "clipVision": "CLIP Vision",
+        "interpolation": "Frame interpolation"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1245,7 +1350,8 @@
         "edit": "Edición de imagen",
         "textVideo": "Vídeo a partir de texto",
         "imageVideo": "Vídeo a partir de una imagen",
-        "clipVideo": "Vídeo a partir de un clip"
+        "clipVideo": "Vídeo a partir de un clip",
+        "enhance": "Mejora de un clip"
       },
       "origin": {
         "kit": "De un kit",
@@ -1254,8 +1360,8 @@
     },
     "kits": {
       "title": "Kits de modelos",
-      "text": "Un kit reúne los archivos de modelos de un tipo de trabajo y las plantillas de ComfyUI que los usan. Los archivos van a las carpetas compartidas de modelos y las plantillas a la biblioteca.",
-      "textNoComfy": "Los kits funcionan en ComfyUI. Instálelo arriba o indique su carpeta; los archivos y las plantillas de un kit se pueden descargar ya.",
+      "text": "Un kit reúne los archivos de modelos de un tipo de trabajo. PixelIt ejecuta por sí mismo los kits marcados como «Motor integrado». Los demás traen plantillas de ComfyUI: los archivos van a las carpetas compartidas de modelos y las plantillas a la biblioteca.",
+      "textNoComfy": "Los kits marcados como «ComfyUI» funcionan en ComfyUI. Instálelo arriba o indique su carpeta; los archivos y las plantillas de un kit así se pueden descargar ya.",
       "ready": "Instalado",
       "install": "Instalar · {size}",
       "addTemplates": "Añadir las plantillas",
@@ -1264,8 +1370,24 @@
       "outdated": "Las plantillas de este kit necesitan ComfyUI {version} o posterior. Actualice ComfyUI en su tarjeta de arriba.",
       "about": {
         "ideogram46": "Imágenes a partir de una descripción y retoques con palabras, con rótulos sin errores. Versión int8 para una tarjeta gráfica de 24 GB. Las condiciones de uso están en el botón «Licencia».",
-        "wan22": "Clips a partir de un texto o de una imagen: hasta cinco segundos, 720p. Versión 5B para una tarjeta gráfica de 8 GB o más."
-      }
+        "wan22": "Clips a partir de un texto o de una imagen: hasta cinco segundos, 720p. Versión 5B para una tarjeta gráfica de 8 GB o más.",
+        "wan22-gguf": "Clips a partir de un texto o de una imagen con el motor integrado: hasta cinco segundos, 720p, sin sonido. Tarjeta gráfica desde 8 GB de memoria. El vídeo local empieza con este kit.",
+        "ltx23-gguf": "Clips con sonido a partir de un texto o de una imagen con el motor integrado: hasta diez segundos, 1024×576. Tarjeta gráfica desde 12 GB de memoria, más cómodo con 16 GB.",
+        "minimax-h3-gguf": "Clips con sonido a partir de un texto o de una imagen con el motor integrado: hasta quince segundos, 1344×768. Los archivos ocupan unos 35 GB y hace falta una tarjeta gráfica con 24 GB de memoria; en una menor un clip tarda mucho o falla.",
+        "video-enhance": "Mejora de clips terminados en ComfyUI: SeedVR2 duplica la nitidez y RIFE duplica la frecuencia de fotogramas. Se inicia con el botón «Mejorar» de un clip."
+      },
+      "engine": "Motor integrado",
+      "sound": "Con sonido",
+      "memory": "Memoria de vídeo desde {count} GB",
+      "lowMemory": "La tarjeta gráfica de este equipo tiene {have} GB de memoria y el kit necesita {need} GB o más: un clip puede fallar o tardar mucho.",
+      "licenceNamed": "Licencia: {name}",
+      "home": "Carpeta de kits",
+      "homeNone": "Carpetas habituales",
+      "homeUsual": "Los modelos para ComfyUI se descargan en sus carpetas de modelos y los del motor integrado en la carpeta de datos de PixelIt. Elija una carpeta propia para guardar los kits en otro lugar.",
+      "homeChosen": "Los kits nuevos se descargan en esta carpeta. PixelIt ordena los archivos en subcarpetas y los conecta por sí mismo a ComfyUI y al motor integrado. Los kits ya descargados se quedan en su lugar y siguen funcionando.",
+      "folder": "Carpeta: {path}",
+      "folderNext": "Se descargará en: {path}",
+      "noFolder": "Aún no hay carpeta para los archivos del kit. Elija una carpeta de kits o instale ComfyUI."
     }
   },
   "assistant": {
@@ -1456,10 +1578,19 @@
     "videoFailed": "No se pudo crear el vídeo",
     "videoNeedsClip": "Elija el clip que se va a cambiar",
     "videoNeedsImage": "Elija la imagen con la que empieza el clip",
-    "videoNoSource": "No hay ningún origen de vídeo listo para esta tarea. Instale un kit de vídeo para ComfyUI o conecte un servicio externo en el modo «Vídeo» del estudio.",
+    "videoNoSource": "No hay ningún origen de vídeo listo para esta tarea. Prepare el vídeo local o conecte un servicio externo en el modo «Vídeo» del estudio.",
     "videoNoTemplate": "ComfyUI no tiene plantilla de vídeo para esta tarea. Instale el kit Wan 2.2 en la página «Modelos e IA» o añada una plantilla propia.",
     "videoStalled": "El servicio no informó de ningún avance durante {minutes} min y se dejó de esperar. Puede que el clip se haya creado: compruébelo en su cuenta del servicio.",
-    "videoTaskUnsupported": "{source} no realiza esta tarea. Elija otro origen."
+    "videoTaskUnsupported": "{source} no realiza esta tarea. Elija otro origen.",
+    "mediaMissing": "FFmpeg no está instalado: hace falta para trabajar con archivos de vídeo",
+    "mediaFailed": "FFmpeg no pudo procesar el clip",
+    "enhanceNeedsComfy": "La fluidez funciona con ComfyUI: instale el kit «Video Enhance» en la página «Modelos e IA».",
+    "sequenceEmpty": "El guion gráfico no tiene fragmentos",
+    "sequenceMissing": "No se encontró el guion gráfico",
+    "sequenceNoRequest": "Este fragmento no tiene petición: se recortó, se unió, se mejoró o se añadió desde un archivo. Sustitúyalo por un clip nuevo.",
+    "videoNoEngine": "El motor de vídeo integrado no está instalado. Prepare el vídeo local en el modo «Vídeo» del estudio.",
+    "videoNoModel": "El motor de vídeo integrado no tiene modelo. Instale el kit Wan 2.2 (5B) GGUF en la página «Modelos e IA».",
+    "videoTooSlow": "El motor no terminó el clip en {hours} h y se detuvo. Elija un clip más corto o más pequeño."
   },
   "native": {
     "tray": {
@@ -1501,6 +1632,9 @@
       "pictures": "Imágenes",
       "allFiles": "Todos los archivos",
       "openFolder": "Elegir una carpeta"
+    },
+    "job": {
+      "videoSetup": "Vídeo local"
     }
   },
   "english": {

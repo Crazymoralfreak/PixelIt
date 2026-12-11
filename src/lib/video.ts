@@ -9,6 +9,16 @@ import { extensionOf } from "./format";
 
 export const VIDEO_TASKS: readonly VideoTask[] = ["text", "image", "clip"];
 
+const VIDEO_SOURCES: readonly VideoSource[] = ["builtin", "comfy", "kling", "luma", "runway"];
+
+/**
+ * The source a clip was made by, as its record names it; empty for a clip
+ * that was cut, joined or made better, which no source can make again.
+ */
+export function sourceOf(service: string | undefined): VideoSource | "" {
+  return VIDEO_SOURCES.find((source) => source === service) ?? "";
+}
+
 /**
  * The prompt a task starts with. It is what a video model is told, so it is
  * written in English in every language of the interface; the field keeps
@@ -65,6 +75,12 @@ export function firstSource(sources: readonly VideoSourceChoice[], task: VideoTa
   const having = sourcesFor(sources, task);
   const ready = having.find((item) => item.tasks.some((choice) => choice.task === task && choice.missing === ""));
   return (ready ?? having[0])?.source ?? "";
+}
+
+/** A moment of a clip as `m:ss`, as a player shows it. */
+export function clipClock(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
 /** A moment of a clip as `m:ss.d`. */

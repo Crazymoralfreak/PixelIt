@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+### Licence
+
+- PixelIt is distributed under the Apache 2.0 licence. The `LICENSE` and `NOTICE` files are in the repository, in the installer and in the portable build, and the About window names the licence.
+
+### Local video
+
+- A new Built-in source in the Video mode and in the AI video step makes a clip on this computer without ComfyUI. The engine is stable-diffusion.cpp: the CUDA build for NVIDIA cards with 6 GB of memory or more, Vulkan for other cards, and the processor build where there is no card.
+- The Prepare local video button shows the whole download size and installs the engine, FFmpeg and the Wan 2.2 (5B) GGUF kit as one job.
+- Kits for the built-in source in the Model kits section: Wan 2.2 (5B) GGUF (8 GB of video memory or more, Apache 2.0), LTX-2.3 Distilled GGUF (a clip with sound, 12 GB or more) and MiniMax H3 (FL2VA) (a clip with sound up to 15 seconds long, about 35 GB on the disk, for cards with 24 GB). The card of a kit shows the video memory it needs, warns when the video card has less, and leads to the licence of the model.
+- The Video form with the ComfyUI source and no template offers to install the Wan 2.2 kit with one button. The models are downloaded, the templates are added to the library and the form takes them at once.
+- The Kits folder, in the Model kits section and beside the install button of the video form, sets where the models of kits are downloaded. PixelIt sorts the files into subfolders named as ComfyUI names them and adds those subfolders to the model folders itself, so ComfyUI and the built-in engine find the files without more setup. Kits that are already downloaded stay where they are. The card of a kit shows its folder and a Show in Explorer button.
+- Before a clip is made through ComfyUI, PixelIt starts the installed ComfyUI itself and waits for its answer. A ComfyUI started from PixelIt is started again when the model folders changed after its start.
+- A new component, FFmpeg 6.1.1, continues, joins and enhances clips. It is a separate program under the GPL licence; PixelIt downloads it on request and runs it as an outside tool.
+
+### Continuation and storyboard
+
+- A Continue button on a clip in the studio, in the clip dialog and in the history. The storyboard of the clip opens at once as a timeline: the pieces that exist stand on it, and at the end, in a dashed frame, the piece that is about to be made. The form shows the frame the new piece starts from and asks What happens next in a field of its own; the text of the piece before stands under it and can be taken as a start. The source and the settings come from the piece before. After the generation the pieces are joined into a new clip of the history, and the pieces stay.
+- The storyboard under the player is a timeline: a piece is as wide as it lasts and carries its number and length, and the length of the whole clip stands under the timeline. The Scene text is added to the prompt of every new piece, and a piece has a text of its own. A piece picked on the timeline plays in the player; it can be regenerated from the same first frame, moved and removed. A clip from the history or from a file can be added, and Next piece continues the last one.
+- Frames: the kept part of a piece is set with a bar whose edges are dragged, and the player shows the frame under the edge. The start and the end are also set by the frame the player stands at, or in seconds. The next piece starts from the last frame that is kept, and the frame in the form follows the cut.
+- Transitions: a joint picked on the timeline takes a cut, a dissolve, a fade through black, a slide or a wipe, from 0.1 to 3 seconds long. A transition lies over the end of the piece before it and shows in the clip after Build.
+- When the piece before a joint has changed, the joint is highlighted on the timeline, and the next piece is marked as having a joint that is out of date and offers Regenerate from the new joint.
+- Build writes the final clip into the history. The join always starts from the original pieces, so the clip is encoded once. Storyboard clips in the history have a button that opens their strip.
+- Above the timeline, Whole clip plays the storyboard as one: when the joined clip is up to date it plays that clip, otherwise the pieces play one after another as a draft (transitions look like cuts). The row shows the position, Built or Changed since it was built — draft preview with a Build button beside it, and a playhead runs along the piece that is playing. From here to the end starts from the chosen piece; under the player stands Whole clip · piece 2 of 4 or Piece 2. Opening a storyboard starts in whole-clip mode; picking a piece edits it, and Whole clip returns in one press.
+- The look of a continuation is held by the last frame and the story by the text. After four or five continuations the colours and the detail may drift, and the strip says so.
+
+### Studio tray
+
+- Beside the preview in Create, Edit and Video stands a tray of what was made since the program was opened, in the same look as the open pictures of the editor. A click shows that result, the buttons work on it, and a fresh generation highlights all its pictures; the Making… tile returns to the progress. Clips that stand in a storyboard carry a mark. Ctrl+Tab and Ctrl+Shift+Tab switch while the generation tab is open. A file opened from the history with Edit, Continue or Storyboard stands in the tray as well.
+
+### Enhancing clips
+
+- An Enhance button on a clip with two switches: Sharpness ×2 and Smoothness ×2. The better clip is saved as a new file, the source stays, and the sound is carried over.
+- The built-in sharpness enlarges every frame with the Real-ESRGAN model and works without ComfyUI.
+- A Video Enhance kit for ComfyUI: SeedVR2 3B for sharpness with the frames kept alike and RIFE 4.26 for smoothness. Smoothness works through this kit. With both switches on, sharpness comes first and smoothness after it.
+- The model search and the model folders now include Frame interpolation with the `frame_interpolation` folder, and ComfyUI templates have an Enhance task.
+
 ### Studio
 
 - A third mode, Video, beside Create and Edit. The task is chosen in the form: From text, From a picture or From a clip. The list of sources holds the ones that do the chosen task: ComfyUI with a video template, Kling 4.0, Luma Ray 3.2 and Runway Gen-4.5. The form offers the lengths, shapes and resolutions the chosen source takes. The prompt starts with a text for the task, and you can replace it with your own.

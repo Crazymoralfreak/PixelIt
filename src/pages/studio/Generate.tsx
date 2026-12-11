@@ -33,7 +33,8 @@ import { AutoRun } from "./AutoRun";
 import { EditSource } from "./EditSource";
 import { ASPECTS, NO_EXPAND, applyStyles, expandEmpty, fitRatio, withModel } from "./format";
 import type { StudioHandoff } from "./handoff";
-import { PictureDialog, type PictureItem } from "./PictureDialog";
+import { PictureDialog } from "./PictureDialog";
+import { RecentTray, stepped, useRecent, useTraySwitch, withResult } from "./Recent";
 import { Results } from "./Results";
 import { ServiceStatus } from "./Service";
 import { StyleBar, useStyles } from "./Styles";
@@ -79,6 +80,8 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
     switch (handoff.kind) {
       case "video":
       case "clip":
+      case "continue":
+      case "storyboard":
         setMode("video");
         break;
       case "seed":
@@ -155,8 +158,13 @@ function Pictures({
   const [jobId, setJobId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [previews, setPreviews] = useState<GeneratePreview[]>([]);
+  // The result of the last request, and the picture of the tray that is shown in its place.
   const [record, setRecord] = useState<GeneratedRecord | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const recent = useRecent("picture");
+  const root = useRef<HTMLDivElement>(null);
+  // The picture the dialog shows.
+  const [open, setOpen] = useState<string | null>(null);
   const [seen, setSeen] = useState(0);
   const [launch, setLaunch] = useState<{ token: number; patch: Partial<GenerateRequest>; source: string | null } | null>(null);
   const applyPrompt = useRef<(text: string) => Promise<string>>(async (text) => text);
@@ -244,6 +252,9 @@ function Pictures({
         setSource(handoff.path);
         setStrokes([]);
         setExpand(NO_EXPAND);
+        // A picture of the history that is opened to be changed stands in the tray.
+        recent.add(handoff.path);
+        setChosen(handoff.path);
         break;
       case "similar":
         setMode("edit");
@@ -275,6 +286,8 @@ function Pictures({
         break;
       case "video":
       case "clip":
+      case "continue":
+      case "storyboard":
         // A request for a clip: the video form takes it.
         break;
       case "drop":
@@ -312,13 +325,34 @@ function Pictures({
         throw new Error(`Unknown handoff: ${String(unreachable)}`);
       }
     }
-  }, [handoff, request, seen, setMode]);
+  }, [handoff, request, seen, setMode, recent]);
 
   useAppEvent("generate:preview", (preview) => {
     setPreviews((current) => {
       const rest = current.filter((item) => item.index !== preview.index);
       return [...rest, preview];
     });
+  });
+
+  // The result as the history holds it now; one that was deleted is no longer shown.
+  const fresh = record ? (recent.recordOf(record.id) ?? record) : null;
+  const gone = record !== null && recent.gone(record);
+  useEffect(() => {
+    if (gone) {
+      setRecord(null);
+    }
+  }, [gone]);
+  const tray = withResult(recent.items, fresh);
+  // The picture of the tray that is shown alone; without one the preview shows the result, or its making.
+  const lone = chosen === null ? undefined : tray.find((item) => item.picture.file === chosen);
+  const shown: GeneratedRecord | null = lone ? { ...lone.record, pictures: [lone.picture] } : fresh;
+  const making = busy && !lone;
+  const opened = open === null ? -1 : tray.findIndex((item) => item.picture.file === open);
+  useTraySwitch(root, (by) => {
+    const next = stepped(tray, lone ? lone.picture.file : busy ? "" : (fresh?.pictures[0]?.file ?? ""), by);
+    if (next) {
+      setChosen(next.picture.file);
+    }
   });
 
   if (!ai || !generation || !request) {
@@ -357,7 +391,12 @@ function Pictures({
   const [styledPrompt, styledNegative] = applyStyles(request.prompt, request.negative || generation.negative, chosenStyles);
   const [finalPrompt, finalNegative] = shownRequest(styledPrompt, styledNegative, request.tuning, provider);
   const job = jobId === null ? undefined : jobs.find((item) => item.id === jobId);
-  const items: PictureItem[] = record ? record.pictures.map((picture) => ({ record, picture })) : [];
+
+  /** A result takes the preview. */
+  const show = (made: GeneratedRecord) => {
+    setRecord(made);
+    setChosen(null);
+  };
 
   const set = (patch: Partial<GenerateRequest>) => setRequest({ ...request, ...patch });
 
@@ -445,6 +484,7 @@ function Pictures({
     setBusy(true);
     setPreviews([]);
     setRecord(null);
+    setChosen(null);
     try {
       const key = defaultsKey(next.provider === "none" ? provider : next.provider, next.model);
       await api.aiSettingsSet({
@@ -478,7 +518,7 @@ function Pictures({
       setJobId(id);
       const made = await jobResult<GeneratedRecord>(id);
       tellUpscale(made.notice, t, notify);
-      setRecord(made);
+      show(made);
     } catch (error) {
       showError(error);
     } finally {
@@ -501,7 +541,7 @@ function Pictures({
   const paintDetail = (file: string) => {
     setRefining(true);
     void refine(file, setJobId)
-      .then(setRecord)
+      .then(show)
       .catch(showError)
       .finally(() => {
         setRefining(false);
@@ -688,48 +728,65 @@ function Pictures({
         </Section>
       </div>
       <div className="column">
-        {record || busy ? (
-          <Results
-            record={record}
-            previews={previews}
-            busy={busy}
-            count={request.count}
-            onOpen={setOpen}
-            onVariants={(item) => void run({ prompt: item.prompt, negative: item.negative, seed: null, count: 1, styles: item.styles }, null)}
-            onSimilar={(item, file) => {
-              setMode("edit");
-              setSource(file);
-              void run({ prompt: item.prompt, strength: 0.35, seed: null, count: 1 }, file);
+        <div className="session" ref={root}>
+          <RecentTray
+            items={tray}
+            shown={lone ? [lone.picture.file] : busy ? [] : (fresh?.pictures.map((picture) => picture.file) ?? [])}
+            making={busy}
+            makingShown={making}
+            onPick={(item) => {
+              const file = item.picture.file;
+              // A second press on a picture of the result shows all its pictures again.
+              const again = file === chosen && fresh !== null && fresh.pictures.length > 1 && fresh.pictures.some((picture) => picture.file === file);
+              setChosen(again ? null : file);
             }}
-            onEdit={(path) => {
-              setMode("edit");
-              setSource(path);
-              setStrokes([]);
-              setExpand(NO_EXPAND);
-            }}
-            onUpscale={(file, factor) => {
-              void upscale(file, factor)
-                .then((enlarged) => enlarged && setRecord(enlarged))
-                .catch(showError);
-            }}
-            refining={refining}
-            onRefine={paintDetail}
-            onEditor={openInEditor}
-            onBatch={(files) => {
-              addToQueue(files);
-              notify(t("viewer.addedToBatch", { count: files.length }));
-            }}
-            onReveal={(file) => void api.revealPath(file).catch(showError)}
+            onMaking={() => setChosen(null)}
           />
-        ) : (
-          <EmptyState title={t("studio.emptyTitle")} text={t("studio.emptyText")} />
-        )}
+          <div className="session-view">
+            {shown || making ? (
+              <Results
+                record={making ? null : shown}
+                previews={making ? previews : []}
+                busy={making}
+                count={request.count}
+                onOpen={(index) => setOpen(shown?.pictures[index]?.file ?? null)}
+                onVariants={(item) => void run({ prompt: item.prompt, negative: item.negative, seed: null, count: 1, styles: item.styles }, null)}
+                onSimilar={(item, file) => {
+                  setMode("edit");
+                  setSource(file);
+                  void run({ prompt: item.prompt, strength: 0.35, seed: null, count: 1 }, file);
+                }}
+                onEdit={(path) => {
+                  setMode("edit");
+                  setSource(path);
+                  setStrokes([]);
+                  setExpand(NO_EXPAND);
+                }}
+                onUpscale={(file, factor) => {
+                  void upscale(file, factor)
+                    .then((enlarged) => enlarged && show(enlarged))
+                    .catch(showError);
+                }}
+                refining={refining}
+                onRefine={paintDetail}
+                onEditor={openInEditor}
+                onBatch={(files) => {
+                  addToQueue(files);
+                  notify(t("viewer.addedToBatch", { count: files.length }));
+                }}
+                onReveal={(file) => void api.revealPath(file).catch(showError)}
+              />
+            ) : (
+              <EmptyState title={t("studio.emptyTitle")} text={t("studio.emptyText")} />
+            )}
+          </div>
+        </div>
       </div>
-      {open !== null && record ? (
+      {opened >= 0 ? (
         <PictureDialog
-          items={items}
-          index={open}
-          onIndex={setOpen}
+          items={tray}
+          index={opened}
+          onIndex={(index) => setOpen(tray[index]?.picture.file ?? null)}
           onClose={() => setOpen(null)}
           onRepeat={(item) => set({ prompt: item.prompt, negative: item.negative, styles: item.styles, seed: null })}
           onSeed={(seed) => set({ seed })}
@@ -743,7 +800,7 @@ function Pictures({
           }}
           onUpscale={(file, factor) => {
             void upscale(file, factor)
-              .then((enlarged) => enlarged && setRecord(enlarged))
+              .then((enlarged) => enlarged && show(enlarged))
               .catch(showError);
           }}
           refining={refining}
@@ -760,7 +817,8 @@ function Pictures({
           onCopy={(text) => void copyText(text).then((copied) => copied && notify(t("common.copied")))}
           onSave={(files) => void saveTo(files)}
           onDelete={(files) => {
-            void api.generatedDelete(files).then(() => setRecord(null)).catch(showError);
+            // The history tells what is left: the tray and the preview follow it.
+            void api.generatedDelete(files).then(() => setOpen(null)).catch(showError);
           }}
           onFavorite={(file, on) => {
             void api.generatedFavorite(file, on).catch(showError);

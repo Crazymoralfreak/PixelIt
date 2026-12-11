@@ -123,6 +123,7 @@ pub fn comfy_paths_yaml(models: &ModelLibrary) -> String {
         ("text_encoders", models.of(ModelKind::Clips)),
         ("diffusion_models", models.of(ModelKind::Diffusion)),
         ("clip_vision", models.of(ModelKind::ClipVision)),
+        ("frame_interpolation", models.of(ModelKind::Interpolation)),
     ] {
         let folders: Vec<&str> = folders
             .iter()
@@ -143,6 +144,17 @@ pub fn comfy_paths_yaml(models: &ModelLibrary) -> String {
         }
     }
     text
+}
+
+/// The file a ComfyUI started here reads its model folders from.
+fn comfy_paths_file(paths: &Paths) -> PathBuf {
+    paths.components().join("comfy-paths.yaml")
+}
+
+/// Whether the model folders changed since ComfyUI was last started here.
+/// It reads them once, at its start.
+pub fn comfy_paths_stale(paths: &Paths, models: &ModelLibrary) -> bool {
+    fs::read_to_string(comfy_paths_file(paths)).is_ok_and(|text| text != comfy_paths_yaml(models))
 }
 
 /// One folder Forge can be given. Several folders become links in `root`.
@@ -544,7 +556,8 @@ impl Host {
         }
     }
 
-    fn owns(&self, kind: AppKind) -> bool {
+    /// Whether this section started the program and it still runs.
+    pub fn owns(&self, kind: AppKind) -> bool {
         let mut running = self
             .running
             .lock()
@@ -1647,6 +1660,25 @@ fn noted_release(kind: AppKind, home: &Path) -> String {
         .to_owned()
 }
 
+/// The folder ComfyUI keeps models of a kind in, inside its own install. It
+/// reads that folder without being told, so a kind the library has no folder
+/// for yet still has a place.
+pub fn comfy_folder(home: &Path, kind: ModelKind) -> Option<PathBuf> {
+    let base = comfy_main(home)?.parent()?.to_path_buf();
+    model_dirs(AppKind::Comfy)
+        .iter()
+        .find(|(_, known)| *known == kind)
+        .map(|(relative, _)| base.join(relative))
+}
+
+/// The name ComfyUI gives the folder of a kind: `vae`, `text_encoders`.
+pub fn comfy_folder_name(kind: ModelKind) -> &'static str {
+    model_dirs(AppKind::Comfy)
+        .iter()
+        .find(|(_, known)| *known == kind)
+        .map_or("", |(relative, _)| relative.trim_start_matches("models/"))
+}
+
 /// Points every empty model list at the folder inside this install, creating
 /// the folder when the archive did not. A list that already names a place is
 /// left unchanged.
@@ -1685,6 +1717,7 @@ fn model_dirs(kind: AppKind) -> &'static [(&'static str, ModelKind)] {
             ("models/text_encoders", ModelKind::Clips),
             ("models/diffusion_models", ModelKind::Diffusion),
             ("models/clip_vision", ModelKind::ClipVision),
+            ("models/frame_interpolation", ModelKind::Interpolation),
         ],
         AppKind::Forge => &[
             ("models/Stable-diffusion", ModelKind::Checkpoints),
@@ -2128,7 +2161,7 @@ fn launch_command(
         AppKind::Comfy => {
             extract_desktop_image(&home.join("ComfyDesktop.dmg"), home)?;
             let launch = resolve_comfy(home).ok_or_else(|| missing_comfy(home))?;
-            let yaml = paths.components().join("comfy-paths.yaml");
+            let yaml = comfy_paths_file(paths);
             if let Some(parent) = yaml.parent() {
                 fs::create_dir_all(parent)?;
             }
@@ -2647,6 +2680,29 @@ mod tests {
         assert!(yaml.contains("E:/more"));
         assert!(yaml.contains("loras: |"));
         assert!(!yaml.contains("vae:"));
+    }
+
+    #[test]
+    fn a_new_model_folder_makes_the_list_of_a_running_comfyui_stale() {
+        let home = tempfile::tempdir().unwrap();
+        let paths = Paths::at(home.path());
+        let mut models = ModelLibrary {
+            vaes: vec![String::from("D:/vae")],
+            ..ModelLibrary::default()
+        };
+        // ComfyUI was never started here: there is nothing to compare with.
+        assert!(!comfy_paths_stale(&paths, &models));
+        let file = comfy_paths_file(&paths);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, comfy_paths_yaml(&models)).unwrap();
+        assert!(!comfy_paths_stale(&paths, &models));
+        models.vaes.push(String::from("E:/kits/vae"));
+        assert!(comfy_paths_stale(&paths, &models));
+        assert_eq!(comfy_folder_name(ModelKind::Clips), "text_encoders");
+        assert_eq!(
+            comfy_folder_name(ModelKind::Interpolation),
+            "frame_interpolation"
+        );
     }
 
     #[test]

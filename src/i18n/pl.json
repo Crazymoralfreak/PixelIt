@@ -94,7 +94,7 @@
   },
   "about": {
     "text": "Przeglądanie, edycja, przetwarzanie wsadowe i generowanie obrazów. Wszystko działa na Twoim komputerze; program łączy się z siecią tylko na Twoje polecenie.",
-    "license": "Licencja MIT",
+    "license": "Licencja Apache 2.0",
     "whatsNew": "Co nowego",
     "whatsNewIn": "Co nowego w wersji {version}",
     "noNews": "Lista zmian jest pusta",
@@ -382,7 +382,8 @@
       "kit": "ComfyUI nie ma szablonu wideo dla tego zadania. Zainstaluj zestaw Wan 2.2.",
       "cloudOff": "To usługa zewnętrzna, a usługi zewnętrzne są wyłączone. Włącz je w trybie „Wideo” w studiu.",
       "key": "Usługa nie ma klucza. Wpisz klucz w trybie „Wideo” w studiu.",
-      "none": "Brak źródła dla tego zadania. Zainstaluj zestaw wideo dla ComfyUI albo podłącz usługę zewnętrzną."
+      "none": "Brak źródła dla tego zadania. Zainstaluj zestaw wideo dla ComfyUI albo podłącz usługę zewnętrzną.",
+      "engine": "Lokalne wideo nie jest jeszcze przygotowane: potrzebne są silnik, FFmpeg i model. Przygotuj je jednym przyciskiem w trybie „Wideo” w studiu."
     },
     "videoOpenStudio": "Otwórz studio",
     "videoPromptHint": "Bez tekstu krok nie tworzy klipu.",
@@ -902,7 +903,7 @@
       "emptyTitle": "Tutaj pojawi się wideo",
       "emptyText": "Wybierz zadanie i źródło, opisz klip i kliknij „Utwórz wideo”.",
       "animated": "Szablon zapisał animowany obraz. Pokaż plik, aby go obejrzeć.",
-      "needKit": "ComfyUI nie ma szablonu wideo dla tego zadania. Zainstaluj zestaw Wan 2.2 na stronie „Modele i AI” albo dodaj własny szablon.",
+      "needKit": "ComfyUI nie ma jeszcze szablonu wideo dla tego zadania. Zestaw pobierze modele i doda szablony; po pobraniu PixelIt sam je podłączy. Własny szablon można dodać na stronie „Modele i AI”.",
       "openKits": "Otwórz zestawy",
       "needCloud": "{name} to usługa zewnętrzna: prompt, obraz lub klip opuszczają ten komputer. Usługi zewnętrzne są teraz wyłączone.",
       "noSource": "Brak źródła dla tego zadania. Zainstaluj zestaw wideo dla ComfyUI albo podłącz usługę zewnętrzną na stronie „Modele i AI”.",
@@ -919,7 +920,108 @@
       "trimRange": "Przytnij: {from} – {to}",
       "toEnd": "koniec",
       "trimHint": "Przycinanie działa bez modelu: fragment jest zapisywany jako nowy klip MP4, a oryginał zostaje.",
-      "fromPlayer": "Z odtwarzacza"
+      "fromPlayer": "Z odtwarzacza",
+      "builtin": "Wbudowany",
+      "model": "Model",
+      "continue": "Kontynuuj",
+      "setup": "Przygotuj lokalne wideo · {size}",
+      "setupNoSize": "Przygotuj lokalne wideo",
+      "setupHint": "Wbudowane źródło potrzebuje silnika, FFmpeg i modelu. PixelIt pobierze je i skonfiguruje jednym zadaniem.",
+      "setupParts": "Zostanie zainstalowane: {parts}.",
+      "setupSlow": "Ten komputer nie ma karty graficznej z wystarczającą pamięcią: klip będzie powstawał bardzo długo.",
+      "mediaTitle": "Potrzebny jest FFmpeg",
+      "mediaText": "Kontynuowanie i łączenie klipów działa przez FFmpeg. Pobrać go ({size})?",
+      "mediaInstall": "Pobierz",
+      "kitSetup": "Zainstaluj zestaw {name} · {size}"
+    },
+    "board": {
+      "title": "Scenorys",
+      "open": "Otwórz scenorys tego klipu",
+      "name": "Nazwa",
+      "scene": "Opis sceny",
+      "sceneHint": "Bohaterowie, miejsce i styl. Dodawane do zapytania każdego nowego fragmentu.",
+      "piece": "Fragment {number}",
+      "piecePrompt": "Co dzieje się w tym fragmencie",
+      "stale": "Łączenie nieaktualne",
+      "missing": "Nie znaleziono pliku",
+      "again": "Wygeneruj ponownie",
+      "againHint": "Nowy wariant fragmentu z tym samym początkiem",
+      "rejoin": "Wygeneruj ponownie od nowego łączenia",
+      "earlier": "Wcześniej",
+      "later": "Później",
+      "drop": "Usuń",
+      "next": "Następny fragment",
+      "addFromHistory": "Dodaj z historii…",
+      "addFile": "Dodaj plik…",
+      "build": "Złóż",
+      "built": "Scenorys złożono w nowy klip",
+      "joined": "Złożony ze scenorysu",
+      "hide": "Ukryj",
+      "remove": "Usuń scenorys",
+      "removeText": "Scenorys zostanie usunięty. Jego klipy zostaną w historii.",
+      "limit": "Wygląd kontynuacji opiera się na ostatniej klatce, a fabuła na tekście. Po czterech–pięciu kontynuacjach kolory i szczegóły mogą się rozjechać.",
+      "willBe": "do utworzenia",
+      "making": "tworzenie…",
+      "total": "Długość klipu: {length} · fragmenty: {count}.",
+      "nextFrom": "Linią przerywaną oznaczono fragment, który zostanie utworzony: jest kontynuacją fragmentu {number}.",
+      "pick": "Wybierz fragment lub łączenie na osi czasu, aby je zmienić.",
+      "joint": "Łączenie {from} → {to}",
+      "transition": "Przejście",
+      "fade": "Czas przejścia",
+      "fadeHint": "Przejście nakłada się na koniec poprzedniego fragmentu, więc klip skraca się o jego długość. Pojawi się w klipie po złożeniu.",
+      "cutNote": "Fragmenty następują po sobie klatka po klatce. Tak najlepiej wygląda kontynuacja zaczęta od ostatniej klatki.",
+      "staleText": "Fragment {number} zaczynał się od innej klatki: poprzedni fragment od tego czasu się zmienił. Łączenie może być widoczne.",
+      "keep": "Zostaw",
+      "startHere": "Początek na pokazanej klatce",
+      "endHere": "Koniec na pokazanej klatce",
+      "whole": "Cały klip",
+      "cutHint": "Przeciągnij krawędzie paska albo zatrzymaj odtwarzacz na klatce i ustaw ją jako początek lub koniec. Następny fragment kontynuuje ostatnią zostawioną klatkę.",
+      "transitions": {
+        "cut": "Cięcie",
+        "fade": "Przenikanie",
+        "black": "Przez czerń",
+        "slide": "Przesunięcie",
+        "wipe": "Kurtyna"
+      },
+      "wholeClip": "Cały klip",
+      "pause": "Pauza",
+      "fresh": "Złożony",
+      "changed": "Zmieniony od złożenia — podgląd roboczy",
+      "unbuilt": "Jeszcze nie złożony — podgląd roboczy",
+      "draftHint": "Podgląd roboczy odtwarza fragmenty jeden po drugim: przejścia wyglądają jak cięcia, a między fragmentami może być krótka pauza. „Złóż” pokaże klip dokładnie.",
+      "fromHere": "Stąd do końca",
+      "wholeAt": "Cały klip · fragment {number} z {count}"
+    },
+    "enhance": {
+      "open": "Ulepsz",
+      "title": "Ulepsz klip",
+      "sharp": "Ostrość ×2",
+      "smooth": "Płynność ×2",
+      "sharpBuiltin": "Każda klatka jest powiększana modelem Real-ESRGAN. Działa bez ComfyUI; długi klip zajmuje dużo czasu, a drobne szczegóły mogą lekko migotać.",
+      "sharpComfy": "SeedVR2 w ComfyUI dorysowuje szczegóły spójnie między klatkami.",
+      "smoothHint": "RIFE w ComfyUI dorysowuje klatki pośrednie: liczba klatek na sekundę podwaja się.",
+      "smoothNeedsKit": "Płynność działa przez ComfyUI. Zainstaluj zestaw „Video Enhance” na stronie „Modele i AI”.",
+      "way": "Model",
+      "needs": "Trzeba pobrać: {names}.",
+      "download": "Pobierz · {size}",
+      "remote": "ComfyUI działa na innym komputerze: klip zostanie tam wysłany.",
+      "keeps": "Ulepszony klip jest zapisywany jako nowy plik w historii, a oryginał zostaje. Najpierw ostrość, potem płynność.",
+      "made": "Ulepszony"
+    },
+    "nextPiece": {
+      "title": "Kontynuacja: {name}",
+      "from": "Nowy fragment zaczyna się od tej klatki, na której kończy się scenorys. Aby zacząć od innej klatki, przesuń koniec ostatniego fragmentu na osi czasu.",
+      "prompt": "Co dalej",
+      "promptHint": "Opisz, co dzieje się w nowym fragmencie: akcję, ruch kamery. Opis sceny ze scenorysu jest dodawany do zapytania automatycznie.",
+      "placeholder": "Na przykład: kamera powoli się oddala, bohater odwraca się i odchodzi we mgłę",
+      "before": "Wcześniej: {text}",
+      "useBefore": "Użyj jako podstawy"
+    },
+    "recent": {
+      "label": "Utworzone od uruchomienia programu",
+      "making": "Tworzenie…",
+      "board": "Należy do scenorysu",
+      "keys": "{next} — następny wynik, {previous} — poprzedni"
     }
   },
   "vision": {
@@ -1071,7 +1173,8 @@
       "inpaint": "Usuwanie obiektów",
       "faces": "Odtwarzanie twarzy",
       "detector": "Wykrywanie twarzy",
-      "translate": "Tłumaczenie"
+      "translate": "Tłumaczenie",
+      "media": "Pliki wideo"
     },
     "kindText": {
       "runtime": "ONNX Runtime z DirectML: potrzebny wszystkim wbudowanym modelom.",
@@ -1082,7 +1185,8 @@
       "inpaint": "Wypełnia zamalowany obszar na podstawie otoczenia.",
       "faces": "Wyostrza twarze na zdjęciach.",
       "detector": "Znajduje twarze do odtworzenia.",
-      "translate": "Tłumaczy prompt na angielski na tym komputerze."
+      "translate": "Tłumaczy prompt na angielski na tym komputerze.",
+      "media": "FFmpeg: łączy klipy, wyciąga z nich klatki i zapisuje pliki MP4."
     },
     "keyPaste": "Wklej klucz – zapisze się od razu",
     "allowCloudTitle": "Zezwolić na usługi zewnętrzne?",
@@ -1152,7 +1256,8 @@
         "upscale": "Upscalers",
         "clips": "Text encoders (CLIP)",
         "diffusion": "Diffusion models",
-        "clipVision": "CLIP Vision"
+        "clipVision": "CLIP Vision",
+        "interpolation": "Frame interpolation"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1245,7 +1350,8 @@
         "edit": "Edycja obrazu",
         "textVideo": "Wideo z tekstu",
         "imageVideo": "Wideo z obrazu",
-        "clipVideo": "Wideo z klipu"
+        "clipVideo": "Wideo z klipu",
+        "enhance": "Ulepszanie klipu"
       },
       "origin": {
         "kit": "Z zestawu",
@@ -1254,8 +1360,8 @@
     },
     "kits": {
       "title": "Zestawy modeli",
-      "text": "Zestaw to pliki modeli do jednego rodzaju pracy i szablony ComfyUI, które z nich korzystają. Pliki trafiają do wspólnych folderów modeli, szablony do biblioteki szablonów.",
-      "textNoComfy": "Zestawy działają w ComfyUI. Zainstaluj go powyżej lub wskaż jego folder; pliki i szablony zestawu można pobrać już teraz.",
+      "text": "Zestaw to pliki modeli do jednego rodzaju pracy. Zestawy z oznaczeniem „Wbudowany silnik” PixelIt uruchamia sam. Pozostałe mają szablony ComfyUI: pliki trafiają do wspólnych folderów modeli, szablony do biblioteki szablonów.",
+      "textNoComfy": "Zestawy z oznaczeniem „ComfyUI” działają w ComfyUI. Zainstaluj go powyżej lub wskaż jego folder; pliki i szablony takiego zestawu można pobrać już teraz.",
       "ready": "Zainstalowany",
       "install": "Zainstaluj · {size}",
       "addTemplates": "Dodaj szablony",
@@ -1264,8 +1370,24 @@
       "outdated": "Szablony tego zestawu wymagają ComfyUI {version} lub nowszego. Zaktualizuj ComfyUI na jego karcie powyżej.",
       "about": {
         "ideogram46": "Obrazy z opisu i poprawki słowami, z bezbłędnymi napisami. Wersja int8 dla karty graficznej z 24 GB pamięci. Warunki użytkowania są pod przyciskiem „Licencja”.",
-        "wan22": "Klipy z tekstu i z obrazu: do pięciu sekund, 720p. Wersja 5B dla karty graficznej od 8 GB pamięci."
-      }
+        "wan22": "Klipy z tekstu i z obrazu: do pięciu sekund, 720p. Wersja 5B dla karty graficznej od 8 GB pamięci.",
+        "wan22-gguf": "Klipy z tekstu i z obrazu na wbudowanym silniku: do pięciu sekund, 720p, bez dźwięku. Karta graficzna od 8 GB pamięci. Od tego zestawu zaczyna się lokalne wideo.",
+        "ltx23-gguf": "Klipy z dźwiękiem z tekstu i z obrazu na wbudowanym silniku: do dziesięciu sekund, 1024×576. Karta graficzna od 12 GB pamięci, wygodniej z 16 GB.",
+        "minimax-h3-gguf": "Klipy z dźwiękiem z tekstu i z obrazu na wbudowanym silniku: do piętnastu sekund, 1344×768. Pliki zajmują około 35 GB, potrzebna jest karta graficzna z 24 GB pamięci; na mniejszej klip powstaje bardzo długo albo się nie udaje.",
+        "video-enhance": "Ulepszanie gotowych klipów w ComfyUI: SeedVR2 podwaja ostrość, RIFE podwaja liczbę klatek na sekundę. Uruchamia się przyciskiem „Ulepsz” przy klipie."
+      },
+      "engine": "Wbudowany silnik",
+      "sound": "Z dźwiękiem",
+      "memory": "Pamięć karty od {count} GB",
+      "lowMemory": "Karta graficzna tego komputera ma {have} GB pamięci, a zestaw potrzebuje co najmniej {need} GB: klip może się nie udać albo powstawać bardzo długo.",
+      "licenceNamed": "Licencja: {name}",
+      "home": "Folder zestawów",
+      "homeNone": "Foldery standardowe",
+      "homeUsual": "Modele dla ComfyUI są pobierane do jego folderów modeli, a modele wbudowanego silnika do folderu danych PixelIt. Wybierz własny folder, aby przechowywać zestawy w innym miejscu.",
+      "homeChosen": "Nowe zestawy są pobierane do tego folderu. PixelIt rozkłada pliki do podfolderów i sam podłącza je do ComfyUI i wbudowanego silnika. Pobrane wcześniej zestawy zostają na swoim miejscu i działają dalej.",
+      "folder": "Folder: {path}",
+      "folderNext": "Zostanie pobrany do folderu: {path}",
+      "noFolder": "Nie ma jeszcze folderu na pliki zestawu. Wybierz folder zestawów albo zainstaluj ComfyUI."
     }
   },
   "assistant": {
@@ -1456,10 +1578,19 @@
     "videoFailed": "Nie udało się utworzyć wideo",
     "videoNeedsClip": "Wybierz klip do zmiany",
     "videoNeedsImage": "Wybierz obraz, od którego zacznie się klip",
-    "videoNoSource": "Żadne źródło wideo nie jest gotowe do tego zadania. Zainstaluj zestaw wideo dla ComfyUI albo podłącz usługę zewnętrzną w trybie „Wideo” w studiu.",
+    "videoNoSource": "Żadne źródło wideo nie jest gotowe do tego zadania. Przygotuj lokalne wideo albo podłącz usługę zewnętrzną w trybie „Wideo” w studiu.",
     "videoNoTemplate": "ComfyUI nie ma szablonu wideo dla tego zadania. Zainstaluj zestaw Wan 2.2 na stronie „Modele i AI” albo dodaj własny szablon.",
     "videoStalled": "Usługa nie zgłaszała postępu przez {minutes} min, więc oczekiwanie przerwano. Klip mógł powstać: sprawdź na swoim koncie w usłudze.",
-    "videoTaskUnsupported": "{source} nie wykonuje tego zadania. Wybierz inne źródło."
+    "videoTaskUnsupported": "{source} nie wykonuje tego zadania. Wybierz inne źródło.",
+    "mediaMissing": "FFmpeg nie jest zainstalowany: jest potrzebny do pracy z plikami wideo",
+    "mediaFailed": "FFmpeg nie mógł przetworzyć klipu",
+    "enhanceNeedsComfy": "Płynność działa przez ComfyUI: zainstaluj zestaw „Video Enhance” na stronie „Modele i AI”.",
+    "sequenceEmpty": "Scenorys nie ma fragmentów",
+    "sequenceMissing": "Nie znaleziono scenorysu",
+    "sequenceNoRequest": "Ten fragment nie ma zapytania: został przycięty, połączony, ulepszony albo dodany z pliku. Zastąp go nowym klipem.",
+    "videoNoEngine": "Wbudowany silnik wideo nie jest zainstalowany. Przygotuj lokalne wideo w trybie „Wideo” w studiu.",
+    "videoNoModel": "Wbudowany silnik wideo nie ma modelu. Zainstaluj zestaw Wan 2.2 (5B) GGUF na stronie „Modele i AI”.",
+    "videoTooSlow": "Silnik nie ukończył klipu w {hours} godz. i został zatrzymany. Wybierz krótszy albo mniejszy klip."
   },
   "native": {
     "tray": {
@@ -1501,6 +1632,9 @@
       "pictures": "Obrazy",
       "allFiles": "Wszystkie pliki",
       "openFolder": "Wybierz folder"
+    },
+    "job": {
+      "videoSetup": "Lokalne wideo"
     }
   },
   "english": {

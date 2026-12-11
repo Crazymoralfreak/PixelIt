@@ -153,13 +153,16 @@ jobs:
             throw "The installer was not signed: $signatureFile is missing"
           }
 
-          # The portable copy: the program, the worker beside it and the marker
-          # that makes PixelIt keep its data in the "data" folder next to itself.
+          # The portable copy: the program, the worker beside it, the licence
+          # files and the marker that makes PixelIt keep its data in the "data"
+          # folder next to itself.
           $portable = "PixelIt_${env:VERSION}_x64-portable.zip"
           $portableFolder = Join-Path $env:RUNNER_TEMP "PixelIt"
           New-Item -ItemType Directory -Force -Path $portableFolder | Out-Null
           Copy-Item target/release/PixelIt.exe (Join-Path $portableFolder "PixelIt.exe")
           Copy-Item target/release/pixelit-worker.exe (Join-Path $portableFolder "pixelit-worker.exe")
+          Copy-Item LICENSE (Join-Path $portableFolder "LICENSE")
+          Copy-Item NOTICE (Join-Path $portableFolder "NOTICE")
           New-Item -ItemType File -Force -Path (Join-Path $portableFolder "portable") | Out-Null
           Compress-Archive -Path $portableFolder -DestinationPath $portable -Force
 

@@ -188,4 +188,4 @@ cargo test --workspace
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The licences of the libraries PixelIt is built from are listed on the "About" page; the RAW decoder `rawler` is LGPL-2.1. Downloaded models and components have their own licences, shown next to each of them.
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Versions up to and including 0.0.6 were released under the MIT licence and stay under it. The licences of the libraries PixelIt is built from are listed on the "About" page; the RAW decoder `rawler` is LGPL-2.1. Downloaded models and components have their own licences, shown next to each of them.

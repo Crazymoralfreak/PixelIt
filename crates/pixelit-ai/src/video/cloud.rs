@@ -72,7 +72,7 @@ fn base(source: VideoSource) -> &'static str {
         VideoSource::Kling => KLING,
         VideoSource::Luma => LUMA,
         VideoSource::Runway => RUNWAY,
-        VideoSource::Comfy => "",
+        VideoSource::Builtin | VideoSource::Comfy => "",
     }
 }
 
@@ -142,7 +142,7 @@ pub(super) fn choice(source: VideoSource, settings: &AiSettings) -> SourceChoice
                 })
                 .collect()
         }
-        VideoSource::Comfy => Vec::new(),
+        VideoSource::Builtin | VideoSource::Comfy => Vec::new(),
     };
     let missing = if !settings.allow_cloud {
         "cloudOff"
@@ -547,7 +547,7 @@ pub(super) fn run(
         VideoSource::Kling => kling(net, &key, job, cancel, progress),
         VideoSource::Luma => luma(net, &key, job, cancel, progress),
         VideoSource::Runway => runway(net, &key, job, cancel, progress),
-        VideoSource::Comfy => Err(unsupported(job)),
+        VideoSource::Builtin | VideoSource::Comfy => Err(unsupported(job)),
     }
 }
 

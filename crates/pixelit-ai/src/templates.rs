@@ -132,6 +132,8 @@ pub enum Task {
     ImageVideo,
     /// A clip from a clip.
     ClipVideo,
+    /// A clip made better: it takes a clip and no text.
+    Enhance,
 }
 
 /// Where a template came from.
@@ -636,6 +638,7 @@ fn task_of(output: Output, slots: &[Slot]) -> Task {
     match output {
         Output::Image if has(Role::Image) => Task::Edit,
         Output::Image => Task::Create,
+        Output::Video if has(Role::Video) && !has(Role::Prompt) => Task::Enhance,
         Output::Video if has(Role::Video) => Task::ClipVideo,
         Output::Video if has(Role::Image) => Task::ImageVideo,
         Output::Video => Task::TextVideo,

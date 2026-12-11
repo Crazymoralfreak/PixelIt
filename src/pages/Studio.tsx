@@ -63,6 +63,8 @@ export default function StudioPage() {
           }
           onSimilar={(record, path) => send({ token: fresh(), kind: "similar", record, path })}
           onEdit={(path) => send(isClip(path) ? { token: fresh(), kind: "clip", path } : { token: fresh(), kind: "edit", path })}
+          onContinue={(path) => send({ token: fresh(), kind: "continue", path })}
+          onStoryboard={(path) => send({ token: fresh(), kind: "storyboard", path })}
         />
       </div>
       <div className="column" hidden={tab !== "vision"}>

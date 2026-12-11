@@ -69,6 +69,7 @@ const KINDS: readonly ComponentKind[] = [
   "detector",
   "translate",
   "generator",
+  "media",
   "pdf",
 ];
 /** Tasks the one-click setup covers with one model each. */

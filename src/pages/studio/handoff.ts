@@ -12,4 +12,8 @@ export type StudioHandoff =
   /** A clip to make again: the video form takes its request, and `run` starts it. */
   | { token: number; kind: "video"; record: GeneratedRecord; run: boolean }
   /** A clip to change. */
-  | { token: number; kind: "clip"; path: string };
+  | { token: number; kind: "clip"; path: string }
+  /** A clip to continue: the video form starts its next piece from the last frame. */
+  | { token: number; kind: "continue"; path: string }
+  /** A clip whose storyboard the video form opens. */
+  | { token: number; kind: "storyboard"; path: string };

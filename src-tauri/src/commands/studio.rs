@@ -16,6 +16,7 @@ use tauri::Emitter;
 use pixelit_ai::generate::{self, save_generated, GenerateRequest, Outcome, Source};
 use pixelit_ai::parameters::{self, Parameters};
 use pixelit_ai::templates::{self, Draft, Slot, Template};
+use pixelit_ai::video::setup::Setup;
 use pixelit_ai::video::{self, SourceChoice};
 use pixelit_ai::{
     history, styles, AppKind, Expand, GenerationProvider, Style, VideoRequest, VideoSource,
@@ -28,8 +29,9 @@ use pixelit_engine::{JobContext, Lane};
 use super::neural::confirm_cloud;
 use super::{display, CoreState};
 use crate::app::Core;
+use crate::shell::text::text;
 
-fn changed(core: &Core) {
+pub(super) fn changed(core: &Core) {
     let _ = core.app().emit("generated:changed", ());
 }
 
@@ -574,7 +576,7 @@ pub fn upscalers_list(core: CoreState<'_>) -> Vec<pixelit_ai::upscale::Upscaler>
     pixelit_ai::upscale::list(core.ai.net(), core.paths(), &core.ai.settings())
 }
 
-fn with_notice(entry: &history::Record, notice: &str) -> Result<serde_json::Value> {
+pub(super) fn with_notice(entry: &history::Record, notice: &str) -> Result<serde_json::Value> {
     let mut value =
         serde_json::to_value(entry).map_err(|error| Error::new("internal").detail(error))?;
     if !notice.is_empty() {
@@ -586,7 +588,7 @@ fn with_notice(entry: &history::Record, notice: &str) -> Result<serde_json::Valu
 // ---------------------------------------------------------------------- video
 
 /// A record with the full paths of its files, as the interface takes it.
-fn shown(core: &Core, mut entry: history::Record) -> history::Record {
+pub(super) fn shown(core: &Core, mut entry: history::Record) -> history::Record {
     let folder = core.paths().generated();
     for picture in &mut entry.pictures {
         picture.file = display(&folder.join(&picture.file));
@@ -600,10 +602,51 @@ pub fn video_options(core: CoreState<'_>) -> Vec<SourceChoice> {
     core.ai.video_options()
 }
 
-/// Makes a clip as a job. The result is the history entry with the path of
-/// the saved file.
+/// What local video still needs: the engine, FFmpeg, a kit of models and
+/// the size of their downloads.
 #[tauri::command(async)]
-pub fn video_start(core: CoreState<'_>, request: VideoRequest, confirmed: bool) -> Result<u64> {
+pub fn video_setup(core: CoreState<'_>) -> Setup {
+    core.ai.video_setup()
+}
+
+/// Installs what local video still needs as one job.
+#[tauri::command(async)]
+pub fn video_prepare(core: CoreState<'_>) -> Result<u64> {
+    core.ensure_not_updating()?;
+    let title = text(&core.lang(), "native.job.videoSetup", &[]);
+    let core = Arc::clone(core.inner());
+    Ok(core.engine.jobs.spawn_once("install", &title, Lane::Io, {
+        let core = Arc::clone(&core);
+        move |job: &JobContext| {
+            let mut progress = |done: u64, total: u64, file: &str| job.progress(done, total, file);
+            let prepared = core.ai.video_prepare(&mut progress, &job.cancel);
+            // A part that arrived before a failure is already in its place.
+            let _ = core.app().emit("ai:changed", ());
+            prepared?;
+            Ok(json!({ "prepared": true }))
+        }
+    }))
+}
+
+/// The lane a clip from this source is made in. A service works on its own
+/// computers, so the video card stays free.
+pub(super) fn lane(source: VideoSource) -> Lane {
+    match source {
+        VideoSource::Builtin | VideoSource::Comfy => Lane::Gpu,
+        VideoSource::Kling | VideoSource::Luma | VideoSource::Runway => Lane::Io,
+    }
+}
+
+/// Makes a clip as a job. The result is the history entry with the path of
+/// the saved file. With `continues` the clip is the next piece of that one:
+/// the pieces are joined, and the result is the joined clip.
+#[tauri::command(async)]
+pub fn video_start(
+    core: CoreState<'_>,
+    request: VideoRequest,
+    confirmed: bool,
+    continues: Option<String>,
+) -> Result<u64> {
     core.ensure_not_updating()?;
     if request.prompt.trim().is_empty() {
         return Err(Error::new("emptyPrompt"));
@@ -613,23 +656,31 @@ pub fn video_start(core: CoreState<'_>, request: VideoRequest, confirmed: bool) 
         core.ai.video_leaves_computer(request.source),
         confirmed,
     )?;
-    // A service works on its own computers, so the video card stays free.
-    let lane = match request.source {
-        VideoSource::Comfy => Lane::Gpu,
-        VideoSource::Kling | VideoSource::Luma | VideoSource::Runway => Lane::Io,
-    };
+    let continues = continues.filter(|file| !file.trim().is_empty());
     let title: String = request.prompt.chars().take(60).collect();
     let core = Arc::clone(core.inner());
-    Ok(core.engine.jobs.spawn("video", &title, lane, {
-        let core = Arc::clone(&core);
-        move |job: &JobContext| {
-            let progress =
-                |done: u32, whole: u32| job.progress(u64::from(done), u64::from(whole), "");
-            let entry = core.ai.video(&request, None, "", &job.cancel, &progress)?;
-            changed(&core);
-            with_notice(&shown(&core, entry), "")
-        }
-    }))
+    Ok(core
+        .engine
+        .jobs
+        .spawn("video", &title, lane(request.source), {
+            let core = Arc::clone(&core);
+            move |job: &JobContext| {
+                let progress =
+                    |done: u32, whole: u32| job.progress(u64::from(done), u64::from(whole), "");
+                let entry = match &continues {
+                    Some(file) => {
+                        let joined = core.ai.video_extend(&request, file, &job.cancel, &progress);
+                        // The piece is in the history even when the join failed.
+                        let _ = core.app().emit("sequences:changed", ());
+                        changed(&core);
+                        joined?
+                    }
+                    None => core.ai.video(&request, None, "", &job.cancel, &progress)?,
+                };
+                changed(&core);
+                with_notice(&shown(&core, entry), "")
+            }
+        }))
 }
 
 /// Cuts the part between two moments out of a clip and keeps it as a new

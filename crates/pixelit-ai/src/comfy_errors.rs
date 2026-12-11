@@ -44,6 +44,9 @@ pub(crate) fn file_slot(node: &str, input: &str) -> Option<Slot> {
             "clip_name" | "clip_name1" | "clip_name2" | "clip_name3" | "clip_name4",
         ) => slot("text_encoders", Some(ModelKind::Clips)),
         ("UpscaleModelLoader", "model_name") => slot("upscale_models", Some(ModelKind::Upscale)),
+        ("FrameInterpolationModelLoader", "model_name") => {
+            slot("frame_interpolation", Some(ModelKind::Interpolation))
+        }
         ("StyleModelLoader", "style_model_name") => slot("style_models", None),
         ("GLIGENLoader", "gligen_name") => slot("gligen", None),
         ("PhotoMakerLoader", "photomaker_model_name") => slot("photomaker", None),

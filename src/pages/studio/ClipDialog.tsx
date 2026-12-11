@@ -1,5 +1,6 @@
 // A large view of one clip, with the request that made it and the things
-// that can be done with it: a part of it, a frame of it, another clip.
+// that can be done with it: a part of it, a frame of it, another clip, its
+// next piece, a sharper or smoother copy.
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
@@ -22,6 +23,9 @@ export function ClipDialog({
   onRepeat,
   onVariants,
   onEdit,
+  onContinue,
+  onEnhance,
+  onStoryboard,
   onCopy,
   onDelete,
   onFavorite,
@@ -35,6 +39,12 @@ export function ClipDialog({
   onVariants: (record: GeneratedRecord) => void;
   /** Opens the clip as the one to change. */
   onEdit: (file: string) => void;
+  /** Starts the next piece of the clip from its last frame. */
+  onContinue: (file: string) => void;
+  /** Opens the choice of what to make better. */
+  onEnhance: (file: string) => void;
+  /** Opens the storyboard of the clip. */
+  onStoryboard: (file: string) => void;
   onCopy: (text: string) => void;
   onDelete: (files: string[]) => void;
   onFavorite: (file: string, on: boolean) => void;
@@ -79,9 +89,32 @@ export function ClipDialog({
   const { record, picture } = item;
   const prompt = record.prompt || record.finalPrompt;
   const task = record.task ?? "";
+  /** How the clip came to be: cut, joined, made better, or made for a task. */
+  const origin = () => {
+    switch (record.service) {
+      case "trim":
+        return t("studio.video.part");
+      case "join":
+        return t("studio.board.joined");
+      case "enhance":
+        return t("studio.enhance.made");
+      case "builtin":
+      case "comfy":
+      case "kling":
+      case "luma":
+      case "runway":
+      case "":
+      case undefined:
+        return task === "" ? "" : td(`studio.video.task.${task}`);
+      default: {
+        const unreachable: never = record.service;
+        return unreachable;
+      }
+    }
+  };
   const about = [
     td(`studio.kind.${record.kind}`),
-    record.service === "trim" ? t("studio.video.part") : task === "" ? "" : td(`studio.video.task.${task}`),
+    origin(),
     record.model,
     record.duration ? t("studio.video.seconds", { count: record.duration }) : "",
     picture.width > 0 ? `${picture.width}×${picture.height}` : "",
@@ -131,6 +164,15 @@ export function ClipDialog({
             </Button>
             <Button small disabled={prompt === ""} onClick={() => onVariants(record)}>
               {t("studio.more")}
+            </Button>
+            <Button small variant="primary" onClick={() => onContinue(picture.file)}>
+              {t("studio.video.continue")}
+            </Button>
+            <Button small onClick={() => onEnhance(picture.file)}>
+              {t("studio.enhance.open")}
+            </Button>
+            <Button small onClick={() => onStoryboard(picture.file)}>
+              {t("studio.board.title")}
             </Button>
             <Button small onClick={() => onEdit(picture.file)}>
               {t("studio.editThis")}

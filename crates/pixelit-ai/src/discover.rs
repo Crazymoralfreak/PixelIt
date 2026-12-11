@@ -146,7 +146,7 @@ fn picture_kind(ask: PictureAsk, answer: &Value) -> Option<(ServerKind, Vec<Stri
 }
 
 /// The port of a local address, when the address names one.
-fn local_port(url: &str) -> Option<u16> {
+pub(crate) fn local_port(url: &str) -> Option<u16> {
     if !crate::net::is_local(url) {
         return None;
     }

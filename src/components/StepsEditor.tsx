@@ -36,6 +36,7 @@ import type {
   Stroke,
   UpscaleEngine,
   Upscaler,
+  VideoSourceChoice,
   WatermarkOp,
 } from "../types";
 import {
@@ -628,9 +629,13 @@ function AiVideoForm({ op, onChange }: { op: AiVideoOp; onChange: (op: Op) => vo
   const durations = choice?.durations ?? [];
   const aspects = choice?.aspects ?? [];
   const resolutions = choice?.resolutions ?? [];
-  const templates = place?.source === "comfy" ? (choice?.templates ?? []) : [];
+  // ComfyUI has templates and the engine has models; a service has neither.
+  const templates = place?.source === "comfy" || place?.source === "builtin" ? (choice?.templates ?? []) : [];
   /** Another task or source has other lists, so the values go back to its own. */
   const reset = { template: "", duration: 0, aspect: "", resolution: "" };
+  const sourceName = (item: VideoSourceChoice) => (item.source === "builtin" ? t("studio.video.builtin") : item.name);
+  // The engine without a model is prepared in the same place as the engine itself.
+  const lack = choice && place?.source === "builtin" && choice.missing === "kit" ? "engine" : (choice?.missing ?? "");
 
   return (
     <>
@@ -646,25 +651,25 @@ function AiVideoForm({ op, onChange }: { op: AiVideoOp; onChange: (op: Op) => vo
           }
         />
       </Field>
-      <Field label={t("op.videoSource")} hint={named ? undefined : place ? t("op.videoSourceFirst", { name: place.name }) : undefined}>
+      <Field label={t("op.videoSource")} hint={named ? undefined : place ? t("op.videoSourceFirst", { name: sourceName(place) }) : undefined}>
         <Select
           value={named ? op.source : ""}
-          options={[{ value: "", label: t("op.videoSourceAuto") }, ...having.map((item) => ({ value: item.source as string, label: item.name }))]}
+          options={[{ value: "", label: t("op.videoSourceAuto") }, ...having.map((item) => ({ value: item.source as string, label: sourceName(item) }))]}
           onChange={(source) => onChange({ ...op, ...reset, source })}
         />
       </Field>
       {!choice || choice.missing !== "" ? (
         <Field label="">
           <span className="inline-note">
-            {choice ? td(`op.videoMissing.${choice.missing}`) : t("op.videoMissing.none")}
-            <Button small onClick={() => navigate(choice && choice.missing !== "kit" ? "studio" : "ai")}>
-              {choice && choice.missing !== "kit" ? t("op.videoOpenStudio") : t("op.openModels")}
+            {choice ? td(`op.videoMissing.${lack}`) : t("op.videoMissing.none")}
+            <Button small onClick={() => navigate(choice && lack !== "kit" ? "studio" : "ai")}>
+              {choice && lack !== "kit" ? t("op.videoOpenStudio") : t("op.openModels")}
             </Button>
           </span>
         </Field>
       ) : null}
       {templates.length > 1 ? (
-        <Field label={t("studio.video.template")}>
+        <Field label={place?.source === "builtin" ? t("studio.video.model") : t("studio.video.template")}>
           <Select
             value={templates.some((item) => item.id === op.template) ? op.template : ""}
             options={[{ value: "", label: templates[0]?.name ?? auto }, ...templates.slice(1).map((item) => ({ value: item.id, label: item.name }))]}

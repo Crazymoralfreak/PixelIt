@@ -17,6 +17,8 @@ import type {
   ComfyTemplate,
   Comparison,
   EditorInfo,
+  EnhanceChoice,
+  EnhanceRequest,
   Estimate,
   FileEntry,
   FileInfo,
@@ -50,6 +52,7 @@ import type {
   Recipe,
   RenderInfo,
   SearchSource,
+  Sequence,
   ServerConfig,
   ServerStatus,
   Settings,
@@ -58,7 +61,9 @@ import type {
   UndoReport,
   UpdateInfo,
   UpdateStatus,
+  VideoContinuation,
   VideoRequest,
+  VideoSetup,
   VideoSourceChoice,
   VisionTask,
   WatchRule,
@@ -253,8 +258,35 @@ export const api = {
   generatedSaveAs: (file: string, target: string) => invoke<void>("generated_save_as", { file, target }),
   /** The video sources with the tasks, lengths and shapes each one takes. */
   videoOptions: () => invoke<VideoSourceChoice[]>("video_options"),
-  /** The history entry is the result of the returned job. */
-  videoStart: (request: VideoRequest, confirmed: boolean) => invoke<number>("video_start", { request, confirmed }),
+  /** What local video still needs: the engine, FFmpeg, a kit of models and the size of their downloads. */
+  videoSetup: () => invoke<VideoSetup>("video_setup"),
+  /** Installs what local video still needs as one job. */
+  videoPrepare: () => invoke<number>("video_prepare"),
+  /**
+   * The history entry is the result of the returned job. With `continues`
+   * the clip is the next piece of that one, and the result is the clip
+   * joined from all the pieces.
+   */
+  videoStart: (request: VideoRequest, confirmed: boolean, continues = "") =>
+    invoke<number>("video_start", { request, confirmed, continues }),
+  /** Takes the last frame of a clip for its next piece and tells the request the clip was made with. */
+  videoContinue: (file: string) => invoke<VideoContinuation>("video_continue", { file }),
+  /** What is in place for making clips sharper and smoother. */
+  videoEnhanceOptions: () => invoke<EnhanceChoice>("video_enhance_options"),
+  /** The history entry of the better clip is the result of the returned job. */
+  videoEnhance: (request: EnhanceRequest, confirmed: boolean) => invoke<number>("video_enhance", { request, confirmed }),
+  sequencesList: () => invoke<Sequence[]>("sequences_list"),
+  /** Keeps the order, the kept parts and the texts of a storyboard. */
+  sequenceSave: (sequence: Sequence) => invoke<Sequence>("sequence_save", { sequence }),
+  /** The storyboard a clip belongs to; a clip without one starts its own. */
+  sequenceOpen: (file: string) => invoke<Sequence>("sequence_open", { file }),
+  /** Forgets a storyboard; its clips stay in the history. */
+  sequenceRemove: (id: string) => invoke<boolean>("sequence_remove", { id }),
+  /** Makes a piece again; `joint` starts it from the frame the piece before ends with now. The storyboard is the result of the job. */
+  sequenceRegenerate: (id: string, index: number, joint: boolean, confirmed: boolean) =>
+    invoke<number>("sequence_regenerate", { remake: { id, index, joint }, confirmed }),
+  /** Joins the pieces into a new clip; its history entry is the result of the job. */
+  sequenceBuild: (id: string) => invoke<number>("sequence_build", { id }),
   /** Cuts the part between two moments out of a clip; an end of 0 keeps the rest. */
   videoTrim: (file: string, startMs: number, endMs: number) =>
     invoke<GeneratedRecord>("video_trim", { file, startMs, endMs }),

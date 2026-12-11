@@ -156,7 +156,7 @@ fn civitai_type(kind: ModelKind) -> &'static str {
         ModelKind::ControlNet => "Controlnet",
         ModelKind::Upscale => "Upscaler",
         // CivitAI has no type for encoders; the few it has are filed as "Other".
-        ModelKind::Clips | ModelKind::ClipVision => "Other",
+        ModelKind::Clips | ModelKind::ClipVision | ModelKind::Interpolation => "Other",
     }
 }
 

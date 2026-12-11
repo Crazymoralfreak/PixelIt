@@ -273,11 +273,14 @@ pub enum ModelKind {
     Diffusion,
     /// Picture encoders of video and reference graphs: ComfyUI's `clip_vision`.
     ClipVision,
+    /// Models that draw the frames between frames: ComfyUI's
+    /// `frame_interpolation`.
+    Interpolation,
 }
 
 impl ModelKind {
     /// Every kind, in the order the interface lists them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Checkpoints,
         Self::Loras,
         Self::Vaes,
@@ -287,6 +290,7 @@ impl ModelKind {
         Self::Clips,
         Self::Diffusion,
         Self::ClipVision,
+        Self::Interpolation,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -300,6 +304,7 @@ impl ModelKind {
             Self::Clips => "clips",
             Self::Diffusion => "diffusion",
             Self::ClipVision => "clipVision",
+            Self::Interpolation => "interpolation",
         }
     }
 
@@ -314,6 +319,7 @@ impl ModelKind {
             "clips" => Some(Self::Clips),
             "diffusion" => Some(Self::Diffusion),
             "clipVision" => Some(Self::ClipVision),
+            "interpolation" => Some(Self::Interpolation),
             _ => None,
         }
     }
@@ -332,6 +338,7 @@ pub struct ModelLibrary {
     pub clips: Vec<String>,
     pub diffusion: Vec<String>,
     pub clip_vision: Vec<String>,
+    pub interpolation: Vec<String>,
 }
 
 impl ModelLibrary {
@@ -346,6 +353,7 @@ impl ModelLibrary {
             ModelKind::Clips => &self.clips,
             ModelKind::Diffusion => &self.diffusion,
             ModelKind::ClipVision => &self.clip_vision,
+            ModelKind::Interpolation => &self.interpolation,
         }
     }
 
@@ -360,6 +368,7 @@ impl ModelLibrary {
             ModelKind::Clips => &mut self.clips,
             ModelKind::Diffusion => &mut self.diffusion,
             ModelKind::ClipVision => &mut self.clip_vision,
+            ModelKind::Interpolation => &mut self.interpolation,
         }
     }
 }
@@ -371,6 +380,10 @@ pub struct LocalApps {
     pub comfy: LocalApp,
     pub forge: LocalApp,
     pub models: ModelLibrary,
+    /// The folder the user chose for the model files of kits. Empty keeps
+    /// the usual places: the shared folders for a ComfyUI kit, the folder
+    /// of PixelIt for a kit of the built-in engine.
+    pub kits_home: String,
     /// Adult results stay hidden until this is switched on.
     pub show_nsfw: bool,
 }
@@ -387,6 +400,7 @@ impl Default for LocalApps {
                 ..LocalApp::default()
             },
             models: ModelLibrary::default(),
+            kits_home: String::new(),
             show_nsfw: false,
         }
     }
@@ -420,6 +434,10 @@ impl LocalApps {
         if self.forge.port == 0 {
             self.forge.port = forge_port();
         }
+        self.kits_home = match self.kits_home.trim() {
+            "" => String::new(),
+            home => native_path(Path::new(home)),
+        };
         for kind in ModelKind::ALL {
             let folders = self.models.of_mut(kind);
             for folder in folders.iter_mut() {

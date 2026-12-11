@@ -1059,17 +1059,17 @@ export default function EditorPage({ active }: { active: boolean }) {
       }
     >
       <div className="editor">
-        <div className="editor-tray" role="tablist" aria-orientation="vertical" aria-label={t("editor.tray.label")}>
+        <div className="tray" role="tablist" aria-orientation="vertical" aria-label={t("editor.tray.label")}>
           {opened.map((picture) => {
             const shown = picture.session.id === session.id;
             const name = fileName(picture.session.path);
             return (
-              <div key={picture.session.id} className={cx("editor-tray-item", shown && "editor-tray-item-active")}>
+              <div key={picture.session.id} className={cx("tray-item", shown && "tray-item-active")}>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={shown}
-                  className="editor-tray-pick"
+                  className="tray-pick"
                   title={opened.length > 1 ? `${picture.session.path}\n${switchKeys}` : picture.session.path}
                   onClick={() => openInEditor(picture.session.path)}
                 >
@@ -1082,12 +1082,12 @@ export default function EditorPage({ active }: { active: boolean }) {
                     alt=""
                     draggable={false}
                   />
-                  <span className="editor-tray-name">{name}</span>
+                  <span className="tray-name">{name}</span>
                 </button>
-                {picture.dirty ? <span className="editor-tray-dot" role="img" aria-label={t("editor.tray.unsaved")} title={t("editor.tray.unsaved")} /> : null}
+                {picture.dirty ? <span className="tray-dot" role="img" aria-label={t("editor.tray.unsaved")} title={t("editor.tray.unsaved")} /> : null}
                 <button
                   type="button"
-                  className="editor-tray-close"
+                  className="tray-close"
                   aria-label={t("editor.tray.close", { name })}
                   title={t("editor.tray.close", { name })}
                   onClick={() => void closePicture(picture.session.id)}
@@ -1099,7 +1099,7 @@ export default function EditorPage({ active }: { active: boolean }) {
           })}
           <button
             type="button"
-            className="editor-tray-add"
+            className="tray-add"
             aria-label={t("editor.open")}
             title={`${t("editor.open")} · ${keyLabel("Mod+O")}`}
             disabled={loading}
@@ -1290,12 +1290,12 @@ export default function EditorPage({ active }: { active: boolean }) {
           }
         >
           <div className="modal-text">{t("editor.tray.fullText")}</div>
-          <div className="editor-tray-choice">
+          <div className="tray-choice">
             {opened.map((picture) => (
               <button
                 key={picture.session.id}
                 type="button"
-                className="editor-tray-pick"
+                className="tray-pick"
                 title={picture.session.path}
                 onClick={() => {
                   setWaiting(null);
@@ -1311,7 +1311,7 @@ export default function EditorPage({ active }: { active: boolean }) {
                   alt=""
                   draggable={false}
                 />
-                <span className="editor-tray-name">{fileName(picture.session.path)}</span>
+                <span className="tray-name">{fileName(picture.session.path)}</span>
               </button>
             ))}
           </div>

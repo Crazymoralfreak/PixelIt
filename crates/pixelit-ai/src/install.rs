@@ -231,14 +231,19 @@ fn install_entry(
         let mut report = |have: u64| progress(before + have);
         match download.unpack {
             Unpack::File(name) => {
+                let target = folder.join(name);
                 net.download(
                     download.url,
-                    &folder.join(name),
+                    &target,
                     download.bytes,
                     &download.checksum,
                     &mut report,
                     cancel,
                 )?;
+                // A program that came as a bare file has to be made runnable.
+                if entry.kind == Kind::Media {
+                    keep_mode(&target, Some(0o755));
+                }
             }
             Unpack::Entries(_) | Unpack::All => {
                 let archive = paths.temp().join("downloads").join(archive_name(download));

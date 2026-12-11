@@ -33,8 +33,8 @@ use crate::parameters::{self, Parameters};
 /// The built-in Real-ESRGAN model from the catalogue.
 pub const BUILTIN: &str = "builtin";
 
-const BUILTIN_NAME: &str = "Real-ESRGAN x4plus";
-const BUILTIN_ID: &str = "realesrgan-x4plus";
+pub const BUILTIN_NAME: &str = "Real-ESRGAN x4plus";
+pub const BUILTIN_ID: &str = "realesrgan-x4plus";
 
 const ASK: Duration = Duration::from_secs(3);
 

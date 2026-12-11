@@ -14,6 +14,7 @@ import type { GeneratedPicture, GeneratedRecord, HistoryView, Style } from "../.
 import { Button, Checkbox, EmptyState, Field, Segmented, TextInput } from "../../ui";
 import { ClipDialog } from "./ClipDialog";
 import { ClipPlayer } from "./ClipPlayer";
+import { EnhanceDialog } from "./Enhance";
 import { PictureDialog, type PictureItem } from "./PictureDialog";
 import { useUpscale } from "./upscale";
 
@@ -47,6 +48,8 @@ export function History({
   onVariants,
   onSimilar,
   onEdit,
+  onContinue,
+  onStoryboard,
 }: {
   styles: Style[];
   onRepeat: (record: GeneratedRecord) => void;
@@ -54,6 +57,10 @@ export function History({
   onVariants: (record: GeneratedRecord) => void;
   onSimilar: (record: GeneratedRecord, file: string) => void;
   onEdit: (file: string) => void;
+  /** Starts the next piece of a clip. */
+  onContinue: (file: string) => void;
+  /** Opens the storyboard of a clip. */
+  onStoryboard: (file: string) => void;
 }) {
   const { t, td } = useT();
   const { ai, refreshAi, addToQueue, notify, showError, openInEditor, confirm } = useApp();
@@ -64,6 +71,9 @@ export function History({
   const [picked, setPicked] = useState<string[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const [refining, setRefining] = useState(false);
+  const [enhancing, setEnhancing] = useState<string | null>(null);
+  // The clips that are pieces of a storyboard or were joined from one.
+  const [boarded, setBoarded] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | null>(null);
   const saved: HistoryView = ai?.settings.generation.historyView ?? "groups";
   const [view, setView] = useState<HistoryView>(saved);
@@ -81,6 +91,15 @@ export function History({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useAppEvent("generated:changed", reload);
+
+  const reloadBoards = () => {
+    api
+      .sequencesList()
+      .then((found) => setBoarded(new Set(found.flatMap((item) => [item.built, ...item.pieces.map((piece) => piece.file)]))))
+      .catch(() => setBoarded(new Set()));
+  };
+  useEffect(reloadBoards, []);
+  useAppEvent("sequences:changed", reloadBoards);
 
   const needle = query.trim().toLowerCase();
   const shown = records
@@ -197,6 +216,14 @@ export function History({
     </Button>
   );
 
+  /** The mark of a clip that belongs to a storyboard; it opens the strip. */
+  const boardButton = (picture: GeneratedPicture) =>
+    boarded.has(picture.file) ? (
+      <Button small title={t("studio.board.open")} onClick={() => onStoryboard(picture.file)}>
+        {t("studio.board.title")}
+      </Button>
+    ) : null;
+
   const check = (picture: GeneratedPicture) => (
     <Checkbox checked={picked.includes(picture.file)} onChange={() => toggle(picture.file, addKeys())} label="" />
   );
@@ -230,6 +257,7 @@ export function History({
           <Button small onClick={() => setOpen(index)}>
             {t("studio.open")}
           </Button>
+          {boardButton(picture)}
           {record ? copyButton(record) : null}
         </div>
       </div>
@@ -274,6 +302,7 @@ export function History({
                     {t("studio.repeat")}
                   </Button>
                   {favoriteButton(item.picture)}
+                  {boardButton(item.picture)}
                   <Button small onClick={() => setOpen(index)}>
                     {t("studio.open")}
                   </Button>
@@ -326,6 +355,18 @@ export function History({
           onRepeat={onRepeat}
           onVariants={onVariants}
           onEdit={onEdit}
+          onContinue={(file) => {
+            setOpen(null);
+            onContinue(file);
+          }}
+          onEnhance={(file) => {
+            setOpen(null);
+            setEnhancing(file);
+          }}
+          onStoryboard={(file) => {
+            setOpen(null);
+            onStoryboard(file);
+          }}
           onCopy={copy}
           onDelete={(files) => void remove(files)}
           onFavorite={(file, on) => void favorite(file, on)}
@@ -367,6 +408,7 @@ export function History({
           onFavorite={(file, on) => void favorite(file, on)}
         />
       ) : null}
+      {enhancing === null ? null : <EnhanceDialog file={enhancing} onClose={() => setEnhancing(null)} onDone={() => setEnhancing(null)} />}
     </div>
   );
 }

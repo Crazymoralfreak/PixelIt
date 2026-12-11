@@ -94,7 +94,7 @@
   },
   "about": {
     "text": "查看、编辑、批量处理和生成图像。一切都在您的电脑上运行；只有在您要求时程序才会联网。",
-    "license": "MIT 许可证",
+    "license": "Apache 2.0 许可证",
     "whatsNew": "新增内容",
     "whatsNewIn": "版本 {version} 的新增内容",
     "noNews": "更新日志为空",
@@ -382,7 +382,8 @@
       "kit": "ComfyUI 没有适用于此任务的视频模板。请安装 Wan 2.2 套件。",
       "cloudOff": "这是外部服务，而外部服务已关闭。请在工作室的“视频”模式中开启。",
       "key": "该服务没有密钥。请在工作室的“视频”模式中输入密钥。",
-      "none": "此任务没有可用来源。请为 ComfyUI 安装视频套件，或连接外部服务。"
+      "none": "此任务没有可用来源。请为 ComfyUI 安装视频套件，或连接外部服务。",
+      "engine": "本地视频尚未准备好：需要引擎、FFmpeg 和模型。请在工作室的“视频”模式中一键准备。"
     },
     "videoOpenStudio": "打开工作室",
     "videoPromptHint": "没有文字时，此步骤不生成短片。",
@@ -902,7 +903,7 @@
       "emptyTitle": "视频会显示在这里",
       "emptyText": "选择任务和来源，描述短片，然后点击“生成视频”。",
       "animated": "模板保存的是动图。请打开文件所在位置查看。",
-      "needKit": "ComfyUI 没有适用于此任务的视频模板。请在“模型与 AI”页面安装 Wan 2.2 套件，或添加自己的模板。",
+      "needKit": "ComfyUI 还没有适用于此任务的视频模板。套件会下载模型并添加模板，下载完成后 PixelIt 会自动接入。也可以在“模型与 AI”页面添加自己的模板。",
       "openKits": "打开套件",
       "needCloud": "{name} 是外部服务：提示词、图片或短片会离开这台电脑。外部服务目前已关闭。",
       "noSource": "此任务没有可用来源。请为 ComfyUI 安装视频套件，或在“模型与 AI”页面连接外部服务。",
@@ -919,7 +920,108 @@
       "trimRange": "裁剪：{from} – {to}",
       "toEnd": "结尾",
       "trimHint": "裁剪不需要模型：片段保存为新的 MP4 短片，原短片保留。",
-      "fromPlayer": "取播放位置"
+      "fromPlayer": "取播放位置",
+      "builtin": "内置",
+      "model": "模型",
+      "continue": "续写",
+      "setup": "准备本地视频 · {size}",
+      "setupNoSize": "准备本地视频",
+      "setupHint": "内置来源需要引擎、FFmpeg 和模型。PixelIt 会在一个任务中下载并配置它们。",
+      "setupParts": "将安装：{parts}。",
+      "setupSlow": "这台电脑没有显存足够的显卡：短片生成会非常慢。",
+      "mediaTitle": "需要 FFmpeg",
+      "mediaText": "续写和拼接短片需要 FFmpeg。要下载它吗（{size}）？",
+      "mediaInstall": "下载",
+      "kitSetup": "安装 {name} 套件 · {size}"
+    },
+    "board": {
+      "title": "分镜",
+      "open": "打开这个短片的分镜",
+      "name": "名称",
+      "scene": "场景描述",
+      "sceneHint": "角色、地点和风格。会加入每个新片段的提示词。",
+      "piece": "片段 {number}",
+      "piecePrompt": "这个片段里发生了什么",
+      "stale": "衔接已过期",
+      "missing": "未找到文件",
+      "again": "重新生成",
+      "againHint": "以相同的开头生成这个片段的新版本",
+      "rejoin": "从新的衔接处重新生成",
+      "earlier": "前移",
+      "later": "后移",
+      "drop": "移除",
+      "next": "下一个片段",
+      "addFromHistory": "从历史添加…",
+      "addFile": "添加文件…",
+      "build": "合成",
+      "built": "分镜已合成为新的短片",
+      "joined": "由分镜合成",
+      "hide": "隐藏",
+      "remove": "删除分镜",
+      "removeText": "分镜将被删除。其中的短片仍保留在历史中。",
+      "limit": "续写的画面靠最后一帧保持，情节靠文字保持。续写四五次后，颜色和细节可能出现偏移。",
+      "willBe": "待生成",
+      "making": "生成中…",
+      "total": "短片时长：{length} · 片段：{count}。",
+      "nextFrom": "虚线框是将要生成的片段：它接续片段 {number}。",
+      "pick": "在时间轴上选择一个片段或衔接处进行修改。",
+      "joint": "衔接 {from} → {to}",
+      "transition": "转场",
+      "fade": "转场时长",
+      "fadeHint": "转场叠在前一个片段的结尾上，短片会缩短相应的时长。合成后才会出现在短片中。",
+      "cutNote": "片段逐帧直接相接。从最后一帧开始的续写这样衔接效果最好。",
+      "staleText": "片段 {number} 是从另一帧开始的：前一个片段此后有改动。衔接处可能看得出来。",
+      "keep": "保留",
+      "startHere": "以当前帧为起点",
+      "endHere": "以当前帧为终点",
+      "whole": "整段",
+      "cutHint": "拖动条的两端，或把播放器停在某一帧并将其设为起点或终点。下一个片段会接续保留的最后一帧。",
+      "transitions": {
+        "cut": "直接切换",
+        "fade": "叠化",
+        "black": "黑场过渡",
+        "slide": "滑动",
+        "wipe": "擦除"
+      },
+      "wholeClip": "整个短片",
+      "pause": "暂停",
+      "fresh": "已合成",
+      "changed": "合成后有改动 — 草稿预览",
+      "unbuilt": "尚未合成 — 草稿预览",
+      "draftHint": "草稿预览会依次播放各个片段：转场看起来像硬切，片段之间可能有短暂停顿。“合成”会准确呈现短片。",
+      "fromHere": "从这里播到结尾",
+      "wholeAt": "整个短片 · 片段 {number} / {count}"
+    },
+    "enhance": {
+      "open": "改善",
+      "title": "改善短片",
+      "sharp": "清晰度 ×2",
+      "smooth": "流畅度 ×2",
+      "sharpBuiltin": "每一帧都由 Real-ESRGAN 模型放大。无需 ComfyUI；长短片耗时较长，细节可能略有闪烁。",
+      "sharpComfy": "ComfyUI 中的 SeedVR2 补充细节，并保持各帧之间一致。",
+      "smoothHint": "ComfyUI 中的 RIFE 补出中间帧：帧率提高一倍。",
+      "smoothNeedsKit": "流畅度由 ComfyUI 处理。请在“模型与 AI”页面安装“Video Enhance”套件。",
+      "way": "模型",
+      "needs": "需要下载：{names}。",
+      "download": "下载 · {size}",
+      "remote": "ComfyUI 运行在另一台电脑上：短片会发送到那里。",
+      "keeps": "改善后的短片作为新文件保存在历史中，原短片保留。先处理清晰度，再处理流畅度。",
+      "made": "已改善"
+    },
+    "nextPiece": {
+      "title": "续写：{name}",
+      "from": "新片段从这一帧开始，也就是分镜结束的那一帧。要从其他帧开始，请在时间轴上移动最后一个片段的结尾。",
+      "prompt": "接下来",
+      "promptHint": "描述新片段里发生的事：动作、镜头运动。分镜的场景描述会自动加入提示词。",
+      "placeholder": "例如：镜头缓缓拉远，主角转身走进雾中",
+      "before": "此前：{text}",
+      "useBefore": "以此为基础"
+    },
+    "recent": {
+      "label": "本次启动后生成的内容",
+      "making": "生成中…",
+      "board": "属于某个分镜",
+      "keys": "{next} — 下一个结果，{previous} — 上一个"
     }
   },
   "vision": {
@@ -1071,7 +1173,8 @@
       "inpaint": "移除物体",
       "faces": "修复人脸",
       "detector": "人脸检测",
-      "translate": "翻译"
+      "translate": "翻译",
+      "media": "视频文件"
     },
     "kindText": {
       "runtime": "带 DirectML 的 ONNX Runtime：所有内置模型都需要它。",
@@ -1082,7 +1185,8 @@
       "inpaint": "根据周围内容填充涂抹的区域。",
       "faces": "让照片中的人脸更清晰。",
       "detector": "找出需要修复的人脸。",
-      "translate": "在这台电脑上把提示词译成英语。"
+      "translate": "在这台电脑上把提示词译成英语。",
+      "media": "FFmpeg：拼接短片、提取帧并写入 MP4 文件。"
     },
     "keyPaste": "粘贴密钥后立即保存",
     "allowCloudTitle": "允许外部服务？",
@@ -1152,7 +1256,8 @@
         "upscale": "Upscalers",
         "clips": "Text encoders (CLIP)",
         "diffusion": "Diffusion models",
-        "clipVision": "CLIP Vision"
+        "clipVision": "CLIP Vision",
+        "interpolation": "Frame interpolation"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1245,7 +1350,8 @@
         "edit": "图片编辑",
         "textVideo": "文生视频",
         "imageVideo": "图生视频",
-        "clipVideo": "视频生视频"
+        "clipVideo": "视频生视频",
+        "enhance": "改善短片"
       },
       "origin": {
         "kit": "来自套件",
@@ -1254,8 +1360,8 @@
     },
     "kits": {
       "title": "模型套件",
-      "text": "套件包含一类工作所需的模型文件和对应的 ComfyUI 模板。文件放入共享模型文件夹，模板加入模板库。",
-      "textNoComfy": "套件在 ComfyUI 中运行。请在上方安装它或指定它的文件夹；套件的文件和模板现在就可以下载。",
+      "text": "套件包含一类工作所需的模型文件。带有“内置引擎”标记的套件由 PixelIt 自行运行。其余套件附带 ComfyUI 模板：文件放入共享模型文件夹，模板加入模板库。",
+      "textNoComfy": "带有“ComfyUI”标记的套件在 ComfyUI 中运行。请在上方安装它或指定它的文件夹；这类套件的文件和模板现在就可以下载。",
       "ready": "已安装",
       "install": "安装 · {size}",
       "addTemplates": "添加模板",
@@ -1264,8 +1370,24 @@
       "outdated": "此套件的模板需要 ComfyUI {version} 或更高版本。请在上方的卡片中更新 ComfyUI。",
       "about": {
         "ideogram46": "按描述生成图片、用文字修改图片，画面中的文字拼写准确。int8 版本适用于 24 GB 显存的显卡。使用条款见“许可协议”按钮。",
-        "wan22": "由文字或图片生成短片：最长五秒，720p。5B 版本适用于 8 GB 及以上显存的显卡。"
-      }
+        "wan22": "由文字或图片生成短片：最长五秒，720p。5B 版本适用于 8 GB 及以上显存的显卡。",
+        "wan22-gguf": "用内置引擎从文字或图片生成短片：最长五秒，720p，无声音。需要 8 GB 以上显存的显卡。本地视频从这个套件开始。",
+        "ltx23-gguf": "用内置引擎从文字或图片生成带声音的短片：最长十秒，1024×576。需要 12 GB 以上显存的显卡，16 GB 更从容。",
+        "minimax-h3-gguf": "用内置引擎从文字或图片生成带声音的短片：最长十五秒，1344×768。文件约占 35 GB，需要 24 GB 显存的显卡；显存更小时，短片生成很慢或失败。",
+        "video-enhance": "在 ComfyUI 中改善已生成的短片：SeedVR2 将清晰度提高一倍，RIFE 将帧率提高一倍。通过短片的“改善”按钮启动。"
+      },
+      "engine": "内置引擎",
+      "sound": "带声音",
+      "memory": "显存 {count} GB 起",
+      "lowMemory": "这台电脑的显卡有 {have} GB 显存，而套件需要至少 {need} GB：短片可能生成失败或耗时很长。",
+      "licenceNamed": "许可：{name}",
+      "home": "套件文件夹",
+      "homeNone": "默认文件夹",
+      "homeUsual": "ComfyUI 的模型下载到它的模型文件夹，内置引擎的模型下载到 PixelIt 的数据文件夹。选择自己的文件夹，即可把套件存放在别处。",
+      "homeChosen": "新套件会下载到这个文件夹。PixelIt 把文件分放到子文件夹，并自动接入 ComfyUI 和内置引擎。已下载的套件留在原处，照常使用。",
+      "folder": "文件夹：{path}",
+      "folderNext": "将下载到：{path}",
+      "noFolder": "还没有存放套件文件的文件夹。请选择套件文件夹，或安装 ComfyUI。"
     }
   },
   "assistant": {
@@ -1456,10 +1578,19 @@
     "videoFailed": "无法生成视频",
     "videoNeedsClip": "请选择要修改的短片",
     "videoNeedsImage": "请选择短片起始的图片",
-    "videoNoSource": "此任务没有就绪的视频来源。请为 ComfyUI 安装视频套件，或在工作室的“视频”模式中连接外部服务。",
+    "videoNoSource": "此任务没有就绪的视频来源。请在工作室的“视频”模式中准备本地视频，或连接外部服务。",
     "videoNoTemplate": "ComfyUI 没有适用于此任务的视频模板。请在“模型与 AI”页面安装 Wan 2.2 套件，或添加自己的模板。",
     "videoStalled": "服务已 {minutes} 分钟没有报告进度，已停止等待。短片可能已经生成：请到该服务的账户中查看。",
-    "videoTaskUnsupported": "{source} 不支持此任务。请选择其他来源。"
+    "videoTaskUnsupported": "{source} 不支持此任务。请选择其他来源。",
+    "mediaMissing": "未安装 FFmpeg：处理视频文件需要它",
+    "mediaFailed": "FFmpeg 无法处理该短片",
+    "enhanceNeedsComfy": "流畅度由 ComfyUI 处理：请在“模型与 AI”页面安装“Video Enhance”套件。",
+    "sequenceEmpty": "分镜中没有片段",
+    "sequenceMissing": "未找到分镜",
+    "sequenceNoRequest": "这个片段没有请求：它是裁剪、拼接、改善得到的，或是从文件添加的。请用新的短片替换它。",
+    "videoNoEngine": "内置视频引擎尚未安装。请在工作室的“视频”模式中准备本地视频。",
+    "videoNoModel": "内置视频引擎没有模型。请在“模型与 AI”页面安装 Wan 2.2 (5B) GGUF 套件。",
+    "videoTooSlow": "引擎在 {hours} 小时内未完成短片，已被停止。请选择更短或更小的短片。"
   },
   "native": {
     "tray": {
@@ -1501,6 +1632,9 @@
       "pictures": "图像",
       "allFiles": "所有文件",
       "openFolder": "选择文件夹"
+    },
+    "job": {
+      "videoSetup": "本地视频"
     }
   },
   "english": {

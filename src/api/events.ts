@@ -18,6 +18,8 @@ export interface AppEvents {
   "generated:changed": null;
   /** A ComfyUI template was added to the library or removed from it. */
   "templates:changed": null;
+  /** A storyboard was added, changed or removed. */
+  "sequences:changed": null;
   /** A moment of a generation: which picture, which sampler step, and a preview when there is one. */
   "generate:preview": GeneratePreview;
   /** Connections to MCP servers or their permissions changed. */

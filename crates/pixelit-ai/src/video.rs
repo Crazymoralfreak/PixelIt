@@ -1,5 +1,5 @@
 //! Clips: a video from a text, from a picture or from another clip, made by
-//! a ComfyUI template or by a video service.
+//! the built-in engine, by a ComfyUI template or by a video service.
 //!
 //! Every source answers the same request: the task, the prompt, a picture or
 //! a clip, the length, the shape and the seed. A source is listed with the
@@ -7,6 +7,10 @@
 //! nothing a source would refuse.
 
 mod cloud;
+pub mod engine;
+pub mod enhance;
+pub mod media;
+pub mod setup;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,6 +28,7 @@ use crate::generate::{
     access, comfy_files, decode_image, opaque_png, run_comfy_outputs, upload_file, watch_comfy,
 };
 use crate::history::{self, GeneratedKind, Picture, Record};
+use crate::kits;
 use crate::net::{self, Net};
 use crate::templates::{self, Output, Role, Task, Template, Values};
 
@@ -76,7 +81,8 @@ impl VideoTask {
             Task::TextVideo => Some(Self::Text),
             Task::ImageVideo => Some(Self::Image),
             Task::ClipVideo => Some(Self::Clip),
-            Task::Create | Task::Edit => None,
+            // A template that makes a clip better is run by `enhance`.
+            Task::Create | Task::Edit | Task::Enhance => None,
         }
     }
 }
@@ -85,6 +91,8 @@ impl VideoTask {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum VideoSource {
+    /// stable-diffusion.cpp of the catalogue, on this computer.
+    Builtin,
     #[default]
     Comfy,
     Kling,
@@ -94,10 +102,17 @@ pub enum VideoSource {
 
 impl VideoSource {
     /// Every source, in the order a request without one tries them.
-    pub const ALL: [Self; 4] = [Self::Comfy, Self::Kling, Self::Luma, Self::Runway];
+    pub const ALL: [Self; 5] = [
+        Self::Builtin,
+        Self::Comfy,
+        Self::Kling,
+        Self::Luma,
+        Self::Runway,
+    ];
 
     pub const fn id(self) -> &'static str {
         match self {
+            Self::Builtin => "builtin",
             Self::Comfy => "comfy",
             Self::Kling => "kling",
             Self::Luma => "luma",
@@ -107,6 +122,7 @@ impl VideoSource {
 
     pub const fn name(self) -> &'static str {
         match self {
+            Self::Builtin => "Built-in",
             Self::Comfy => "ComfyUI",
             Self::Kling => "Kling 4.0",
             Self::Luma => "Luma Ray 3.2",
@@ -159,6 +175,9 @@ pub struct TemplateChoice {
     /// fields for the size.
     pub aspect: String,
     pub negative: bool,
+    /// Lengths the model takes, in seconds; empty for the lengths of the
+    /// task.
+    pub durations: Vec<u32>,
 }
 
 /// One task of a source, with what the form may offer for it.
@@ -166,9 +185,11 @@ pub struct TemplateChoice {
 #[serde(rename_all = "camelCase")]
 pub struct TaskChoice {
     pub task: VideoTask,
-    /// What stands between the user and a clip: `kit` for a ComfyUI without
-    /// a template, `cloudOff` for services that are not allowed, `key` for a
-    /// service without a key. Empty when the source is ready.
+    /// What stands between the user and a clip: `engine` for the built-in
+    /// engine without its programs, `kit` for an engine without a model and
+    /// for a ComfyUI without a template, `cloudOff` for services that are
+    /// not allowed, `key` for a service without a key. Empty when the source
+    /// is ready.
     pub missing: String,
     pub durations: Vec<u32>,
     pub duration: u32,
@@ -183,6 +204,9 @@ pub struct TaskChoice {
     /// Longest clip the source changes, in seconds; `0` without a limit.
     pub longest: u32,
     pub templates: Vec<TemplateChoice>,
+    /// The kit that brings what a ComfyUI without a template lacks; empty
+    /// otherwise.
+    pub kit: String,
 }
 
 /// A source as the form lists it.
@@ -310,7 +334,19 @@ fn template_choice(template: &Template) -> TemplateChoice {
             String::new()
         },
         negative: template.has(Role::Negative),
+        durations: Vec::new(),
     }
+}
+
+/// Whether a template is offered for a task of the form. A template of the
+/// user that takes a clip and no text still changes a clip; the ones a kit
+/// brings for that are run by `enhance`.
+fn serves(template: &Template, task: VideoTask) -> bool {
+    template.output == Output::Video
+        && (VideoTask::of(template.task) == Some(task)
+            || (task == VideoTask::Clip
+                && template.task == Task::Enhance
+                && template.kit.is_empty()))
 }
 
 /// ComfyUI with the video templates of the library. A text and a picture
@@ -325,7 +361,7 @@ fn comfy_choice(paths: &Paths, settings: &AiSettings) -> SourceChoice {
     for task in [VideoTask::Text, VideoTask::Image, VideoTask::Clip] {
         let own: Vec<TemplateChoice> = found
             .iter()
-            .filter(|template| VideoTask::of(template.task) == Some(task))
+            .filter(|template| serves(template, task))
             .map(template_choice)
             .collect();
         if own.is_empty() && task == VideoTask::Clip {
@@ -355,6 +391,11 @@ fn comfy_choice(paths: &Paths, settings: &AiSettings) -> SourceChoice {
             seed: true,
             negative: first.negative,
             longest: 0,
+            kit: if own.is_empty() {
+                kits::VIDEO_KIT.to_owned()
+            } else {
+                String::new()
+            },
             templates: own,
         });
     }
@@ -372,6 +413,7 @@ pub fn options(paths: &Paths, settings: &AiSettings) -> Vec<SourceChoice> {
     VideoSource::ALL
         .into_iter()
         .map(|source| match source {
+            VideoSource::Builtin => engine::choice(paths, settings),
             VideoSource::Comfy => comfy_choice(paths, settings),
             VideoSource::Kling | VideoSource::Luma | VideoSource::Runway => {
                 cloud::choice(source, settings)
@@ -400,6 +442,7 @@ pub fn pick(choices: &[SourceChoice], task: VideoTask, asked: &str) -> Result<Vi
 /// Whether a request for this source leaves the computer.
 pub fn leaves(settings: &AiSettings, source: VideoSource) -> bool {
     match source {
+        VideoSource::Builtin => false,
         VideoSource::Comfy => !net::is_local(&settings.generation.comfy_url),
         VideoSource::Kling | VideoSource::Luma | VideoSource::Runway => true,
     }
@@ -507,10 +550,7 @@ fn comfy(
     let wanted = if request.template.trim().is_empty() {
         templates::list(paths, settings)
             .into_iter()
-            .find(|template| {
-                template.output == Output::Video
-                    && VideoTask::of(template.task) == Some(request.task)
-            })
+            .find(|template| serves(template, request.task))
             .map(|template| template.id)
             .ok_or_else(|| Error::new("videoNoTemplate"))?
     } else {
@@ -654,6 +694,7 @@ pub fn make(
         VideoTask::Text | VideoTask::Clip => None,
     };
     match request.source {
+        VideoSource::Builtin => engine::run(paths, settings, request, picture, cancel, progress),
         VideoSource::Comfy => comfy(net, paths, settings, request, picture, cancel, progress),
         VideoSource::Kling | VideoSource::Luma | VideoSource::Runway => {
             let clip = match request.task {
@@ -710,6 +751,7 @@ pub fn remember(
             final_prompt: request.prompt.trim().to_owned(),
             final_negative: request.negative.trim().to_owned(),
             provider: match request.source {
+                VideoSource::Builtin => GenerationProvider::SdCpp,
                 VideoSource::Comfy => GenerationProvider::Comfy,
                 VideoSource::Kling | VideoSource::Luma | VideoSource::Runway => {
                     GenerationProvider::None
@@ -878,7 +920,13 @@ mod tests {
         let settings = AiSettings::default();
         let choices = options(&paths, &settings);
         assert_eq!(choices.len(), VideoSource::ALL.len());
-        let comfy = &choices[0];
+        let builtin = &choices[0];
+        assert_eq!(builtin.source, VideoSource::Builtin);
+        assert!(builtin
+            .tasks
+            .iter()
+            .all(|choice| choice.missing == "engine"));
+        let comfy = &choices[1];
         assert_eq!(comfy.source, VideoSource::Comfy);
         let tasks: Vec<VideoTask> = comfy.tasks.iter().map(|choice| choice.task).collect();
         assert_eq!(tasks, [VideoTask::Text, VideoTask::Image]);
@@ -902,7 +950,7 @@ mod tests {
             templates::install(&paths, &blueprint).unwrap();
         }
         let choices = options(&paths, &AiSettings::default());
-        let comfy = &choices[0];
+        let comfy = &choices[1];
         let text = comfy.task(VideoTask::Text).unwrap();
         assert!(text.missing.is_empty());
         assert_eq!(text.duration, 5);
