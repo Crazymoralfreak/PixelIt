@@ -384,6 +384,7 @@ export function Section({
   defaultOpen = true,
   summary,
   actions,
+  openToken,
 }: {
   title?: string;
   children: ReactNode;
@@ -392,8 +393,15 @@ export function Section({
   /** A short state beside the title: a count, the chosen model. It stays visible while the group is closed. */
   summary?: ReactNode;
   actions?: ReactNode;
+  /** A new value opens the group: something outside it asks to be looked at. */
+  openToken?: number;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => {
+    if (openToken !== undefined) {
+      setOpen(true);
+    }
+  }, [openToken]);
   const shown = !collapsible || !title || open;
   const state = summary ? <span className="section-summary">{summary}</span> : null;
   return (

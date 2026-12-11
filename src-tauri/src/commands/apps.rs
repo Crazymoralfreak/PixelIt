@@ -11,7 +11,7 @@ use serde_json::json;
 use tauri::Emitter;
 
 use pixelit_ai::browse::{self, ModelHit};
-use pixelit_ai::{apps, AppKind, ModelKind, SearchSource};
+use pixelit_ai::{apps, kits, AppKind, ModelKind, SearchSource};
 use pixelit_core::{Error, Result};
 use pixelit_engine::{JobContext, Lane};
 
@@ -316,6 +316,42 @@ pub fn apps_download(core: CoreState<'_>, hit: ModelHit) -> Result<u64> {
             )?;
             let _ = core.app().emit("ai:changed", ());
             Ok(json!({ "file": path.display().to_string() }))
+        }
+    }))
+}
+
+/// Every kit of models, with what of it is already in place.
+#[tauri::command(async)]
+pub fn kits_list(core: CoreState<'_>) -> Vec<kits::KitState> {
+    kits::list(core.ai.paths(), &core.ai.settings().apps)
+}
+
+/// Downloads the files of a kit that are missing and adds its templates.
+#[tauri::command(async)]
+pub fn kit_install(core: CoreState<'_>, id: String) -> Result<u64> {
+    core.ensure_not_updating()?;
+    let title = kits::list(core.ai.paths(), &core.ai.settings().apps)
+        .into_iter()
+        .find(|kit| kit.id == id)
+        .map(|kit| kit.name)
+        .ok_or_else(|| Error::new("badArguments").with("name", &id))?;
+    let core = Arc::clone(core.inner());
+    Ok(core.engine.jobs.spawn_once("install", &title, Lane::Io, {
+        let core = Arc::clone(&core);
+        move |job: &JobContext| {
+            let mut progress = |done: u64, total: u64, file: &str| job.progress(done, total, file);
+            let installed = kits::install(
+                core.ai.net(),
+                core.ai.paths(),
+                &core.ai.settings().apps,
+                &id,
+                &mut progress,
+                &job.cancel,
+            );
+            // A file that arrived before a failure is already in its folder.
+            let _ = core.app().emit("ai:changed", ());
+            let _ = core.app().emit("templates:changed", ());
+            Ok(json!({ "kit": installed?.id }))
         }
     }))
 }

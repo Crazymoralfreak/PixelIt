@@ -197,9 +197,10 @@ pub fn refine_decision(
     }
     match provider {
         GenerationProvider::Comfy | GenerationProvider::Forge => (true, ""),
-        GenerationProvider::None | GenerationProvider::SdCpp | GenerationProvider::Cloud => {
-            (false, "needsGenerator")
-        }
+        GenerationProvider::None
+        | GenerationProvider::SdCpp
+        | GenerationProvider::Cloud
+        | GenerationProvider::Ideogram => (false, "needsGenerator"),
     }
 }
 
@@ -673,9 +674,10 @@ fn repaint(
         GenerationProvider::Forge => {
             forge_repaint(net, paths, settings, image, notes, cancel, tick)
         }
-        GenerationProvider::None | GenerationProvider::SdCpp | GenerationProvider::Cloud => {
-            Err(Error::new("providerNotSet"))
-        }
+        GenerationProvider::None
+        | GenerationProvider::SdCpp
+        | GenerationProvider::Cloud
+        | GenerationProvider::Ideogram => Err(Error::new("providerNotSet")),
     }
 }
 
@@ -721,6 +723,7 @@ fn comfy_repaint(
         strength: settings.generation.upscale_strength,
         checkpoint: &checkpoint,
         tuning: &tuning,
+        references: &[],
     };
     let (prompt, negative) = generate::comfy_texts(net, base, key.as_deref(), &job);
     let job = generate::Job {
@@ -772,6 +775,8 @@ fn forge_repaint(
         model,
         styles: Vec::new(),
         tuning,
+        template: String::new(),
+        references: Vec::new(),
     };
     let outcome = generate::generate(
         net,

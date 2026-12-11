@@ -11,7 +11,7 @@ import type { GenerationModel, GenerationProvider } from "../types";
 import { Button, Field, Select } from "../ui";
 import { ServiceMark } from "./ServiceMark";
 
-const PROVIDERS: readonly GenerationProvider[] = ["comfy", "forge", "sdCpp", "cloud"];
+const PROVIDERS: readonly GenerationProvider[] = ["comfy", "forge", "sdCpp", "cloud", "ideogram"];
 
 export function GeneratorPicker({
   provider,
@@ -19,6 +19,7 @@ export function GeneratorPicker({
   allowDefault,
   refresh = 0,
   service = false,
+  lockModel = false,
   onReady,
   onChange,
 }: {
@@ -30,6 +31,8 @@ export function GeneratorPicker({
   refresh?: number;
   /** A mark beside the generator, with start and stop when this computer can do them. */
   service?: boolean;
+  /** The chosen ComfyUI template has a model of its own. */
+  lockModel?: boolean;
   /** The chosen generator began to answer. */
   onReady?: () => void;
   onChange: (provider: GenerationProvider | "", model: string) => void;
@@ -37,13 +40,14 @@ export function GeneratorPicker({
   const { t, td } = useT();
   const { ai } = useApp();
   const [models, setModels] = useState<GenerationModel[]>([]);
-  const [selectable, setSelectable] = useState(true);
+  const [listed, setListed] = useState(true);
   const [busy, setBusy] = useState(false);
+  const selectable = listed && !lockModel;
 
   const load = (next: GenerationProvider | "") => {
     if (next === "") {
       setModels([]);
-      setSelectable(true);
+      setListed(true);
       return;
     }
     setBusy(true);
@@ -51,11 +55,11 @@ export function GeneratorPicker({
       .generationModels(next)
       .then((list) => {
         setModels(list.models);
-        setSelectable(list.selectable);
+        setListed(list.selectable);
       })
       .catch(() => {
         setModels([]);
-        setSelectable(true);
+        setListed(true);
       })
       .finally(() => setBusy(false));
   };

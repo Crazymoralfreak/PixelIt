@@ -14,6 +14,7 @@ import type {
   Chat,
   ChatSummary,
   CollageSpec,
+  ComfyTemplate,
   Comparison,
   EditorInfo,
   Estimate,
@@ -35,11 +36,14 @@ import type {
   PictureParameters,
   Stroke,
   Style,
+  TemplateDraft,
+  TemplateSlot,
   Generated,
   IconRequest,
   ImageFormat,
   JobInfo,
   JournalEntry,
+  Kit,
   PdfSpec,
   Permission,
   Pipeline,
@@ -54,6 +58,8 @@ import type {
   UndoReport,
   UpdateInfo,
   UpdateStatus,
+  VideoRequest,
+  VideoSourceChoice,
   VisionTask,
   WatchRule,
   WebImage,
@@ -208,6 +214,8 @@ export const api = {
     }),
   appsDownload: (hit: ModelHit) => invoke<number>("apps_download", { hit }),
   appsPreview: (url: string) => invoke<PreviewImage>("apps_preview", { url }),
+  kitsList: () => invoke<Kit[]>("kits_list"),
+  kitInstall: (id: string) => invoke<number>("kit_install", { id }),
   aiModels: (url: string) => invoke<string[]>("ai_models", { url }),
   /** The history entry is the result of the returned job. */
   generateStart: (
@@ -219,6 +227,12 @@ export const api = {
     /** 1 keeps the size and runs the upscaler. 2 or 4 enlarges. 0 keeps the generated size. */
     upscale: number,
   ) => invoke<number>("generate_start", { start: { request, source, strokes, expand, confirmed, upscale } }),
+  templatesList: () => invoke<ComfyTemplate[]>("templates_list"),
+  /** What a file would be added as. Rejects for a graph saved in the interface format. */
+  templateInspect: (path: string) => invoke<TemplateDraft>("template_inspect", { path }),
+  templateImport: (path: string, name: string, slots: TemplateSlot[]) =>
+    invoke<ComfyTemplate>("template_import", { path, name, slots }),
+  templateRemove: (id: string) => invoke<boolean>("template_remove", { id }),
   generationModels: (provider: string) => invoke<ModelList>("generation_models", { provider }),
   /** Samplers, schedules, VAE and LoRA files. Rejects when the generator does not answer. */
   generationOptions: (provider: string) => invoke<GenerationOptions>("generation_options", { provider }),
@@ -235,6 +249,17 @@ export const api = {
   generatedUpscale: (file: string, factor: number) => invoke<number>("generated_upscale", { file, factor }),
   /** Detail painted in at the same size. The history entry is the result of the returned job. */
   generatedRefine: (file: string, confirmed: boolean) => invoke<number>("generated_refine", { file, confirmed }),
+  /** Copies one generated file to the place the user chose. */
+  generatedSaveAs: (file: string, target: string) => invoke<void>("generated_save_as", { file, target }),
+  /** The video sources with the tasks, lengths and shapes each one takes. */
+  videoOptions: () => invoke<VideoSourceChoice[]>("video_options"),
+  /** The history entry is the result of the returned job. */
+  videoStart: (request: VideoRequest, confirmed: boolean) => invoke<number>("video_start", { request, confirmed }),
+  /** Cuts the part between two moments out of a clip; an end of 0 keeps the rest. */
+  videoTrim: (file: string, startMs: number, endMs: number) =>
+    invoke<GeneratedRecord>("video_trim", { file, startMs, endMs }),
+  /** Keeps a frame of a clip, sent as a PNG in Base64, and returns its file. */
+  videoFrame: (file: string, data: string) => invoke<string>("video_frame", { file, data }),
   upscalersList: () => invoke<Upscaler[]>("upscalers_list"),
   stylesList: () => invoke<Style[]>("styles_list"),
   styleSave: (style: Style) => invoke<Style>("style_save", { style }),

@@ -1,7 +1,8 @@
-// The generation form: the generator, the prompt, the styles, and either a
-// new picture or a change of one that is already here.
+// The generation forms behind one switch: a new picture, a change of one
+// that is already here, or a clip. The picture form holds the generator,
+// the prompt and the styles; the video form is in `Video.tsx`.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import { useAppEvent } from "../../api/events";
 import { useApp } from "../../app/context";
@@ -9,13 +10,26 @@ import { EnglishField } from "../../components/EnglishField";
 import { GeneratorPicker } from "../../components/GeneratorPicker";
 import { JobRow } from "../../components/JobsPanel";
 import { PathField } from "../../components/PathField";
+import { ReferencesField } from "../../components/ReferencesField";
+import { TemplatePicker } from "../../components/TemplatePicker";
 import { TuningFields } from "../../components/TuningFields";
 import { useT } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
-import { NO_TUNING, defaultsKey, modelOf, shownRequest, tuningEmpty, tuningOf } from "../../lib/generation";
-import type { Expand, GeneratePreview, GenerateRequest, GeneratedRecord, Generation, GenerationProvider, Stroke } from "../../types";
+import { NO_TUNING, defaultsKey, isOutside, modelOf, shownRequest, tuningEmpty, tuningOf } from "../../lib/generation";
+import { BUILTIN_TEMPLATE, takesReferences, templateOf, useTemplates } from "../../lib/templates";
+import type {
+  ComfyTemplate,
+  Expand,
+  GeneratePreview,
+  GenerateRequest,
+  GeneratedRecord,
+  Generation,
+  GenerationProvider,
+  Stroke,
+} from "../../types";
 import { Button, EmptyState, Field, Section, Segmented, Slider, Tag, TextArea } from "../../ui";
 import { Advanced } from "./Advanced";
+import { AutoRun } from "./AutoRun";
 import { EditSource } from "./EditSource";
 import { ASPECTS, NO_EXPAND, applyStyles, expandEmpty, fitRatio, withModel } from "./format";
 import type { StudioHandoff } from "./handoff";
@@ -25,6 +39,11 @@ import { ServiceStatus } from "./Service";
 import { StyleBar, useStyles } from "./Styles";
 import { UpscaleFields, tellUpscale } from "./UpscaleOptions";
 import { useUpscale } from "./upscale";
+import { Video } from "./Video";
+
+/** What the form makes: a new picture, a change of a picture, or a clip. */
+type StudioMode = "create" | "edit" | "video";
+type PictureMode = Exclude<StudioMode, "video">;
 
 /** Scale applied to every picture right after it is generated. 0 leaves it, 1 keeps the size and runs the upscaler. */
 type Enlarge = 0 | 1 | 2 | 4;
@@ -38,29 +57,95 @@ const CLOUD_SIZES: ReadonlyArray<readonly [number, number, number, number]> = [
   [9, 16, 1024, 1792],
 ];
 
-function AutoRun({ token, onRun }: { token: number; onRun: () => void }) {
+export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
+  const { t } = useT();
+  const [mode, setMode] = useState<StudioMode>("create");
+  // The picture form keeps its mode while the video form is shown.
+  const [picture, setPicture] = useState<PictureMode>("create");
   const seen = useRef(0);
+
+  const change = useCallback((next: StudioMode) => {
+    setMode(next);
+    if (next !== "video") {
+      setPicture(next);
+    }
+  }, []);
+
   useEffect(() => {
-    if (token === 0 || token === seen.current) {
+    if (!handoff || handoff.token === seen.current) {
       return;
     }
-    seen.current = token;
-    onRun();
-  }, [token, onRun]);
-  return null;
+    seen.current = handoff.token;
+    switch (handoff.kind) {
+      case "video":
+      case "clip":
+        setMode("video");
+        break;
+      case "seed":
+        // A seed is for a picture: the form that takes it comes back.
+        setMode((current) => (current === "video" ? picture : current));
+        break;
+      case "repeat":
+      case "edit":
+      case "similar":
+      case "variants":
+      case "drop":
+        // The picture form chooses its own mode for these.
+        break;
+      default: {
+        const unreachable: never = handoff;
+        throw new Error(`Unknown handoff: ${String(unreachable)}`);
+      }
+    }
+  }, [handoff, picture]);
+
+  const modes = (
+    <Segmented
+      value={mode}
+      options={[
+        { value: "create", label: t("studio.modeCreate") },
+        { value: "edit", label: t("studio.modeEdit") },
+        { value: "video", label: t("studio.modeVideo") },
+      ]}
+      onChange={change}
+    />
+  );
+
+  return (
+    <>
+      <div hidden={mode === "video"}>
+        <Pictures handoff={handoff} mode={picture} onMode={change} modes={modes} />
+      </div>
+      <div hidden={mode !== "video"}>
+        <Video handoff={handoff} modes={modes} />
+      </div>
+    </>
+  );
 }
 
-export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
+function Pictures({
+  handoff,
+  mode,
+  onMode,
+  modes,
+}: {
+  handoff: StudioHandoff | null;
+  mode: PictureMode;
+  onMode: (mode: PictureMode) => void;
+  /** The switch between the forms, shown at the head of this one. */
+  modes: ReactNode;
+}) {
   const { t, td } = useT();
   const { ai, jobs, jobResult, navigate, openInEditor, addToQueue, notify, showError, withCloud, refreshAi } = useApp();
   const { styles, reload } = useStyles();
+  const templates = useTemplates();
   const { ensure: ensureUpscale, upscale, refine } = useUpscale();
   const [enlarge, setEnlarge] = useState<Enlarge>(0);
   // Counts the starts of the generator, so the lists of models are asked for again.
   const [started, setStarted] = useState(0);
   const [refining, setRefining] = useState(false);
   const generation = ai?.settings.generation;
-  const [mode, setMode] = useState<"create" | "edit">("create");
+  const setMode = onMode;
   const [request, setRequest] = useState<GenerateRequest | null>(null);
   const [source, setSource] = useState("");
   const [strokes, setStrokes] = useState<Stroke[]>([]);
@@ -101,8 +186,21 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
       model: modelOf(generation),
       styles: generation.styles,
       tuning: tuningOf(generation, generation.provider, modelOf(generation)) ?? NO_TUNING,
+      template: "",
+      references: [],
     });
   }, [generation, request]);
+
+  // A template is for one kind of request: the other kind goes back to the one of the settings.
+  useEffect(() => {
+    setRequest((current) => {
+      if (!current || current.template === "") {
+        return current;
+      }
+      const asked = templates.find((item) => item.id === current.template);
+      return asked && asked.task !== mode ? { ...current, template: "" } : current;
+    });
+  }, [mode, templates]);
 
   useEffect(() => {
     if (!handoff || handoff.token === seen || !request) {
@@ -133,6 +231,8 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
           provider: target,
           model: handoff.record.model,
           tuning,
+          template: handoff.record.template ?? "",
+          references: handoff.record.references ?? [],
         });
         break;
       }
@@ -173,6 +273,10 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
           source: null,
         });
         break;
+      case "video":
+      case "clip":
+        // A request for a clip: the video form takes it.
+        break;
       case "drop":
         setMode("create");
         void api
@@ -208,7 +312,7 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
         throw new Error(`Unknown handoff: ${String(unreachable)}`);
       }
     }
-  }, [handoff, request, seen]);
+  }, [handoff, request, seen, setMode]);
 
   useAppEvent("generate:preview", (preview) => {
     setPreviews((current) => {
@@ -222,20 +326,27 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
   }
   if (!ai.capabilities.generation || generation.provider === "none") {
     return (
-      <EmptyState
-        title={t("studio.noProviderTitle")}
-        text={t("studio.noProviderText")}
-        action={
-          <Button variant="primary" onClick={() => navigate("ai")}>
-            {t("studio.setUp")}
-          </Button>
-        }
-      />
+      <div className="column">
+        {/* A clip may need no picture generator, so the switch stays in reach. */}
+        <div className="studio-form-head">{modes}</div>
+        <EmptyState
+          title={t("studio.noProviderTitle")}
+          text={t("studio.noProviderText")}
+          action={
+            <Button variant="primary" onClick={() => navigate("ai")}>
+              {t("studio.setUp")}
+            </Button>
+          }
+        />
+      </div>
     );
   }
 
   const provider: GenerationProvider = request.provider === "none" ? generation.provider : request.provider;
   const cloud = provider === "cloud";
+  const outside = isOutside(provider);
+  // The ComfyUI template this request runs; without one it is the built-in graph.
+  const template = provider === "comfy" ? templateOf(templates, generation, request.template, mode) : undefined;
   const width = request.width || generation.width;
   const height = request.height || generation.height;
   const steps = request.steps || generation.steps;
@@ -249,6 +360,19 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
   const items: PictureItem[] = record ? record.pictures.map((picture) => ({ record, picture })) : [];
 
   const set = (patch: Partial<GenerateRequest>) => setRequest({ ...request, ...patch });
+
+  /** A template brings the numbers its own fields have. */
+  const chooseTemplate = (id: string, chosen: ComfyTemplate | undefined) => {
+    const own = chosen?.defaults;
+    set({
+      template: id,
+      width: own?.width || width,
+      height: own?.height || height,
+      steps: own?.steps || steps,
+      cfg: own?.cfg || cfg,
+    });
+  };
+
   const saveUpscale = (patch: Partial<Generation>) => {
     void api
       .aiSettingsSet({ ...ai.settings, generation: { ...generation, ...patch } })
@@ -325,18 +449,21 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
       const key = defaultsKey(next.provider === "none" ? provider : next.provider, next.model);
       await api.aiSettingsSet({
         ...ai.settings,
-        generation: {
-          ...generation,
-          width: next.width,
-          height: next.height,
-          steps: next.steps,
-          cfg: next.cfg,
-          styles: next.styles,
-          modelDefaults: {
-            ...generation.modelDefaults,
-            [key]: { width: next.width, height: next.height, steps: next.steps, cfg: next.cfg, tuning: next.tuning },
-          },
-        },
+        // The numbers of a template are its own and are not remembered for the model.
+        generation: template
+          ? { ...generation, styles: next.styles }
+          : {
+              ...generation,
+              width: next.width,
+              height: next.height,
+              steps: next.steps,
+              cfg: next.cfg,
+              styles: next.styles,
+              modelDefaults: {
+                ...generation.modelDefaults,
+                [key]: { width: next.width, height: next.height, steps: next.steps, cfg: next.cfg, tuning: next.tuning },
+              },
+            },
       });
       const id = await withCloud((confirmed) =>
         api.generateStart(
@@ -401,20 +528,14 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
       <div className="column">
         <Section>
           <div className="studio-form-head">
-            <Segmented
-              value={mode}
-              options={[
-                { value: "create", label: t("studio.modeCreate") },
-                { value: "edit", label: t("studio.modeEdit") },
-              ]}
-              onChange={setMode}
-            />
+            {modes}
             <ServiceStatus provider={provider} onReady={() => setStarted((count) => count + 1)} />
           </div>
           <GeneratorPicker
             provider={provider}
             model={request.model}
             refresh={started}
+            lockModel={template !== undefined && !template.roles.includes("model")}
             onChange={(nextProvider, nextModel) => {
               if (nextProvider === "") {
                 return;
@@ -422,6 +543,9 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
               void rememberModel(nextProvider, nextModel);
             }}
           />
+          {provider === "comfy" && templates.some((item) => item.task === mode) ? (
+            <TemplatePicker value={template?.id ?? BUILTIN_TEMPLATE} templates={templates} tasks={[mode]} onChange={chooseTemplate} />
+          ) : null}
           <Field label={mode === "edit" ? t("studio.editPrompt") : t("studio.prompt")}>
             <EnglishField
               value={request.prompt}
@@ -525,7 +649,14 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
               </Field>
             </>
           ) : null}
-          <TuningFields provider={provider} tuning={request.tuning} refresh={started} onChange={(tuning) => set({ tuning })} />
+          <ReferencesField
+            value={request.references}
+            taken={takesReferences(provider, template)}
+            onChange={(references) => set({ references })}
+          />
+          {template ? null : (
+            <TuningFields provider={provider} tuning={request.tuning} refresh={started} onChange={(tuning) => set({ tuning })} />
+          )}
           <Advanced
             request={request}
             width={width}
@@ -545,15 +676,15 @@ export function Generate({ handoff }: { handoff: StudioHandoff | null }) {
             }}
           />
           <div className="tool-run">
-            <Tag tone={cloud ? "warning" : "ok"}>
-              {td(`ai.provider.${provider}`)} · {cloud ? t("ai.remote") : t("ai.local")}
+            <Tag tone={outside ? "warning" : "ok"}>
+              {td(`ai.provider.${provider}`)} · {outside ? t("ai.remote") : t("ai.local")}
             </Tag>
             <Button variant="primary" disabled={busy || refining || request.prompt.trim() === "" || (mode === "edit" && source === "")} onClick={() => void run()}>
               {busy ? t("common.working") : mode === "edit" ? t("studio.editRun") : t("studio.generate")}
             </Button>
           </div>
           {job ? <JobRow job={job} /> : null}
-          {ai.advice.slowGeneration && !cloud ? <p className="tool-text">{t("studio.slow")}</p> : null}
+          {ai.advice.slowGeneration && !outside ? <p className="tool-text">{t("studio.slow")}</p> : null}
         </Section>
       </div>
       <div className="column">

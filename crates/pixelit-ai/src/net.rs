@@ -524,6 +524,92 @@ impl Net {
         parse_json(&bytes)
     }
 
+    /// Sends JSON and returns the status with the whole answer, also when the
+    /// server refuses the request: a refusal of ComfyUI names the node and
+    /// the value in its body, which is longer than an error text may be.
+    pub fn post_answer(
+        &self,
+        url: &str,
+        key: Option<&str>,
+        body: &Value,
+        timeout: Option<Duration>,
+    ) -> Result<(u16, Vec<u8>)> {
+        match self.request("POST", url, key, timeout)?.send_json(body) {
+            Ok(response) => {
+                let status = response.status();
+                Ok((status, read_limited(response)?))
+            }
+            Err(ureq::Error::Status(status, response)) => Ok((status, read_limited(response)?)),
+            Err(error) => Err(failure(error)),
+        }
+    }
+
+    /// A request with the headers a service asks for instead of the usual
+    /// `Authorization: Bearer`.
+    fn request_with(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &[(&str, &str)],
+        timeout: Option<Duration>,
+    ) -> Result<ureq::Request> {
+        let mut request = self.request(method, url, None, timeout)?;
+        for (name, value) in headers {
+            request = request.set(name, value);
+        }
+        Ok(request)
+    }
+
+    /// Asks for JSON with the headers of the service.
+    pub fn get_json_with(
+        &self,
+        url: &str,
+        headers: &[(&str, &str)],
+        timeout: Option<Duration>,
+    ) -> Result<Value> {
+        let response = self
+            .request_with("GET", url, headers, timeout)?
+            .call()
+            .map_err(failure)?;
+        parse_json(&read_limited(response)?)
+    }
+
+    /// Sends JSON with the headers of the service and returns the JSON answer.
+    pub fn post_json_with(
+        &self,
+        url: &str,
+        headers: &[(&str, &str)],
+        body: &Value,
+        timeout: Option<Duration>,
+    ) -> Result<Value> {
+        let response = self
+            .request_with("POST", url, headers, timeout)?
+            .send_json(body)
+            .map_err(failure)?;
+        let bytes = read_limited(response)?;
+        if bytes.iter().all(u8::is_ascii_whitespace) {
+            return Ok(Value::Null);
+        }
+        parse_json(&bytes)
+    }
+
+    /// Sends a form with files and the headers of the service.
+    pub fn post_form_with(
+        &self,
+        url: &str,
+        headers: &[(&str, &str)],
+        parts: &[Part<'_>],
+        timeout: Option<Duration>,
+    ) -> Result<Value> {
+        let (content_type, body) = multipart(parts);
+        let response = self
+            .request_with("POST", url, headers, timeout)?
+            .set("Content-Type", &content_type)
+            .send_bytes(&body)
+            .map_err(failure)?;
+        parse_json(&read_limited(response)?)
+    }
+
     /// Sends JSON with extra headers and hands the response over unread, for
     /// protocols that answer with a stream of events.
     pub fn open(
@@ -621,7 +707,7 @@ impl Net {
         if let Some(sha) = sha {
             return self.download_sha256(url, target, Some(bytes), Some(sha), progress, cancel);
         }
-        self.receive(url, target, bytes, true, progress, cancel)?;
+        self.receive(url, None, target, bytes, true, progress, cancel)?;
         if !verify(target, checksum, cancel)? {
             let _ = fs::remove_file(target);
             return Err(Error::new("checksumMismatch").with("url", url));
@@ -640,6 +726,22 @@ impl Net {
         progress: &mut dyn FnMut(u64),
         cancel: &CancelToken,
     ) -> Result<()> {
+        self.download_with_key(url, None, target, bytes, sha256, progress, cancel)
+    }
+
+    /// The same download with the key of the site that keeps the file. The
+    /// key goes to that site only: a redirect to a storage host drops it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn download_with_key(
+        &self,
+        url: &str,
+        key: Option<&str>,
+        target: &Path,
+        bytes: Option<u64>,
+        sha256: Option<&str>,
+        progress: &mut dyn FnMut(u64),
+        cancel: &CancelToken,
+    ) -> Result<()> {
         let hashed = sha256.is_some_and(|sha| !sha.is_empty());
         // A catalogue size is often rounded. With a hash, the hash decides;
         // the size only caps how much is read, with room for that rounding.
@@ -650,6 +752,7 @@ impl Net {
         };
         self.receive(
             url,
+            key,
             target,
             limit,
             !hashed && bytes.is_some(),
@@ -674,11 +777,33 @@ impl Net {
         Ok(())
     }
 
+    /// Downloads a file of an unknown size that may not be larger than
+    /// `limit`, as the result of a generation is.
+    pub fn download_capped(
+        &self,
+        url: &str,
+        key: Option<&str>,
+        target: &Path,
+        limit: u64,
+        cancel: &CancelToken,
+    ) -> Result<()> {
+        self.receive(url, key, target, limit, false, &mut |_| {}, cancel)
+            .map_err(|error| {
+                if error.code == "checksumMismatch" {
+                    Error::new("responseTooLarge").with("url", url)
+                } else {
+                    error
+                }
+            })
+    }
+
     /// Downloads up to `bytes`. When `exact` is set, a short connection is an
     /// error and the next call continues the same partial file.
+    #[allow(clippy::too_many_arguments)]
     fn receive(
         &self,
         url: &str,
+        key: Option<&str>,
         target: &Path,
         bytes: u64,
         exact: bool,
@@ -695,7 +820,7 @@ impl Net {
             have = 0;
         }
         if have < bytes {
-            let mut request = self.request("GET", url, None, None)?;
+            let mut request = self.request("GET", url, key, None)?;
             if have > 0 {
                 request = request.set("Range", &format!("bytes={have}-"));
             }

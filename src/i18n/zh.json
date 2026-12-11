@@ -19,7 +19,9 @@
     "edit": "编辑",
     "add": "添加",
     "change": "更改",
-    "reset": "重置"
+    "reset": "重置",
+    "copyLog": "复制日志",
+    "findModel": "查找模型"
   },
   "nav": {
     "viewer": "查看",
@@ -55,7 +57,8 @@
       "agent": "助手",
       "edit": "编辑器",
       "upscale": "放大",
-      "refine": "补细节"
+      "refine": "补细节",
+      "video": "生成视频"
     },
     "state": {
       "queued": "排队中",
@@ -236,7 +239,8 @@
     "restoreFaces": "修复人脸",
     "inpaint": "移除物体",
     "aiEdit": "AI 编辑",
-    "aiDetail": "AI 补细节"
+    "aiDetail": "AI 补细节",
+    "aiVideo": "AI 视频"
   },
   "op": {
     "mode": "模式",
@@ -367,7 +371,23 @@
     "promptFromFileNone": "文件中没有保存提示词。",
     "detailStrengthHint": "生成器可以偏离图片的程度。补细节通常 25–45 就够了。",
     "asInStudio": "与工作室相同",
-    "asInStudioHint": "工作室为该模型记住的步数、提示词相关性、采样器、VAE、LoRA 和嵌入。"
+    "asInStudioHint": "工作室为该模型记住的步数、提示词相关性、采样器、VAE、LoRA 和嵌入。",
+    "videoTask": "任务",
+    "videoImageHint": "短片从上面各步骤得到的图片开始。",
+    "videoTextHint": "不发送图片：短片仅根据文字生成。",
+    "videoSource": "来源",
+    "videoSourceAuto": "第一个可用的",
+    "videoSourceFirst": "目前是 {name}。",
+    "videoMissing": {
+      "kit": "ComfyUI 没有适用于此任务的视频模板。请安装 Wan 2.2 套件。",
+      "cloudOff": "这是外部服务，而外部服务已关闭。请在工作室的“视频”模式中开启。",
+      "key": "该服务没有密钥。请在工作室的“视频”模式中输入密钥。",
+      "none": "此任务没有可用来源。请为 ComfyUI 安装视频套件，或连接外部服务。"
+    },
+    "videoOpenStudio": "打开工作室",
+    "videoPromptHint": "没有文字时，此步骤不生成短片。",
+    "videoAuto": "按来源默认",
+    "videoNote": "此步骤始终排在最后。短片在图片保存之后生成（导出和批量处理时），并进入工作室的历史记录。预览时不生成短片。"
   },
   "steps": {
     "empty": "还没有步骤",
@@ -417,7 +437,15 @@
     "done": "完成",
     "anotherVariant": "换一个结果",
     "retry": "重试",
-    "stepFailed": "{step}：{error}"
+    "stepFailed": "{step}：{error}",
+    "tray": {
+      "label": "已打开的图片",
+      "close": "关闭“{name}”",
+      "unsaved": "有尚未导出的步骤",
+      "keys": "{next} 切换到下一张，{previous} 切换到上一张",
+      "fullTitle": "已打开 {count} 张图片，编辑器无法再保留更多",
+      "fullText": "每张图片都有尚未导出的步骤。请选择要关闭的图片，以便打开新图片。它的步骤将丢失。"
+    }
   },
   "batch": {
     "addFiles": "添加文件",
@@ -676,8 +704,8 @@
     "provider": "生成器",
     "model": "模型",
     "modelCurrent": "使用设置中的",
-    "modelLocked": "由工作流决定",
-    "modelLockedHint": "此工作流没有 %checkpoint% 占位符，因此不能选择模型。",
+    "modelLocked": "由模板决定",
+    "modelLockedHint": "此模板没有模型字段，因此不能选择模型。",
     "refreshModels": "刷新",
     "improve": "改进提示",
     "improveUndo": "还原",
@@ -754,7 +782,8 @@
       "edit": "修改",
       "outpaint": "扩展",
       "upscale": "放大",
-      "refine": "补细节"
+      "refine": "补细节",
+      "video": "视频"
     },
     "builtin": {
       "photo": "摄影",
@@ -791,7 +820,7 @@
     "noticeNoPrompt": "这张图片没有保存提示词，所以只做了放大。",
     "noticeRefineFailed": "生成器没有响应，所以图片只做了放大。",
     "noticeUpscaleFailed": "放大器没有响应，所以生成的图片保持原样。",
-    "tuning": "采样器、VAE、LoRA 和嵌入",
+    "tuning": "采样器、VAE、CLIP、LoRA 和嵌入",
     "tuningSilent": "生成器没有响应，所以列表是空的。请启动它，然后点击“刷新”。",
     "tuningUsual": "由生成器决定",
     "tuningUsualNamed": "默认（{name}）",
@@ -827,7 +856,71 @@
     "embeddingHint": "嵌入作为提示词中的一个词起作用。选中的会自动加到提示词或要避免的内容里。",
     "embeddingPrompt": "加到提示词",
     "embeddingNegative": "加到要避免的内容",
-    "embeddingNone": "没有嵌入文件"
+    "embeddingNone": "没有嵌入文件",
+    "clip": "CLIP",
+    "clipHint": "模型没有内置文本编码器时需要单独的编码器。第二个列表指定它的系列。",
+    "clipType": "编码器系列",
+    "template": "模板",
+    "templateHint": "模板自行决定采样器、VAE 和 LoRA。",
+    "templateDefault": "按设置",
+    "templateBuiltin": "内置图",
+    "templateFile": "来自文件：{name}",
+    "templateGone": "{name}（已删除）",
+    "references": "参考图",
+    "referencesHint": "最多 {count} 张图片，用来说明结果应有的样子。",
+    "referenceAdd": "添加",
+    "referenceRemove": "移除参考图",
+    "referencesSkipped": "此生成器不使用参考图：图片将在没有它们的情况下生成。",
+    "noticeReferencesSkipped": "生成器不使用参考图。图片已在没有它们的情况下生成。",
+    "noticeReferencesRefused": "服务没有接受参考图。图片已在没有它们的情况下生成。",
+    "modeVideo": "视频",
+    "video": {
+      "taskLabel": "任务",
+      "task": {
+        "text": "由文字",
+        "image": "由图片",
+        "clip": "由短片"
+      },
+      "source": "来源",
+      "template": "模板",
+      "image": "图片",
+      "imageHint": "短片从这张图片开始。",
+      "clip": "短片",
+      "clipHint": "要修改的短片：MP4、WebM、MOV 或 MKV。",
+      "clipLongest": "要修改的短片，最长 {count} 秒。",
+      "clipFiles": "短片",
+      "changePrompt": "要改什么",
+      "duration": "时长",
+      "seconds": "{count} 秒",
+      "secondsUnit": "秒",
+      "resolution": "分辨率",
+      "shapeOfImage": "短片沿用图片的宽高比。",
+      "shapeOfClip": "宽高比和时长沿用原短片。",
+      "run": "生成视频",
+      "slow": "在这台电脑上生成短片较慢：视显卡而定，从几分钟到一小时。",
+      "pending": "正在生成短片…",
+      "emptyTitle": "视频会显示在这里",
+      "emptyText": "选择任务和来源，描述短片，然后点击“生成视频”。",
+      "animated": "模板保存的是动图。请打开文件所在位置查看。",
+      "needKit": "ComfyUI 没有适用于此任务的视频模板。请在“模型与 AI”页面安装 Wan 2.2 套件，或添加自己的模板。",
+      "openKits": "打开套件",
+      "needCloud": "{name} 是外部服务：提示词、图片或短片会离开这台电脑。外部服务目前已关闭。",
+      "noSource": "此任务没有可用来源。请为 ComfyUI 安装视频套件，或在“模型与 AI”页面连接外部服务。",
+      "frame": "当前帧送入编辑器",
+      "frameFailed": "暂时无法取帧：请等短片加载完成后重试。",
+      "saveAs": "另存为…",
+      "part": "片段",
+      "trimmed": "片段已保存为新短片",
+      "trimStart": "起点",
+      "trimEnd": "终点",
+      "trimToEnd": "0 表示到短片结尾。",
+      "trimEmpty": "终点必须晚于起点。",
+      "trim": "裁剪",
+      "trimRange": "裁剪：{from} – {to}",
+      "toEnd": "结尾",
+      "trimHint": "裁剪不需要模型：片段保存为新的 MP4 短片，原短片保留。",
+      "fromPlayer": "取播放位置"
+    }
   },
   "vision": {
     "noModelTitle": "尚未选择模型",
@@ -951,8 +1044,6 @@
     "local": "本地",
     "checkpoint": "模型",
     "checkpointHint": "服务器上的模型名称。留空：使用服务器上当前选定的模型。",
-    "workflow": "ComfyUI 工作流",
-    "workflowHint": "API 格式的工作流文件。留空：使用内置的文生图工作流。",
     "sdcppModelHint": "GGUF 或 safetensors 格式的 Stable Diffusion 模型文件。",
     "sdcppArguments": "附加参数",
     "provider": {
@@ -960,14 +1051,16 @@
       "comfy": "ComfyUI",
       "forge": "Forge / AUTOMATIC1111",
       "sdCpp": "内置生成器",
-      "cloud": "外部服务"
+      "cloud": "外部服务",
+      "ideogram": "Ideogram 4.6"
     },
     "providerText": {
       "none": "图像生成已关闭。",
       "comfy": "在这台电脑或您的网络中运行的 ComfyUI 服务器。",
       "forge": "使用 --api 选项启动的 Forge 或 AUTOMATIC1111 服务器。",
       "sdCpp": "PixelIt 组件中的 stable-diffusion.cpp 和您的模型文件。",
-      "cloud": "提供 OpenAI 兼容图像 API 的服务和您的密钥。"
+      "cloud": "提供 OpenAI 兼容图像 API 的服务和您的密钥。",
+      "ideogram": "使用您的密钥的 Ideogram 云服务。支持参考图和按蒙版编辑。"
     },
     "kind": {
       "runtime": "运行环境",
@@ -1056,7 +1149,10 @@
         "vaes": "VAE",
         "embeddings": "Embeddings",
         "controlNet": "ControlNet",
-        "upscale": "Upscalers"
+        "upscale": "Upscalers",
+        "clips": "Text encoders (CLIP)",
+        "diffusion": "Diffusion models",
+        "clipVision": "CLIP Vision"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1094,7 +1190,83 @@
       "saveTo": "将保存到 {path}",
       "showFile": "显示文件"
     },
-    "notSupportedYet": "暂不支持"
+    "notSupportedYet": "暂不支持",
+    "ideogramText": "提示词和图片会发送到 api.ideogram.ai。密钥在 Ideogram 网站的 API 设置中创建。",
+    "ideogramQuality": "质量",
+    "ideogramQualityHint": "质量越高，一张图片耗时越长、费用越高。",
+    "ideogramQualities": {
+      "very_low": "最快",
+      "low": "快速",
+      "medium": "标准",
+      "high": "高"
+    },
+    "ideogramNeedsCloud": "Ideogram 是外部服务。要使用它，请允许访问外部服务。",
+    "templates": {
+      "title": "ComfyUI 模板",
+      "hint": "在 ComfyUI 中通过 Workflow → Export (API) 保存的图。PixelIt 会在其中找到提示词、图片、尺寸和种子的字段。",
+      "add": "添加模板…",
+      "default": "默认模板",
+      "defaultHint": "当请求或步骤没有指定模板时运行。内置图使用表单中的模型和设置绘制。",
+      "reveal": "显示文件",
+      "forget": "移除",
+      "noFieldsShort": "没有字段",
+      "removeTitle": "删除模板？",
+      "removeText": "模板“{name}”将从库中删除。指定它的步骤将无法运行。",
+      "added": "已添加模板“{name}”",
+      "importTitle": "新模板",
+      "importAdd": "添加",
+      "name": "名称",
+      "makes": "结果",
+      "fieldsText": "PixelIt 会在运行前填写这些字段。请检查角色：没有角色的字段保持文件中的值。",
+      "noFields": "文件中没有找到可填写的字段。模板可以添加：它会按原样运行。",
+      "mark": "文件文本中的标记",
+      "roleNone": "不填写",
+      "role": {
+        "prompt": "提示词",
+        "negative": "反向提示词",
+        "image": "图片",
+        "reference": "参考图",
+        "video": "视频片段",
+        "width": "宽度",
+        "height": "高度",
+        "seed": "种子",
+        "steps": "步数",
+        "cfg": "CFG",
+        "model": "模型",
+        "length": "帧数",
+        "fps": "每秒帧数"
+      },
+      "output": {
+        "image": "图片",
+        "video": "视频"
+      },
+      "task": {
+        "create": "文生图",
+        "edit": "图片编辑",
+        "textVideo": "文生视频",
+        "imageVideo": "图生视频",
+        "clipVideo": "视频生视频"
+      },
+      "origin": {
+        "kit": "来自套件",
+        "file": "来自文件"
+      }
+    },
+    "kits": {
+      "title": "模型套件",
+      "text": "套件包含一类工作所需的模型文件和对应的 ComfyUI 模板。文件放入共享模型文件夹，模板加入模板库。",
+      "textNoComfy": "套件在 ComfyUI 中运行。请在上方安装它或指定它的文件夹；套件的文件和模板现在就可以下载。",
+      "ready": "已安装",
+      "install": "安装 · {size}",
+      "addTemplates": "添加模板",
+      "licence": "许可协议",
+      "gated": "作者在您同意条款后才提供文件。请打开模型页面接受条款，并在上方保存 Hugging Face 密钥。",
+      "outdated": "此套件的模板需要 ComfyUI {version} 或更高版本。请在上方的卡片中更新 ComfyUI。",
+      "about": {
+        "ideogram46": "按描述生成图片、用文字修改图片，画面中的文字拼写准确。int8 版本适用于 24 GB 显存的显卡。使用条款见“许可协议”按钮。",
+        "wan22": "由文字或图片生成短片：最长五秒，720p。5B 版本适用于 8 GB 及以上显存的显卡。"
+      }
+    }
   },
   "assistant": {
     "newChat": "新对话",
@@ -1264,7 +1436,30 @@
     "refineNeedsGenerator": "补细节需要 ComfyUI 或 Forge。请选择其中一个作为生成器。",
     "refineNoPrompt": "这张图片没有保存提示词，所以无法补细节。",
     "refineTooLarge": "图片太大，无法补细节：长边为 {side} px，最多允许 {limit} px。",
-    "heicCodecMissingMac": "系统无法解码 HEIC"
+    "heicCodecMissingMac": "系统无法解码 HEIC",
+    "comfyNode": "ComfyUI 的 {node} 节点已停止：{message}",
+    "comfyNoClip": "此模型没有文本编码器（CLIP）。请在 VAE 旁的“CLIP”一行中选择一个，或换用内置编码器的模型。",
+    "comfyStopped": "ComfyUI 停止了工作流，但没有说明原因",
+    "comfyMissingFile": "ComfyUI 中没有文件“{value}”。{node} 节点需要它，应放在 {folder} 文件夹中。",
+    "comfyMissingValue": "{node} 节点的 {input} 字段不接受“{value}”：ComfyUI 服务器上没有这个值。",
+    "comfyMissingNode": "ComfyUI 服务器上没有 {node} 节点。请安装提供该节点的扩展，或更新 ComfyUI。",
+    "comfyRefused": "ComfyUI 没有接受工作流：{message}",
+    "workflowUiFormat": "此文件是为 ComfyUI 界面保存的。请通过 Workflow → Export (API) 保存图，并添加得到的文件。",
+    "templateMissing": "库中没有 ComfyUI 模板“{name}”",
+    "templateNeedsImage": "模板“{name}”需要源图片",
+    "templateNeedsVideo": "模板“{name}”需要源视频片段",
+    "templateTakesNoImage": "模板“{name}”只能根据文字绘制。要编辑图片，请选择编辑模板或内置图。",
+    "templateMakesVideo": "模板“{name}”生成视频。请在“视频”模式下运行它。",
+    "templateMakesPicture": "模板“{name}”生成图片。要生成视频，请选择视频模板。",
+    "kitGated": "Hugging Face 没有提供“{name}”套件的文件。请在模型页面接受条款并保存 Hugging Face 密钥。",
+    "trimFailed": "无法裁剪短片",
+    "videoFailed": "无法生成视频",
+    "videoNeedsClip": "请选择要修改的短片",
+    "videoNeedsImage": "请选择短片起始的图片",
+    "videoNoSource": "此任务没有就绪的视频来源。请为 ComfyUI 安装视频套件，或在工作室的“视频”模式中连接外部服务。",
+    "videoNoTemplate": "ComfyUI 没有适用于此任务的视频模板。请在“模型与 AI”页面安装 Wan 2.2 套件，或添加自己的模板。",
+    "videoStalled": "服务已 {minutes} 分钟没有报告进度，已停止等待。短片可能已经生成：请到该服务的账户中查看。",
+    "videoTaskUnsupported": "{source} 不支持此任务。请选择其他来源。"
   },
   "native": {
     "tray": {

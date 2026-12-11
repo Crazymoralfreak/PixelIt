@@ -7,14 +7,20 @@ import { useApp } from "../app/context";
 import { useT } from "../i18n";
 import { EnglishField } from "./EnglishField";
 import { GeneratorPicker } from "./GeneratorPicker";
+import { ReferencesField } from "./ReferencesField";
+import { TemplatePicker } from "./TemplatePicker";
 import { TuningFields } from "./TuningFields";
-import { defaultsKey, modelOf } from "../lib/generation";
-import { AI_KINDS, DETAIL_STRENGTH, EDIT_STRENGTH, newStep, OP_KINDS } from "../lib/pipeline";
+import { defaultsKey, isOutside, modelOf } from "../lib/generation";
+import { AI_KINDS, DETAIL_STRENGTH, EDIT_STRENGTH, newStep, OP_KINDS, videoLast } from "../lib/pipeline";
+import { takesReferences, templateOf, useTemplates } from "../lib/templates";
+import { DEFAULT_VIDEO_PROMPT, firstSource, sourcesFor, useVideoOptions } from "../lib/video";
 import type {
   AdjustOp,
   AiDetailOp,
   AiEditOp,
+  AiVideoOp,
   Anchor,
+  ComfyTemplate,
   ComponentKind,
   CropOp,
   FilterKind,
@@ -526,20 +532,65 @@ function chosenProvider(provider: string): GenerationProvider | "" {
   return provider === "" ? "" : (provider as GenerationProvider);
 }
 
+/** The ComfyUI template a step runs; `undefined` is the built-in graph or another generator. */
+function useStepTemplate(provider: GenerationProvider, template: string): ComfyTemplate | undefined {
+  const { ai } = useApp();
+  const templates = useTemplates();
+  const generation = ai?.settings.generation;
+  return generation && provider === "comfy" ? templateOf(templates, generation, template, "edit") : undefined;
+}
+
+/**
+ * The ComfyUI template and the reference pictures of a step that changes a
+ * picture. Steps saved before these existed have neither.
+ */
+function StepExtras({
+  provider,
+  template,
+  references,
+  onChange,
+}: {
+  /** The generator the step runs on: its own, or the one of the settings. */
+  provider: GenerationProvider;
+  template: string;
+  references: readonly string[];
+  onChange: (patch: { template?: string; references?: string[] }) => void;
+}) {
+  const templates = useTemplates();
+  const running = useStepTemplate(provider, template);
+  return (
+    <>
+      {provider === "comfy" && templates.some((item) => item.task === "edit") ? (
+        <TemplatePicker value={template} templates={templates} tasks={["edit"]} allowDefault onChange={(id) => onChange({ template: id })} />
+      ) : null}
+      <ReferencesField value={references} taken={takesReferences(provider, running)} onChange={(next) => onChange({ references: next })} />
+    </>
+  );
+}
+
 function AiEditForm({ op, onChange, interactive }: { op: AiEditOp; onChange: (op: Op) => void; interactive: boolean }) {
   const { t } = useT();
+  const { ai } = useApp();
   const [started, setStarted] = useState(0);
+  const chosen = chosenProvider(op.provider);
+  const provider: GenerationProvider = chosen === "" ? (ai?.settings.generation.provider ?? "none") : chosen;
   return (
     <>
       <GeneratorNote />
       <GeneratorPicker
-        provider={chosenProvider(op.provider)}
+        provider={chosen}
         model={op.model}
         allowDefault
         refresh={started}
         service
         onReady={() => setStarted((count) => count + 1)}
-        onChange={(provider, model) => onChange({ ...op, provider, model })}
+        onChange={(next, model) => onChange({ ...op, provider: next, model })}
+      />
+      <StepExtras
+        provider={provider}
+        template={op.template ?? ""}
+        references={op.references ?? []}
+        onChange={(patch) => onChange({ ...op, ...patch })}
       />
       <Field label={t("op.editPrompt")} hint={t("op.editPromptHint")}>
         <EnglishField value={op.prompt} onChange={(prompt) => onChange({ ...op, prompt })}>
@@ -555,6 +606,116 @@ function AiEditForm({ op, onChange, interactive }: { op: AiEditOp; onChange: (op
       <Field label={t("op.editStrength")} hint={t("op.editStrengthHint")}>
         <Slider value={op.strength} onChange={(strength) => onChange({ ...op, strength })} min={5} max={100} reset={EDIT_STRENGTH} />
       </Field>
+    </>
+  );
+}
+
+/**
+ * A clip made once the picture of the stack is written. The lists hold what
+ * the source of the step takes; "as the source has it" leaves a value to it.
+ */
+function AiVideoForm({ op, onChange }: { op: AiVideoOp; onChange: (op: Op) => void }) {
+  const { t, td } = useT();
+  const { navigate } = useApp();
+  const { sources } = useVideoOptions();
+  const having = sourcesFor(sources, op.task);
+  const named = having.some((item) => item.source === op.source);
+  // A step that names no source runs on the first one that is ready.
+  const running = named ? op.source : firstSource(sources, op.task);
+  const place = having.find((item) => item.source === running);
+  const choice = place?.tasks.find((item) => item.task === op.task);
+  const auto = t("op.videoAuto");
+  const durations = choice?.durations ?? [];
+  const aspects = choice?.aspects ?? [];
+  const resolutions = choice?.resolutions ?? [];
+  const templates = place?.source === "comfy" ? (choice?.templates ?? []) : [];
+  /** Another task or source has other lists, so the values go back to its own. */
+  const reset = { template: "", duration: 0, aspect: "", resolution: "" };
+
+  return (
+    <>
+      <Field label={t("op.videoTask")} hint={op.task === "text" ? t("op.videoTextHint") : t("op.videoImageHint")}>
+        <Segmented
+          value={op.task}
+          options={[
+            { value: "image", label: t("studio.video.task.image") },
+            { value: "text", label: t("studio.video.task.text") },
+          ]}
+          onChange={(task) =>
+            onChange({ ...op, ...reset, task, prompt: op.prompt === DEFAULT_VIDEO_PROMPT[op.task] ? DEFAULT_VIDEO_PROMPT[task] : op.prompt })
+          }
+        />
+      </Field>
+      <Field label={t("op.videoSource")} hint={named ? undefined : place ? t("op.videoSourceFirst", { name: place.name }) : undefined}>
+        <Select
+          value={named ? op.source : ""}
+          options={[{ value: "", label: t("op.videoSourceAuto") }, ...having.map((item) => ({ value: item.source as string, label: item.name }))]}
+          onChange={(source) => onChange({ ...op, ...reset, source })}
+        />
+      </Field>
+      {!choice || choice.missing !== "" ? (
+        <Field label="">
+          <span className="inline-note">
+            {choice ? td(`op.videoMissing.${choice.missing}`) : t("op.videoMissing.none")}
+            <Button small onClick={() => navigate(choice && choice.missing !== "kit" ? "studio" : "ai")}>
+              {choice && choice.missing !== "kit" ? t("op.videoOpenStudio") : t("op.openModels")}
+            </Button>
+          </span>
+        </Field>
+      ) : null}
+      {templates.length > 1 ? (
+        <Field label={t("studio.video.template")}>
+          <Select
+            value={templates.some((item) => item.id === op.template) ? op.template : ""}
+            options={[{ value: "", label: templates[0]?.name ?? auto }, ...templates.slice(1).map((item) => ({ value: item.id, label: item.name }))]}
+            onChange={(template) => onChange({ ...op, template })}
+          />
+        </Field>
+      ) : null}
+      <Field label={t("studio.prompt")} hint={t("op.videoPromptHint")}>
+        <EnglishField value={op.prompt} onChange={(prompt) => onChange({ ...op, prompt })}>
+          {({ onBlur }) => (
+            <TextArea
+              value={op.prompt}
+              onChange={(prompt) => onChange({ ...op, prompt })}
+              onBlur={onBlur}
+              rows={3}
+              placeholder={DEFAULT_VIDEO_PROMPT[op.task]}
+            />
+          )}
+        </EnglishField>
+      </Field>
+      {durations.length > 0 ? (
+        <Field label={t("studio.video.duration")}>
+          <Select
+            value={durations.includes(op.duration) ? String(op.duration) : "0"}
+            options={[
+              { value: "0", label: auto },
+              ...durations.map((seconds) => ({ value: String(seconds), label: t("studio.video.seconds", { count: seconds }) })),
+            ]}
+            onChange={(seconds) => onChange({ ...op, duration: Number(seconds) })}
+          />
+        </Field>
+      ) : null}
+      {aspects.length > 0 ? (
+        <Field label={t("studio.aspect")}>
+          <Select
+            value={aspects.includes(op.aspect) ? op.aspect : ""}
+            options={[{ value: "", label: auto }, ...aspects.map((item) => ({ value: item, label: item }))]}
+            onChange={(aspect) => onChange({ ...op, aspect })}
+          />
+        </Field>
+      ) : null}
+      {resolutions.length > 0 ? (
+        <Field label={t("studio.video.resolution")}>
+          <Select
+            value={resolutions.includes(op.resolution) ? op.resolution : ""}
+            options={[{ value: "", label: auto }, ...resolutions.map((item) => ({ value: item, label: item }))]}
+            onChange={(resolution) => onChange({ ...op, resolution })}
+          />
+        </Field>
+      ) : null}
+      <p className="tool-text">{t("op.videoNote")}</p>
     </>
   );
 }
@@ -591,6 +752,7 @@ function AiDetailForm({
   const provider: GenerationProvider = chosen === "" ? (generation?.provider ?? "none") : chosen;
   const model = op.model || (generation ? modelOf({ ...generation, provider }) : "");
   const remembered = generation?.modelDefaults[defaultsKey(provider, model)];
+  const stepTemplate = useStepTemplate(provider, op.template ?? "");
   const set = (patch: Partial<AiDetailOp>) => onChange({ ...op, ...patch });
 
   /** Takes the request the picture was generated with, when the file keeps one. */
@@ -628,7 +790,7 @@ function AiDetailForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
 
-  const pass = provider !== "cloud" && provider !== "none" ? generation : undefined;
+  const pass = !isOutside(provider) && provider !== "none" ? generation : undefined;
   const passSummary = pass
     ? `${op.strength} · ${op.steps || pass.steps} · ${op.cfg || pass.cfg}`
     : String(op.strength);
@@ -645,6 +807,7 @@ function AiDetailForm({
         onReady={() => setStarted((count) => count + 1)}
         onChange={(next, nextModel) => set({ provider: next, model: nextModel })}
       />
+      <StepExtras provider={provider} template={op.template ?? ""} references={op.references ?? []} onChange={set} />
       <Section
         title={t("studio.prompt")}
         collapsible
@@ -736,7 +899,9 @@ function AiDetailForm({
           </>
         ) : null}
       </Section>
-      <TuningFields provider={provider} tuning={op.tuning} refresh={started} onChange={(tuning) => set({ tuning })} />
+      {stepTemplate ? null : (
+        <TuningFields provider={provider} tuning={op.tuning} refresh={started} onChange={(tuning) => set({ tuning })} />
+      )}
       <DetailUpscaler
         upscaler={op.upscaler ?? ""}
         factor={op.factor ?? 0}
@@ -1028,6 +1193,8 @@ function OpForm({
           brush={brush}
         />
       );
+    case "aiVideo":
+      return <AiVideoForm op={op} onChange={onChange} />;
     default: {
       const unreachable: never = op;
       return unreachable;
@@ -1085,9 +1252,12 @@ export function StepsEditor({
   const replace = (id: string, patch: Partial<Step>) =>
     onChange(steps.map((step) => (step.id === id ? { ...step, ...patch } : step)));
 
+  /** The clip step stays at the end, and no step moves past it. */
+  const fixed = (index: number) => steps[index]?.op.type === "aiVideo";
+
   const move = (index: number, shift: number) => {
     const target = index + shift;
-    if (target < 0 || target >= steps.length) {
+    if (target < 0 || target >= steps.length || fixed(index) || fixed(target)) {
       return;
     }
     const next = [...steps];
@@ -1096,8 +1266,14 @@ export function StepsEditor({
   };
 
   const add = (kind: OpKind) => {
+    // One picture makes one clip: the step that is here is opened instead.
+    const clip = kind === "aiVideo" ? steps.find((step) => step.op.type === "aiVideo") : undefined;
+    if (clip) {
+      select(clip.id);
+      return;
+    }
     const step = newStep(kind);
-    onChange([...steps, step]);
+    onChange(videoLast([...steps, step]));
     select(step.id);
   };
 
@@ -1129,13 +1305,13 @@ export function StepsEditor({
                   <BrushIcon />
                 </IconButton>
               ) : null}
-              <Button small variant="ghost" disabled={index === 0} title={t("steps.up")} onClick={() => move(index, -1)}>
+              <Button small variant="ghost" disabled={index === 0 || fixed(index)} title={t("steps.up")} onClick={() => move(index, -1)}>
                 ↑
               </Button>
               <Button
                 small
                 variant="ghost"
-                disabled={index === steps.length - 1}
+                disabled={index === steps.length - 1 || fixed(index) || fixed(index + 1)}
                 title={t("steps.down")}
                 onClick={() => move(index, 1)}
               >

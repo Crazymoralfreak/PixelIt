@@ -19,7 +19,9 @@
     "edit": "編集",
     "add": "追加",
     "change": "変更",
-    "reset": "リセット"
+    "reset": "リセット",
+    "copyLog": "ログをコピー",
+    "findModel": "モデルを探す"
   },
   "nav": {
     "viewer": "ビューアー",
@@ -55,7 +57,8 @@
       "agent": "アシスタント",
       "edit": "エディター",
       "upscale": "拡大",
-      "refine": "ディテールの追加"
+      "refine": "ディテールの追加",
+      "video": "動画の作成"
     },
     "state": {
       "queued": "待機中",
@@ -236,7 +239,8 @@
     "restoreFaces": "顔の復元",
     "inpaint": "オブジェクトの削除",
     "aiEdit": "AI 編集",
-    "aiDetail": "AI ディテール"
+    "aiDetail": "AI ディテール",
+    "aiVideo": "AI 動画"
   },
   "op": {
     "mode": "モード",
@@ -367,7 +371,23 @@
     "promptFromFileNone": "ファイルにプロンプトが残っていません。",
     "detailStrengthHint": "ジェネレーターが画像からどこまで離れてよいか。ディテールには通常 25〜45 で十分です。",
     "asInStudio": "スタジオと同じ",
-    "asInStudioHint": "このモデル用にスタジオが覚えているステップ数、プロンプトへの忠実度、サンプラー、VAE、LoRA、エンベディングです。"
+    "asInStudioHint": "このモデル用にスタジオが覚えているステップ数、プロンプトへの忠実度、サンプラー、VAE、LoRA、エンベディングです。",
+    "videoTask": "タスク",
+    "videoImageHint": "クリップは上のステップでできた画像から始まります。",
+    "videoTextHint": "画像は送信されません。クリップはテキストだけから作られます。",
+    "videoSource": "ソース",
+    "videoSourceAuto": "最初に使えるもの",
+    "videoSourceFirst": "現在は {name} です。",
+    "videoMissing": {
+      "kit": "ComfyUI にこのタスク用の動画テンプレートがありません。Wan 2.2 キットをインストールしてください。",
+      "cloudOff": "これは外部サービスですが、外部サービスはオフになっています。スタジオの「動画」モードでオンにしてください。",
+      "key": "このサービスのキーがありません。スタジオの「動画」モードでキーを入力してください。",
+      "none": "このタスクに使えるソースがありません。ComfyUI 用の動画キットをインストールするか、外部サービスを接続してください。"
+    },
+    "videoOpenStudio": "スタジオを開く",
+    "videoPromptHint": "テキストがなければ、このステップはクリップを作りません。",
+    "videoAuto": "ソースの既定",
+    "videoNote": "このステップは常に最後に置かれます。クリップは画像の保存後（書き出し時と一括処理時）に作られ、スタジオの履歴に入ります。プレビューではクリップは作られません。"
   },
   "steps": {
     "empty": "ステップはまだありません",
@@ -417,7 +437,15 @@
     "done": "完了",
     "anotherVariant": "別の候補",
     "retry": "再試行",
-    "stepFailed": "{step}：{error}"
+    "stepFailed": "{step}：{error}",
+    "tray": {
+      "label": "開いている画像",
+      "close": "「{name}」を閉じる",
+      "unsaved": "書き出していないステップがあります",
+      "keys": "{next} で次の画像、{previous} で前の画像",
+      "fullTitle": "{count} 枚の画像を開いています。これ以上は開いておけません",
+      "fullText": "どの画像にも書き出していないステップがあります。新しい画像を開くために閉じる画像を選んでください。そのステップは失われます。"
+    }
   },
   "batch": {
     "addFiles": "ファイルを追加",
@@ -676,8 +704,8 @@
     "provider": "生成器",
     "model": "モデル",
     "modelCurrent": "設定のとおり",
-    "modelLocked": "ワークフローが決める",
-    "modelLockedHint": "このワークフローに %checkpoint% がないため、モデル一覧は使えません。",
+    "modelLocked": "テンプレートが決める",
+    "modelLockedHint": "このテンプレートにはモデルの欄がないため、モデル一覧は使えません。",
     "refreshModels": "更新",
     "improve": "プロンプトを整える",
     "improveUndo": "戻す",
@@ -754,7 +782,8 @@
       "edit": "修正",
       "outpaint": "拡張",
       "upscale": "拡大",
-      "refine": "ディテール"
+      "refine": "ディテール",
+      "video": "動画"
     },
     "builtin": {
       "photo": "写真",
@@ -791,7 +820,7 @@
     "noticeNoPrompt": "この画像にはプロンプトが保存されていないため、拡大のみです。",
     "noticeRefineFailed": "生成器が応答しなかったため、画像は拡大のみです。",
     "noticeUpscaleFailed": "アップスケーラーが応答しなかったため、生成した画像をそのまま残しました。",
-    "tuning": "サンプラー、VAE、LoRA、エンベディング",
+    "tuning": "サンプラー、VAE、CLIP、LoRA、エンベディング",
     "tuningSilent": "生成器が応答しないため、一覧は空です。起動してから「更新」を押してください。",
     "tuningUsual": "生成器の既定",
     "tuningUsualNamed": "既定（{name}）",
@@ -827,7 +856,71 @@
     "embeddingHint": "エンベディングはプロンプトの単語として働きます。選んだものはプロンプトか避けたい内容に自動で書き足されます。",
     "embeddingPrompt": "プロンプトへ",
     "embeddingNegative": "避けたい内容へ",
-    "embeddingNone": "エンベディングのファイルがありません"
+    "embeddingNone": "エンベディングのファイルがありません",
+    "clip": "CLIP",
+    "clipHint": "モデルにテキストエンコーダーが含まれていない場合は別のエンコーダーが必要です。2 つ目のリストでその系統を指定します。",
+    "clipType": "エンコーダーの系統",
+    "template": "テンプレート",
+    "templateHint": "サンプラー、VAE、LoRA はテンプレートが決めます。",
+    "templateDefault": "設定のとおり",
+    "templateBuiltin": "内蔵グラフ",
+    "templateFile": "ファイルから: {name}",
+    "templateGone": "{name}（削除済み）",
+    "references": "参照画像",
+    "referencesHint": "仕上がりの手本になる画像を最大 {count} 枚。",
+    "referenceAdd": "追加",
+    "referenceRemove": "参照画像を外す",
+    "referencesSkipped": "この生成器は参照画像を使いません。画像は参照なしで作られます。",
+    "noticeReferencesSkipped": "生成器は参照画像を使いません。画像は参照なしで作られました。",
+    "noticeReferencesRefused": "サービスが参照画像を受け付けませんでした。画像は参照なしで作られました。",
+    "modeVideo": "動画",
+    "video": {
+      "taskLabel": "タスク",
+      "task": {
+        "text": "テキストから",
+        "image": "画像から",
+        "clip": "クリップから"
+      },
+      "source": "ソース",
+      "template": "テンプレート",
+      "image": "画像",
+      "imageHint": "クリップはこの画像から始まります。",
+      "clip": "クリップ",
+      "clipHint": "変更するクリップ：MP4、WebM、MOV、MKV。",
+      "clipLongest": "変更するクリップ。長さは {count} 秒まで。",
+      "clipFiles": "クリップ",
+      "changePrompt": "変更する内容",
+      "duration": "長さ",
+      "seconds": "{count} 秒",
+      "secondsUnit": "秒",
+      "resolution": "解像度",
+      "shapeOfImage": "クリップは画像の縦横比になります。",
+      "shapeOfClip": "縦横比と長さは元のクリップのままです。",
+      "run": "動画を作成",
+      "slow": "このコンピューターではクリップの作成に時間がかかります。グラフィックカードによって数分から 1 時間ほどです。",
+      "pending": "クリップを作成中…",
+      "emptyTitle": "動画はここに表示されます",
+      "emptyText": "タスクとソースを選び、クリップの内容を書いて「動画を作成」を押してください。",
+      "animated": "テンプレートはアニメーション画像を保存しました。ファイルを表示して確認してください。",
+      "needKit": "ComfyUI にこのタスク用の動画テンプレートがありません。「モデルと AI」ページで Wan 2.2 キットをインストールするか、独自のテンプレートを追加してください。",
+      "openKits": "キットを開く",
+      "needCloud": "{name} は外部サービスです。プロンプト、画像、クリップがこのコンピューターの外へ送られます。外部サービスは現在オフです。",
+      "noSource": "このタスクに使えるソースがありません。ComfyUI 用の動画キットをインストールするか、「モデルと AI」ページで外部サービスを接続してください。",
+      "frame": "フレームをエディターへ",
+      "frameFailed": "まだフレームを取得できません。クリップの読み込みが終わってからもう一度お試しください。",
+      "saveAs": "名前を付けて保存…",
+      "part": "切り出し",
+      "trimmed": "切り出しを新しいクリップとして保存しました",
+      "trimStart": "開始",
+      "trimEnd": "終了",
+      "trimToEnd": "0 はクリップの最後までです。",
+      "trimEmpty": "終了は開始より後にしてください。",
+      "trim": "トリミング",
+      "trimRange": "トリミング：{from} – {to}",
+      "toEnd": "最後",
+      "trimHint": "トリミングにモデルは不要です。切り出しは新しい MP4 クリップとして保存され、元のクリップは残ります。",
+      "fromPlayer": "再生位置から"
+    }
   },
   "vision": {
     "noModelTitle": "モデルが選ばれていません",
@@ -951,8 +1044,6 @@
     "local": "ローカル",
     "checkpoint": "モデル",
     "checkpointHint": "サーバー上のモデル名。空欄: サーバー側で選ばれているモデル。",
-    "workflow": "ComfyUI のワークフロー",
-    "workflowHint": "API 形式のワークフローファイル。空欄: 内蔵のテキストから画像へのワークフロー。",
     "sdcppModelHint": "GGUF または safetensors 形式の Stable Diffusion モデルファイル。",
     "sdcppArguments": "追加のパラメーター",
     "provider": {
@@ -960,14 +1051,16 @@
       "comfy": "ComfyUI",
       "forge": "Forge / AUTOMATIC1111",
       "sdCpp": "内蔵の生成器",
-      "cloud": "外部サービス"
+      "cloud": "外部サービス",
+      "ideogram": "Ideogram 4.6"
     },
     "providerText": {
       "none": "画像生成はオフです。",
       "comfy": "このコンピューターまたはネットワーク内で動作している ComfyUI サーバー。",
       "forge": "--api オプション付きで起動した Forge または AUTOMATIC1111 サーバー。",
       "sdCpp": "PixelIt のコンポーネントの stable-diffusion.cpp と、お手持ちのモデルファイル。",
-      "cloud": "OpenAI 互換の画像 API を持つサービスと、お手持ちのキー。"
+      "cloud": "OpenAI 互換の画像 API を持つサービスと、お手持ちのキー。",
+      "ideogram": "あなたのキーで使う Ideogram のクラウドサービス。参照画像とマスク編集に対応します。"
     },
     "kind": {
       "runtime": "実行環境",
@@ -1056,7 +1149,10 @@
         "vaes": "VAE",
         "embeddings": "Embeddings",
         "controlNet": "ControlNet",
-        "upscale": "Upscalers"
+        "upscale": "Upscalers",
+        "clips": "Text encoders (CLIP)",
+        "diffusion": "Diffusion models",
+        "clipVision": "CLIP Vision"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1094,7 +1190,83 @@
       "saveTo": "保存先: {path}",
       "showFile": "ファイルを表示"
     },
-    "notSupportedYet": "まだ未対応"
+    "notSupportedYet": "まだ未対応",
+    "ideogramText": "プロンプトと画像は api.ideogram.ai に送られます。キーは Ideogram のサイトの API 設定で作成します。",
+    "ideogramQuality": "品質",
+    "ideogramQualityHint": "品質が高いほど、1 枚にかかる時間と料金が増えます。",
+    "ideogramQualities": {
+      "very_low": "最速",
+      "low": "高速",
+      "medium": "標準",
+      "high": "高品質"
+    },
+    "ideogramNeedsCloud": "Ideogram は外部サービスです。使うには外部サービスへの通信を許可してください。",
+    "templates": {
+      "title": "ComfyUI テンプレート",
+      "hint": "ComfyUI の Workflow → Export (API) で保存したグラフ。PixelIt がプロンプト、画像、サイズ、シードの欄を見つけます。",
+      "add": "テンプレートを追加…",
+      "default": "既定のテンプレート",
+      "defaultHint": "リクエストやステップがテンプレートを指定しないときに使われます。内蔵グラフはフォームのモデルと設定で描きます。",
+      "reveal": "ファイルを表示",
+      "forget": "外す",
+      "noFieldsShort": "欄なし",
+      "removeTitle": "テンプレートを削除しますか？",
+      "removeText": "テンプレート「{name}」をライブラリから削除します。これを指定しているステップは実行できなくなります。",
+      "added": "テンプレート「{name}」を追加しました",
+      "importTitle": "新しいテンプレート",
+      "importAdd": "追加",
+      "name": "名前",
+      "makes": "結果",
+      "fieldsText": "PixelIt は実行前にこれらの欄を埋めます。役割を確認してください。役割のない欄はファイルのままです。",
+      "noFields": "ファイルに埋める欄が見つかりませんでした。テンプレートは追加できます。そのまま実行されます。",
+      "mark": "ファイル内のマーク",
+      "roleNone": "埋めない",
+      "role": {
+        "prompt": "プロンプト",
+        "negative": "ネガティブプロンプト",
+        "image": "画像",
+        "reference": "参照画像",
+        "video": "クリップ",
+        "width": "幅",
+        "height": "高さ",
+        "seed": "シード",
+        "steps": "ステップ数",
+        "cfg": "CFG",
+        "model": "モデル",
+        "length": "フレーム数",
+        "fps": "毎秒フレーム数"
+      },
+      "output": {
+        "image": "画像",
+        "video": "動画"
+      },
+      "task": {
+        "create": "テキストから画像",
+        "edit": "画像の編集",
+        "textVideo": "テキストから動画",
+        "imageVideo": "画像から動画",
+        "clipVideo": "クリップから動画"
+      },
+      "origin": {
+        "kit": "キットから",
+        "file": "ファイルから"
+      }
+    },
+    "kits": {
+      "title": "モデルキット",
+      "text": "キットは、ある作業に必要なモデルファイルと、それを動かす ComfyUI テンプレートをまとめたものです。ファイルは共有モデルフォルダーに、テンプレートはテンプレートライブラリに入ります。",
+      "textNoComfy": "キットは ComfyUI で動きます。上でインストールするか、そのフォルダーを指定してください。キットのファイルとテンプレートは今すぐダウンロードできます。",
+      "ready": "インストール済み",
+      "install": "インストール · {size}",
+      "addTemplates": "テンプレートを追加",
+      "licence": "ライセンス",
+      "gated": "作者は利用条件への同意後にファイルを提供します。モデルのページを開いて条件に同意し、上に Hugging Face のキーを保存してください。",
+      "outdated": "このキットのテンプレートには ComfyUI {version} 以降が必要です。上のカードで ComfyUI を更新してください。",
+      "about": {
+        "ideogram46": "説明から画像を作り、言葉で編集します。画像内の文字も正しく綴られます。24 GB のグラフィックカード向けの int8 版です。利用条件は「ライセンス」ボタンから確認できます。",
+        "wan22": "テキストや画像からクリップを作ります。最長 5 秒、720p。8 GB 以上のグラフィックカード向けの 5B 版です。"
+      }
+    }
   },
   "assistant": {
     "newChat": "新しいチャット",
@@ -1264,7 +1436,30 @@
     "refineNeedsGenerator": "ディテールの追加には ComfyUI か Forge が必要です。どちらかを生成器に選んでください。",
     "refineNoPrompt": "この画像にはプロンプトが保存されていないため、ディテールを足せません。",
     "refineTooLarge": "ディテールを足すには画像が大きすぎます: 長辺 {side} px、上限は {limit} px です。",
-    "heicCodecMissingMac": "システムで HEIC を読み取れませんでした"
+    "heicCodecMissingMac": "システムで HEIC を読み取れませんでした",
+    "comfyNode": "ComfyUI の {node} ノードが停止しました: {message}",
+    "comfyNoClip": "このモデルにはテキストエンコーダー（CLIP）がありません。VAE の隣の「CLIP」行で選ぶか、エンコーダー内蔵のモデルを使ってください。",
+    "comfyStopped": "ComfyUI がワークフローを停止しましたが、理由は示されていません",
+    "comfyMissingFile": "ComfyUI にファイル「{value}」がありません。{node} ノードが必要としており、置き場所は {folder} フォルダーです。",
+    "comfyMissingValue": "{node} ノードは {input} フィールドで「{value}」を受け付けません。ComfyUI サーバーにその値がありません。",
+    "comfyMissingNode": "ComfyUI サーバーに {node} ノードがありません。このノードを含む拡張機能を入れるか、ComfyUI を更新してください。",
+    "comfyRefused": "ComfyUI がワークフローを受け付けませんでした: {message}",
+    "workflowUiFormat": "このファイルは ComfyUI の画面用に保存されています。Workflow → Export (API) でグラフを保存し、そのファイルを追加してください。",
+    "templateMissing": "ComfyUI テンプレート「{name}」がライブラリにありません",
+    "templateNeedsImage": "テンプレート「{name}」には元の画像が必要です",
+    "templateNeedsVideo": "テンプレート「{name}」には元のクリップが必要です",
+    "templateTakesNoImage": "テンプレート「{name}」はテキストからのみ描きます。画像を編集するには、編集用テンプレートか内蔵グラフを選んでください。",
+    "templateMakesVideo": "テンプレート「{name}」は動画を作ります。「動画」モードで実行してください。",
+    "templateMakesPicture": "テンプレート「{name}」は画像を作ります。動画には動画用テンプレートを選んでください。",
+    "kitGated": "Hugging Face は「{name}」キットのファイルを提供しませんでした。モデルのページで条件に同意し、Hugging Face のキーを保存してください。",
+    "trimFailed": "クリップをトリミングできませんでした",
+    "videoFailed": "動画を作成できませんでした",
+    "videoNeedsClip": "変更するクリップを選んでください",
+    "videoNeedsImage": "クリップの最初になる画像を選んでください",
+    "videoNoSource": "このタスクに使える動画ソースがありません。ComfyUI 用の動画キットをインストールするか、スタジオの「動画」モードで外部サービスを接続してください。",
+    "videoNoTemplate": "ComfyUI にこのタスク用の動画テンプレートがありません。「モデルと AI」ページで Wan 2.2 キットをインストールするか、独自のテンプレートを追加してください。",
+    "videoStalled": "サービスから {minutes} 分間進捗の報告がなかったため、待機を終了しました。クリップは作成されている可能性があります。サービスのアカウントで確認してください。",
+    "videoTaskUnsupported": "{source} はこのタスクに対応していません。別のソースを選んでください。"
   },
   "native": {
     "tray": {

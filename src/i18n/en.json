@@ -19,7 +19,9 @@
     "edit": "Edit",
     "add": "Add",
     "change": "Change",
-    "reset": "Reset"
+    "reset": "Reset",
+    "copyLog": "Copy log",
+    "findModel": "Find the model"
   },
   "nav": {
     "viewer": "Viewer",
@@ -55,7 +57,8 @@
       "agent": "Assistant",
       "edit": "Editor",
       "upscale": "Upscaling",
-      "refine": "Adding detail"
+      "refine": "Adding detail",
+      "video": "Video generation"
     },
     "state": {
       "queued": "Queued",
@@ -236,7 +239,8 @@
     "restoreFaces": "Restore faces",
     "inpaint": "Remove objects",
     "aiEdit": "AI edit",
-    "aiDetail": "AI detail"
+    "aiDetail": "AI detail",
+    "aiVideo": "AI video"
   },
   "op": {
     "mode": "Mode",
@@ -367,7 +371,23 @@
     "promptFromFileNone": "The file keeps no prompt.",
     "detailStrengthHint": "How far the generator may move from the picture. 25 to 45 is usually enough for detail.",
     "asInStudio": "As in the studio",
-    "asInStudioHint": "The steps, the prompt adherence, the sampler, the VAE, the LoRA files and the embeddings the studio remembers for this model."
+    "asInStudioHint": "The steps, the prompt adherence, the sampler, the VAE, the LoRA files and the embeddings the studio remembers for this model.",
+    "videoTask": "Task",
+    "videoImageHint": "The clip starts from the picture the steps above have made.",
+    "videoTextHint": "The picture is not sent: the clip is made from the text alone.",
+    "videoSource": "Source",
+    "videoSourceAuto": "The first one ready",
+    "videoSourceFirst": "Now it is {name}.",
+    "videoMissing": {
+      "kit": "ComfyUI has no video template for this task. Install the Wan 2.2 kit.",
+      "cloudOff": "This is an outside service, and outside services are switched off. Switch them on in the Video mode of the studio.",
+      "key": "The service has no key. Enter the key in the Video mode of the studio.",
+      "none": "There is no source for this task. Install a video kit for ComfyUI or connect an outside service."
+    },
+    "videoOpenStudio": "Open the studio",
+    "videoPromptHint": "Without a text the step makes no clip.",
+    "videoAuto": "As the source has it",
+    "videoNote": "The step is always the last one. The clip is made once the picture is saved, on export and in a batch, and goes to the history of the studio. A preview makes no clip."
   },
   "steps": {
     "empty": "No steps yet",
@@ -417,7 +437,15 @@
     "done": "Done",
     "anotherVariant": "Another variant",
     "retry": "Try again",
-    "stepFailed": "{step}: {error}"
+    "stepFailed": "{step}: {error}",
+    "tray": {
+      "label": "Open pictures",
+      "close": "Close “{name}”",
+      "unsaved": "Has steps that were not exported",
+      "keys": "{next} shows the next picture, {previous} the previous one",
+      "fullTitle": "{count} pictures are open, and the editor keeps no more",
+      "fullText": "Each of them has steps that were not exported. Choose the picture to close so the new one can open. Its steps will be lost."
+    }
   },
   "batch": {
     "addFiles": "Add files",
@@ -676,8 +704,8 @@
     "provider": "Generator",
     "model": "Model",
     "modelCurrent": "From settings",
-    "modelLocked": "Set by the workflow",
-    "modelLockedHint": "This workflow has no %checkpoint% placeholder, so the model list stays off.",
+    "modelLocked": "Set by the template",
+    "modelLockedHint": "This template has no field for the model, so the model list stays off.",
     "refreshModels": "Refresh",
     "improve": "Improve prompt",
     "improveUndo": "Restore",
@@ -754,7 +782,8 @@
       "edit": "Edited",
       "outpaint": "Extended",
       "upscale": "Enlarged",
-      "refine": "Detail"
+      "refine": "Detail",
+      "video": "Video"
     },
     "builtin": {
       "photo": "Photograph",
@@ -791,7 +820,7 @@
     "noticeNoPrompt": "This picture has no prompt stored, so it was only enlarged.",
     "noticeRefineFailed": "The generator did not answer, so the picture was only enlarged.",
     "noticeUpscaleFailed": "The upscaler did not answer, so the generated picture was kept as it is.",
-    "tuning": "Sampler, VAE, LoRA and embeddings",
+    "tuning": "Sampler, VAE, CLIP, LoRA and embeddings",
     "tuningSilent": "The generator does not answer, so the lists are empty. Start it and press Refresh.",
     "tuningUsual": "Generator default",
     "tuningUsualNamed": "Default ({name})",
@@ -827,7 +856,71 @@
     "embeddingHint": "An embedding works as a word of the prompt. The chosen ones are added to the prompt or to what to avoid by themselves.",
     "embeddingPrompt": "To the prompt",
     "embeddingNegative": "To what to avoid",
-    "embeddingNone": "No embedding files"
+    "embeddingNone": "No embedding files",
+    "clip": "CLIP",
+    "clipHint": "A separate text encoder is needed when the model has none built in. The second list sets its family.",
+    "clipType": "Encoder family",
+    "template": "Template",
+    "templateHint": "The template sets the sampler, the VAE and LoRA files itself.",
+    "templateDefault": "As in the settings",
+    "templateBuiltin": "Built-in graph",
+    "templateFile": "From a file: {name}",
+    "templateGone": "{name} (removed)",
+    "references": "References",
+    "referencesHint": "Up to {count} pictures that show what the result should look like.",
+    "referenceAdd": "Add",
+    "referenceRemove": "Remove the reference",
+    "referencesSkipped": "This generator takes no references: the picture will be made without them.",
+    "noticeReferencesSkipped": "The generator takes no references. The picture was made without them.",
+    "noticeReferencesRefused": "The service did not accept the references. The picture was made without them.",
+    "modeVideo": "Video",
+    "video": {
+      "taskLabel": "Task",
+      "task": {
+        "text": "From text",
+        "image": "From a picture",
+        "clip": "From a clip"
+      },
+      "source": "Source",
+      "template": "Template",
+      "image": "Picture",
+      "imageHint": "The clip starts from this picture.",
+      "clip": "Clip",
+      "clipHint": "The clip to change: MP4, WebM, MOV or MKV.",
+      "clipLongest": "The clip to change, up to {count} s long.",
+      "clipFiles": "Clips",
+      "changePrompt": "What to change",
+      "duration": "Length",
+      "seconds": "{count} s",
+      "secondsUnit": "s",
+      "resolution": "Resolution",
+      "shapeOfImage": "The clip takes the shape of the picture.",
+      "shapeOfClip": "The shape and the length are those of the source clip.",
+      "run": "Make the video",
+      "slow": "A clip takes long on this computer: from a few minutes to an hour, depending on the graphics card.",
+      "pending": "The clip is being made…",
+      "emptyTitle": "The video will appear here",
+      "emptyText": "Choose a task and a source, describe the clip and press “Make the video”.",
+      "animated": "The template saved an animated picture. Show the file to watch it.",
+      "needKit": "ComfyUI has no video template for this task. Install the Wan 2.2 kit on the “Models and AI” page or add a template of your own.",
+      "openKits": "Open kits",
+      "needCloud": "{name} is an outside service: the prompt, the picture or the clip leave this computer. Outside services are switched off now.",
+      "noSource": "There is no source for this task. Install a video kit for ComfyUI or connect an outside service on the “Models and AI” page.",
+      "frame": "Frame to the editor",
+      "frameFailed": "The frame cannot be taken yet: wait until the clip has loaded and try again.",
+      "saveAs": "Save as…",
+      "part": "Part of a clip",
+      "trimmed": "The part is kept as a new clip",
+      "trimStart": "Start",
+      "trimEnd": "End",
+      "trimToEnd": "0 keeps the clip to its end.",
+      "trimEmpty": "The end must be later than the start.",
+      "trim": "Trim",
+      "trimRange": "Trim: {from} – {to}",
+      "toEnd": "end",
+      "trimHint": "Trimming needs no model: the part is kept as a new MP4 clip, and the source stays.",
+      "fromPlayer": "From the player"
+    }
   },
   "vision": {
     "noModelTitle": "No model is chosen",
@@ -951,8 +1044,6 @@
     "local": "local",
     "checkpoint": "Model",
     "checkpointHint": "Name of the model on the server. Empty: the model chosen on the server itself.",
-    "workflow": "ComfyUI workflow",
-    "workflowHint": "A workflow file in API format. Empty: the built-in text-to-image workflow.",
     "sdcppModelHint": "A Stable Diffusion model file in GGUF or safetensors format.",
     "sdcppArguments": "Extra arguments",
     "provider": {
@@ -960,14 +1051,16 @@
       "comfy": "ComfyUI",
       "forge": "Forge / AUTOMATIC1111",
       "sdCpp": "Built-in generator",
-      "cloud": "External service"
+      "cloud": "External service",
+      "ideogram": "Ideogram 4.6"
     },
     "providerText": {
       "none": "Image generation is turned off.",
       "comfy": "A ComfyUI server running on this computer or in your network.",
       "forge": "A Forge or AUTOMATIC1111 server started with the --api option.",
       "sdCpp": "stable-diffusion.cpp from PixelIt components and your model file.",
-      "cloud": "A service with an OpenAI-compatible image API and your key."
+      "cloud": "A service with an OpenAI-compatible image API and your key.",
+      "ideogram": "The Ideogram cloud service with your key. Takes references and edits by a mask."
     },
     "kind": {
       "runtime": "Runtime",
@@ -1056,7 +1149,10 @@
         "vaes": "VAE",
         "embeddings": "Embeddings",
         "controlNet": "ControlNet",
-        "upscale": "Upscalers"
+        "upscale": "Upscalers",
+        "clips": "Text encoders (CLIP)",
+        "diffusion": "Diffusion models",
+        "clipVision": "CLIP Vision"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1094,7 +1190,83 @@
       "saveTo": "Saves to {path}",
       "showFile": "Show file"
     },
-    "notSupportedYet": "Not supported yet"
+    "notSupportedYet": "Not supported yet",
+    "ideogramText": "Prompts and pictures go to api.ideogram.ai. The key is created in the API settings on the Ideogram site.",
+    "ideogramQuality": "Quality",
+    "ideogramQualityHint": "The higher the quality, the longer and the more one picture costs.",
+    "ideogramQualities": {
+      "very_low": "Fastest",
+      "low": "Fast",
+      "medium": "Standard",
+      "high": "High"
+    },
+    "ideogramNeedsCloud": "Ideogram is an outside service. To use it, allow requests to outside services.",
+    "templates": {
+      "title": "ComfyUI templates",
+      "hint": "A graph saved in ComfyUI with Workflow → Export (API). PixelIt finds its fields for the prompt, the picture, the size and the seed.",
+      "add": "Add a template…",
+      "default": "Default template",
+      "defaultHint": "Runs when a request or a step names none of its own. The built-in graph draws with the model and the settings of the form.",
+      "reveal": "Show the file",
+      "forget": "Remove",
+      "noFieldsShort": "No fields",
+      "removeTitle": "Delete the template?",
+      "removeText": "The template “{name}” will be deleted from the library. Steps that name it will stop running.",
+      "added": "The template “{name}” is added",
+      "importTitle": "New template",
+      "importAdd": "Add",
+      "name": "Name",
+      "makes": "Result",
+      "fieldsText": "PixelIt fills these fields before a run. Check the roles: a field without a role stays as the file has it.",
+      "noFields": "No fields to fill were found in the file. The template can be added: it runs as it is.",
+      "mark": "A mark in the text of the file",
+      "roleNone": "Leave as it is",
+      "role": {
+        "prompt": "Prompt",
+        "negative": "Negative prompt",
+        "image": "Picture",
+        "reference": "Reference",
+        "video": "Clip",
+        "width": "Width",
+        "height": "Height",
+        "seed": "Seed",
+        "steps": "Steps",
+        "cfg": "CFG",
+        "model": "Model",
+        "length": "Frames",
+        "fps": "Frames a second"
+      },
+      "output": {
+        "image": "Picture",
+        "video": "Video"
+      },
+      "task": {
+        "create": "Picture from text",
+        "edit": "Picture edit",
+        "textVideo": "Video from text",
+        "imageVideo": "Video from a picture",
+        "clipVideo": "Video from a clip"
+      },
+      "origin": {
+        "kit": "From a kit",
+        "file": "From a file"
+      }
+    },
+    "kits": {
+      "title": "Model kits",
+      "text": "A kit is the model files one kind of work needs and the ComfyUI templates that run them. The files go into the shared model folders, the templates into the template library.",
+      "textNoComfy": "Kits run in ComfyUI. Install it above or point at its folder; the files and templates of a kit can be downloaded right away.",
+      "ready": "Installed",
+      "install": "Install · {size}",
+      "addTemplates": "Add the templates",
+      "licence": "Licence",
+      "gated": "The author gives the files out once the terms are accepted. Open the model page, accept the terms and save a Hugging Face key above.",
+      "outdated": "The templates of this kit need ComfyUI {version} or newer. Update ComfyUI on its card above.",
+      "about": {
+        "ideogram46": "Pictures from a description and edits in words, with lettering that is spelled right. The int8 build for a 24 GB graphics card. The terms of use are behind the Licence button.",
+        "wan22": "Clips from a text and from a picture: up to five seconds, 720p. The 5B build for a graphics card with 8 GB or more."
+      }
+    }
   },
   "assistant": {
     "newChat": "New chat",
@@ -1264,7 +1436,30 @@
     "refineNeedsGenerator": "Adding detail works with ComfyUI or Forge. Choose one of them as the generator.",
     "refineNoPrompt": "This picture has no prompt stored, so detail cannot be added.",
     "refineTooLarge": "The picture is too large for adding detail: {side} px on the long side, up to {limit} px is allowed.",
-    "heicCodecMissingMac": "HEIC could not be decoded by the system"
+    "heicCodecMissingMac": "HEIC could not be decoded by the system",
+    "comfyNode": "The {node} node of ComfyUI stopped: {message}",
+    "comfyNoClip": "This model has no text encoder (CLIP). Choose one in the “CLIP” row beside VAE, or take a model with a built-in encoder.",
+    "comfyStopped": "ComfyUI stopped the workflow and gave no reason",
+    "comfyMissingFile": "ComfyUI has no file “{value}”. The {node} node needs it; its place is the {folder} folder.",
+    "comfyMissingValue": "The {node} node does not take “{value}” in the {input} field: the ComfyUI server has no such value.",
+    "comfyMissingNode": "The ComfyUI server has no {node} node. Install the extension that brings it, or update ComfyUI.",
+    "comfyRefused": "ComfyUI did not accept the workflow: {message}",
+    "workflowUiFormat": "This file is saved for the ComfyUI interface. Save the graph with Workflow → Export (API) and add that file.",
+    "templateMissing": "The ComfyUI template “{name}” is not in the library",
+    "templateNeedsImage": "The template “{name}” needs a source picture",
+    "templateNeedsVideo": "The template “{name}” needs a source clip",
+    "templateTakesNoImage": "The template “{name}” draws from text only. To change a picture, choose an edit template or the built-in graph.",
+    "templateMakesVideo": "The template “{name}” makes a video. Run it in the “Video” mode.",
+    "templateMakesPicture": "The template “{name}” makes a picture. For a video, choose a video template.",
+    "kitGated": "Hugging Face did not give out the files of the “{name}” kit. Accept the terms on the model page and save a Hugging Face key.",
+    "trimFailed": "Could not trim the clip",
+    "videoFailed": "Could not make the video",
+    "videoNeedsClip": "Choose the clip to change",
+    "videoNeedsImage": "Choose the picture the clip starts from",
+    "videoNoSource": "No video source is ready for this task. Install a video kit for ComfyUI or connect an outside service in the Video mode of the studio.",
+    "videoNoTemplate": "ComfyUI has no video template for this task. Install the Wan 2.2 kit on the “Models and AI” page or add a template of your own.",
+    "videoStalled": "The service reported no progress for {minutes} min, so the wait was stopped. The clip may still have been made: look in your account at the service.",
+    "videoTaskUnsupported": "{source} does not do this task. Choose another source."
   },
   "native": {
     "tray": {

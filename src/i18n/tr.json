@@ -19,7 +19,9 @@
     "edit": "Düzenle",
     "add": "Ekle",
     "change": "Değiştir",
-    "reset": "Sıfırla"
+    "reset": "Sıfırla",
+    "copyLog": "Günlüğü kopyala",
+    "findModel": "Modeli bul"
   },
   "nav": {
     "viewer": "Görüntüleyici",
@@ -55,7 +57,8 @@
       "agent": "Asistan",
       "edit": "Düzenleyici",
       "upscale": "Büyütme",
-      "refine": "Ayrıntı ekleme"
+      "refine": "Ayrıntı ekleme",
+      "video": "Video oluşturma"
     },
     "state": {
       "queued": "Sırada",
@@ -236,7 +239,8 @@
     "restoreFaces": "Yüzleri onarma",
     "inpaint": "Nesne kaldırma",
     "aiEdit": "Yapay zekâ ile düzenleme",
-    "aiDetail": "Yapay zekâ ile ayrıntı"
+    "aiDetail": "Yapay zekâ ile ayrıntı",
+    "aiVideo": "Yapay zekâ ile video"
   },
   "op": {
     "mode": "Kip",
@@ -367,7 +371,23 @@
     "promptFromFileNone": "Dosyada kayıtlı bir istek yok.",
     "detailStrengthHint": "Üreticinin görüntüden ne kadar uzaklaşabileceği. Ayrıntı için çoğunlukla 25–45 yeter.",
     "asInStudio": "Stüdyodaki gibi",
-    "asInStudioHint": "Stüdyonun bu model için hatırladığı adımlar, isteğe bağlılık, örnekleyici, VAE, LoRA ve embedding’ler."
+    "asInStudioHint": "Stüdyonun bu model için hatırladığı adımlar, isteğe bağlılık, örnekleyici, VAE, LoRA ve embedding’ler.",
+    "videoTask": "Görev",
+    "videoImageHint": "Klip, yukarıdaki adımların verdiği resimle başlar.",
+    "videoTextHint": "Resim gönderilmez: klip yalnızca metinden oluşturulur.",
+    "videoSource": "Kaynak",
+    "videoSourceAuto": "Hazır olan ilk kaynak",
+    "videoSourceFirst": "Şu anda bu: {name}.",
+    "videoMissing": {
+      "kit": "ComfyUI’de bu görev için video şablonu yok. Wan 2.2 setini kurun.",
+      "cloudOff": "Bu bir dış hizmettir ve dış hizmetler kapalı. Stüdyonun “Video” modunda açın.",
+      "key": "Hizmetin anahtarı yok. Anahtarı stüdyonun “Video” modunda girin.",
+      "none": "Bu görev için kaynak yok. ComfyUI için bir video seti kurun veya bir dış hizmet bağlayın."
+    },
+    "videoOpenStudio": "Stüdyoyu aç",
+    "videoPromptHint": "Metin olmadan adım klip oluşturmaz.",
+    "videoAuto": "Kaynağın ayarı",
+    "videoNote": "Adım her zaman sondadır. Klip, resim kaydedildikten sonra — dışa aktarmada ve toplu işlemde — oluşturulur ve stüdyo geçmişine eklenir. Önizlemede klip oluşturulmaz."
   },
   "steps": {
     "empty": "Henüz adım yok",
@@ -417,7 +437,15 @@
     "done": "Tamam",
     "anotherVariant": "Başka bir seçenek",
     "retry": "Yeniden dene",
-    "stepFailed": "{step}: {error}"
+    "stepFailed": "{step}: {error}",
+    "tray": {
+      "label": "Açık resimler",
+      "close": "“{name}” resmini kapat",
+      "unsaved": "Dışa aktarılmamış adımlar var",
+      "keys": "{next}: sonraki resim, {previous}: önceki resim",
+      "fullTitle": "{count} resim açık; düzenleyici daha fazlasını tutmaz",
+      "fullText": "Hepsinde dışa aktarılmamış adımlar var. Yenisini açmak için kapatılacak resmi seçin. Adımları kaybolur."
+    }
   },
   "batch": {
     "addFiles": "Dosya ekle",
@@ -676,8 +704,8 @@
     "provider": "Üreteç",
     "model": "Model",
     "modelCurrent": "Ayarlardan",
-    "modelLocked": "Akış belirler",
-    "modelLockedHint": "Bu akışta %checkpoint% yer tutucusu yok, bu yüzden model listesi kapalı.",
+    "modelLocked": "Şablon belirler",
+    "modelLockedHint": "Bu şablonda model alanı yok, bu yüzden model listesi kapalı.",
     "refreshModels": "Yenile",
     "improve": "İsteği iyileştir",
     "improveUndo": "Geri al",
@@ -754,7 +782,8 @@
       "edit": "Düzeltme",
       "outpaint": "Genişletme",
       "upscale": "Büyütme",
-      "refine": "Ayrıntı"
+      "refine": "Ayrıntı",
+      "video": "Video"
     },
     "builtin": {
       "photo": "Fotoğraf",
@@ -791,7 +820,7 @@
     "noticeNoPrompt": "Bu resimde kayıtlı bir istem yok, bu yüzden yalnızca büyütüldü.",
     "noticeRefineFailed": "Üretici yanıt vermedi, bu yüzden resim yalnızca büyütüldü.",
     "noticeUpscaleFailed": "Büyütücü yanıt vermedi, bu yüzden üretilen resim olduğu gibi kaldı.",
-    "tuning": "Örnekleyici, VAE, LoRA ve embedding’ler",
+    "tuning": "Örnekleyici, VAE, CLIP, LoRA ve embedding’ler",
     "tuningSilent": "Üretici yanıt vermiyor, bu yüzden listeler boş. Onu başlatın ve “Yenile”ye basın.",
     "tuningUsual": "Üreticinin seçimi",
     "tuningUsualNamed": "Olağan ({name})",
@@ -827,7 +856,71 @@
     "embeddingHint": "Bir embedding, isteğin bir sözcüğü gibi çalışır. Seçilenler isteğe ya da kaçınılacaklara kendiliğinden eklenir.",
     "embeddingPrompt": "İsteğe",
     "embeddingNegative": "Kaçınılacaklara",
-    "embeddingNone": "Embedding dosyası yok"
+    "embeddingNone": "Embedding dosyası yok",
+    "clip": "CLIP",
+    "clipHint": "Modelin içinde metin kodlayıcı yoksa ayrı bir kodlayıcı gerekir. İkinci liste onun ailesini belirler.",
+    "clipType": "Kodlayıcı ailesi",
+    "template": "Şablon",
+    "templateHint": "Şablon örnekleyiciyi, VAE’yi ve LoRA’ları kendisi belirler.",
+    "templateDefault": "Ayarlardaki gibi",
+    "templateBuiltin": "Yerleşik grafik",
+    "templateFile": "Dosyadan: {name}",
+    "templateGone": "{name} (kaldırıldı)",
+    "references": "Referanslar",
+    "referencesHint": "Sonucun nasıl görünmesi gerektiğini gösteren en çok {count} resim.",
+    "referenceAdd": "Ekle",
+    "referenceRemove": "Referansı kaldır",
+    "referencesSkipped": "Bu üretici referans almaz: resim onlar olmadan oluşturulur.",
+    "noticeReferencesSkipped": "Üretici referans almaz. Resim onlar olmadan oluşturuldu.",
+    "noticeReferencesRefused": "Hizmet referansları kabul etmedi. Resim onlar olmadan oluşturuldu.",
+    "modeVideo": "Video",
+    "video": {
+      "taskLabel": "Görev",
+      "task": {
+        "text": "Metinden",
+        "image": "Resimden",
+        "clip": "Klipten"
+      },
+      "source": "Kaynak",
+      "template": "Şablon",
+      "image": "Resim",
+      "imageHint": "Klip bu resimle başlar.",
+      "clip": "Klip",
+      "clipHint": "Değiştirilecek klip: MP4, WebM, MOV veya MKV.",
+      "clipLongest": "Değiştirilecek klip, en fazla {count} sn uzunluğunda.",
+      "clipFiles": "Klipler",
+      "changePrompt": "Ne değişecek",
+      "duration": "Süre",
+      "seconds": "{count} sn",
+      "secondsUnit": "sn",
+      "resolution": "Çözünürlük",
+      "shapeOfImage": "Klip, resmin en boy oranını alır.",
+      "shapeOfClip": "En boy oranı ve süre kaynak klipten alınır.",
+      "run": "Videoyu oluştur",
+      "slow": "Bu bilgisayarda bir klip uzun sürer: ekran kartına göre birkaç dakikadan bir saate kadar.",
+      "pending": "Klip oluşturuluyor…",
+      "emptyTitle": "Video burada görünecek",
+      "emptyText": "Bir görev ve kaynak seçin, klibi tarif edin ve “Videoyu oluştur” düğmesine basın.",
+      "animated": "Şablon hareketli bir resim kaydetti. İzlemek için dosyayı gösterin.",
+      "needKit": "ComfyUI’de bu görev için video şablonu yok. “Modeller ve YZ” sayfasında Wan 2.2 setini kurun veya kendi şablonunuzu ekleyin.",
+      "openKits": "Setleri aç",
+      "needCloud": "{name} bir dış hizmettir: istem, resim veya klip bu bilgisayardan çıkar. Dış hizmetler şu anda kapalı.",
+      "noSource": "Bu görev için kaynak yok. ComfyUI için bir video seti kurun veya “Modeller ve YZ” sayfasında bir dış hizmet bağlayın.",
+      "frame": "Kareyi düzenleyiciye",
+      "frameFailed": "Kare henüz alınamıyor: klip yüklenene kadar bekleyip yeniden deneyin.",
+      "saveAs": "Farklı kaydet…",
+      "part": "Parça",
+      "trimmed": "Parça yeni bir klip olarak kaydedildi",
+      "trimStart": "Başlangıç",
+      "trimEnd": "Bitiş",
+      "trimToEnd": "0: klibin sonuna kadar.",
+      "trimEmpty": "Bitiş, başlangıçtan sonra olmalıdır.",
+      "trim": "Kırp",
+      "trimRange": "Kırp: {from} – {to}",
+      "toEnd": "son",
+      "trimHint": "Kırpma model gerektirmez: parça yeni bir MP4 klip olarak kaydedilir, kaynak yerinde kalır.",
+      "fromPlayer": "Oynatıcıdan"
+    }
   },
   "vision": {
     "noModelTitle": "Model seçilmedi",
@@ -951,8 +1044,6 @@
     "local": "yerel",
     "checkpoint": "Model",
     "checkpointHint": "Sunucudaki modelin adı. Boş: sunucunun kendisinde seçili olan model.",
-    "workflow": "ComfyUI iş akışı",
-    "workflowHint": "API biçiminde bir iş akışı dosyası. Boş: yerleşik metinden görüntüye iş akışı.",
     "sdcppModelHint": "GGUF veya safetensors biçiminde bir Stable Diffusion model dosyası.",
     "sdcppArguments": "Ek parametreler",
     "provider": {
@@ -960,14 +1051,16 @@
       "comfy": "ComfyUI",
       "forge": "Forge / AUTOMATIC1111",
       "sdCpp": "Yerleşik üretici",
-      "cloud": "Dış hizmet"
+      "cloud": "Dış hizmet",
+      "ideogram": "Ideogram 4.6"
     },
     "providerText": {
       "none": "Görüntü üretimi kapalı.",
       "comfy": "Bu bilgisayarda veya ağınızda çalışan bir ComfyUI sunucusu.",
       "forge": "--api seçeneğiyle başlatılmış bir Forge veya AUTOMATIC1111 sunucusu.",
       "sdCpp": "PixelIt bileşenlerindeki stable-diffusion.cpp ve sizin model dosyanız.",
-      "cloud": "OpenAI uyumlu görüntü API’si olan bir hizmet ve sizin anahtarınız."
+      "cloud": "OpenAI uyumlu görüntü API’si olan bir hizmet ve sizin anahtarınız.",
+      "ideogram": "Anahtarınızla Ideogram bulut hizmeti. Referans alır ve maskeye göre düzenler."
     },
     "kind": {
       "runtime": "Çalışma ortamı",
@@ -1056,7 +1149,10 @@
         "vaes": "VAE",
         "embeddings": "Embeddings",
         "controlNet": "ControlNet",
-        "upscale": "Upscalers"
+        "upscale": "Upscalers",
+        "clips": "Text encoders (CLIP)",
+        "diffusion": "Diffusion models",
+        "clipVision": "CLIP Vision"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1094,7 +1190,83 @@
       "saveTo": "Şuraya kaydedilir: {path}",
       "showFile": "Dosyayı göster"
     },
-    "notSupportedYet": "Henüz desteklenmiyor"
+    "notSupportedYet": "Henüz desteklenmiyor",
+    "ideogramText": "İstekler ve resimler api.ideogram.ai adresine gider. Anahtar, Ideogram sitesindeki API ayarlarında oluşturulur.",
+    "ideogramQuality": "Kalite",
+    "ideogramQualityHint": "Kalite yükseldikçe bir resim daha uzun sürer ve daha pahalı olur.",
+    "ideogramQualities": {
+      "very_low": "En hızlı",
+      "low": "Hızlı",
+      "medium": "Standart",
+      "high": "Yüksek"
+    },
+    "ideogramNeedsCloud": "Ideogram bir dış hizmettir. Kullanmak için dış hizmetlere isteklere izin verin.",
+    "templates": {
+      "title": "ComfyUI şablonları",
+      "hint": "ComfyUI’de Workflow → Export (API) ile kaydedilmiş bir grafik. PixelIt içinde istek, resim, boyut ve tohum alanlarını bulur.",
+      "add": "Şablon ekle…",
+      "default": "Varsayılan şablon",
+      "defaultHint": "Bir istek veya adım kendi şablonunu belirtmediğinde çalışır. Yerleşik grafik, formdaki model ve ayarlarla çizer.",
+      "reveal": "Dosyayı göster",
+      "forget": "Kaldır",
+      "noFieldsShort": "Alan yok",
+      "removeTitle": "Şablon silinsin mi?",
+      "removeText": "“{name}” şablonu kitaplıktan silinecek. Onu belirten adımlar artık çalışmaz.",
+      "added": "“{name}” şablonu eklendi",
+      "importTitle": "Yeni şablon",
+      "importAdd": "Ekle",
+      "name": "Ad",
+      "makes": "Sonuç",
+      "fieldsText": "PixelIt bu alanları çalıştırmadan önce doldurur. Rolleri denetleyin: rolü olmayan alan dosyadaki gibi kalır.",
+      "noFields": "Dosyada doldurulacak alan bulunamadı. Şablon eklenebilir: olduğu gibi çalışır.",
+      "mark": "Dosya metnindeki bir işaret",
+      "roleNone": "Doldurma",
+      "role": {
+        "prompt": "İstek",
+        "negative": "Olumsuz istek",
+        "image": "Resim",
+        "reference": "Referans",
+        "video": "Klip",
+        "width": "Genişlik",
+        "height": "Yükseklik",
+        "seed": "Tohum",
+        "steps": "Adımlar",
+        "cfg": "CFG",
+        "model": "Model",
+        "length": "Kareler",
+        "fps": "Saniyedeki kare"
+      },
+      "output": {
+        "image": "Resim",
+        "video": "Video"
+      },
+      "task": {
+        "create": "Metinden resim",
+        "edit": "Resim düzenleme",
+        "textVideo": "Metinden video",
+        "imageVideo": "Resimden video",
+        "clipVideo": "Klipten video"
+      },
+      "origin": {
+        "kit": "Bir setten",
+        "file": "Dosyadan"
+      }
+    },
+    "kits": {
+      "title": "Model setleri",
+      "text": "Bir set, tek bir iş türü için gereken model dosyalarını ve bunları çalıştıran ComfyUI şablonlarını içerir. Dosyalar ortak model klasörlerine, şablonlar şablon kitaplığına eklenir.",
+      "textNoComfy": "Setler ComfyUI içinde çalışır. Yukarıdan kurun veya klasörünü gösterin; setin dosyaları ve şablonları şimdiden indirilebilir.",
+      "ready": "Kurulu",
+      "install": "Kur · {size}",
+      "addTemplates": "Şablonları ekle",
+      "licence": "Lisans",
+      "gated": "Yazar dosyaları koşullar kabul edildikten sonra verir. Model sayfasını açın, koşulları kabul edin ve yukarıya bir Hugging Face anahtarı kaydedin.",
+      "outdated": "Bu setin şablonları ComfyUI {version} veya daha yenisini ister. ComfyUI’yi yukarıdaki kartından güncelleyin.",
+      "about": {
+        "ideogram46": "Açıklamadan resim ve sözle düzenleme, hatasız yazılarla. 24 GB belleği olan ekran kartı için int8 sürümü. Kullanım koşulları “Lisans” düğmesinin ardında.",
+        "wan22": "Metinden ve resimden klipler: beş saniyeye kadar, 720p. 8 GB ve üzeri ekran kartı için 5B sürümü."
+      }
+    }
   },
   "assistant": {
     "newChat": "Yeni sohbet",
@@ -1264,7 +1436,30 @@
     "refineNeedsGenerator": "Ayrıntı, ComfyUI veya Forge ile eklenir. Üretici olarak bunlardan birini seçin.",
     "refineNoPrompt": "Bu resimde kayıtlı bir istem yok, bu yüzden ayrıntı eklenemiyor.",
     "refineTooLarge": "Resim ayrıntı eklemek için çok büyük: uzun kenarı {side} px, en fazla {limit} px olabilir.",
-    "heicCodecMissingMac": "Sistem HEIC dosyasini okuyamadi"
+    "heicCodecMissingMac": "Sistem HEIC dosyasini okuyamadi",
+    "comfyNode": "ComfyUI’nin {node} düğümü durdu: {message}",
+    "comfyNoClip": "Bu modelde metin kodlayıcı (CLIP) yok. VAE’nin yanındaki “CLIP” satırından birini seçin veya kodlayıcısı içinde olan bir model alın.",
+    "comfyStopped": "ComfyUI iş akışını durdurdu ve neden belirtmedi",
+    "comfyMissingFile": "ComfyUI’de “{value}” dosyası yok. {node} düğümü ona ihtiyaç duyuyor; yeri {folder} klasörü.",
+    "comfyMissingValue": "{node} düğümü {input} alanında “{value}” değerini kabul etmiyor: ComfyUI sunucusunda böyle bir değer yok.",
+    "comfyMissingNode": "ComfyUI sunucusunda {node} düğümü yok. Bu düğümü getiren eklentiyi kurun veya ComfyUI’yi güncelleyin.",
+    "comfyRefused": "ComfyUI iş akışını kabul etmedi: {message}",
+    "workflowUiFormat": "Bu dosya ComfyUI arayüzü için kaydedilmiş. Grafiği Workflow → Export (API) ile kaydedin ve o dosyayı ekleyin.",
+    "templateMissing": "“{name}” ComfyUI şablonu kitaplıkta yok",
+    "templateNeedsImage": "“{name}” şablonu bir kaynak resim ister",
+    "templateNeedsVideo": "“{name}” şablonu bir kaynak klip ister",
+    "templateTakesNoImage": "“{name}” şablonu yalnızca metinden çizer. Bir resmi düzenlemek için düzenleme şablonunu veya yerleşik grafiği seçin.",
+    "templateMakesVideo": "“{name}” şablonu video oluşturur. Onu “Video” modunda çalıştırın.",
+    "templateMakesPicture": "“{name}” şablonu resim oluşturur. Video için bir video şablonu seçin.",
+    "kitGated": "Hugging Face “{name}” setinin dosyalarını vermedi. Model sayfasında koşulları kabul edin ve bir Hugging Face anahtarı kaydedin.",
+    "trimFailed": "Klip kırpılamadı",
+    "videoFailed": "Video oluşturulamadı",
+    "videoNeedsClip": "Değiştirilecek klibi seçin",
+    "videoNeedsImage": "Klibin başlayacağı resmi seçin",
+    "videoNoSource": "Bu görev için hazır bir video kaynağı yok. ComfyUI için bir video seti kurun veya stüdyonun “Video” modunda bir dış hizmet bağlayın.",
+    "videoNoTemplate": "ComfyUI’de bu görev için video şablonu yok. “Modeller ve YZ” sayfasında Wan 2.2 setini kurun veya kendi şablonunuzu ekleyin.",
+    "videoStalled": "Hizmet {minutes} dk boyunca ilerleme bildirmedi, bekleme durduruldu. Klip yine de oluşturulmuş olabilir: hizmetteki hesabınıza bakın.",
+    "videoTaskUnsupported": "{source} bu görevi yapmıyor. Başka bir kaynak seçin."
   },
   "native": {
     "tray": {

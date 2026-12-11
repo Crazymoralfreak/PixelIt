@@ -120,6 +120,9 @@ pub fn comfy_paths_yaml(models: &ModelLibrary) -> String {
         ("embeddings", models.of(ModelKind::Embeddings)),
         ("controlnet", models.of(ModelKind::ControlNet)),
         ("upscale_models", models.of(ModelKind::Upscale)),
+        ("text_encoders", models.of(ModelKind::Clips)),
+        ("diffusion_models", models.of(ModelKind::Diffusion)),
+        ("clip_vision", models.of(ModelKind::ClipVision)),
     ] {
         let folders: Vec<&str> = folders
             .iter()
@@ -911,14 +914,7 @@ pub fn remove_copy(paths: &Paths, kind: AppKind, home: &Path) -> Result<()> {
 
 /// Drops model folders that lived inside a program folder that was just deleted.
 pub fn drop_models_inside(models: &mut ModelLibrary, home: &Path) {
-    for kind in [
-        ModelKind::Checkpoints,
-        ModelKind::Loras,
-        ModelKind::Vaes,
-        ModelKind::Embeddings,
-        ModelKind::ControlNet,
-        ModelKind::Upscale,
-    ] {
+    for kind in ModelKind::ALL {
         models
             .of_mut(kind)
             .retain(|folder| !path_inside(Path::new(folder), home));
@@ -1686,6 +1682,9 @@ fn model_dirs(kind: AppKind) -> &'static [(&'static str, ModelKind)] {
             ("models/embeddings", ModelKind::Embeddings),
             ("models/controlnet", ModelKind::ControlNet),
             ("models/upscale_models", ModelKind::Upscale),
+            ("models/text_encoders", ModelKind::Clips),
+            ("models/diffusion_models", ModelKind::Diffusion),
+            ("models/clip_vision", ModelKind::ClipVision),
         ],
         AppKind::Forge => &[
             ("models/Stable-diffusion", ModelKind::Checkpoints),

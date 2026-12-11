@@ -19,7 +19,9 @@
     "edit": "Modifier",
     "add": "Ajouter",
     "change": "Changer",
-    "reset": "Réinitialiser"
+    "reset": "Réinitialiser",
+    "copyLog": "Copier le journal",
+    "findModel": "Trouver le modèle"
   },
   "nav": {
     "viewer": "Visionneuse",
@@ -55,7 +57,8 @@
       "agent": "Assistant",
       "edit": "Éditeur",
       "upscale": "Agrandissement",
-      "refine": "Ajout de détail"
+      "refine": "Ajout de détail",
+      "video": "Création de vidéo"
     },
     "state": {
       "queued": "En attente",
@@ -236,7 +239,8 @@
     "restoreFaces": "Restaurer les visages",
     "inpaint": "Supprimer des objets",
     "aiEdit": "Retouche par IA",
-    "aiDetail": "Détail par IA"
+    "aiDetail": "Détail par IA",
+    "aiVideo": "Vidéo par IA"
   },
   "op": {
     "mode": "Mode",
@@ -367,7 +371,23 @@
     "promptFromFileNone": "Le fichier ne conserve aucune demande.",
     "detailStrengthHint": "Jusqu’où le générateur peut s’éloigner de l’image. Pour le détail, 25 à 45 suffisent en général.",
     "asInStudio": "Comme dans le studio",
-    "asInStudioHint": "Les étapes, la fidélité à la demande, le sampler, le VAE, les LoRA et les embeddings que le studio a retenus pour ce modèle."
+    "asInStudioHint": "Les étapes, la fidélité à la demande, le sampler, le VAE, les LoRA et les embeddings que le studio a retenus pour ce modèle.",
+    "videoTask": "Tâche",
+    "videoImageHint": "Le clip commence par l’image produite par les étapes ci-dessus.",
+    "videoTextHint": "L’image n’est pas envoyée : le clip est créé à partir du texte seul.",
+    "videoSource": "Source",
+    "videoSourceAuto": "La première prête",
+    "videoSourceFirst": "Pour l’instant, c’est {name}.",
+    "videoMissing": {
+      "kit": "ComfyUI n’a pas de modèle vidéo pour cette tâche. Installez le kit Wan 2.2.",
+      "cloudOff": "C’est un service externe, et les services externes sont désactivés. Activez-les dans le mode « Vidéo » du studio.",
+      "key": "Le service n’a pas de clé. Saisissez-la dans le mode « Vidéo » du studio.",
+      "none": "Aucune source pour cette tâche. Installez un kit vidéo pour ComfyUI ou connectez un service externe."
+    },
+    "videoOpenStudio": "Ouvrir le studio",
+    "videoPromptHint": "Sans texte, l’étape ne crée pas de clip.",
+    "videoAuto": "Selon la source",
+    "videoNote": "L’étape est toujours la dernière. Le clip est créé une fois l’image enregistrée, à l’export et dans le traitement par lots, et rejoint l’historique du studio. L’aperçu ne crée pas de clip."
   },
   "steps": {
     "empty": "Aucune étape pour l’instant",
@@ -417,7 +437,15 @@
     "done": "Terminé",
     "anotherVariant": "Autre variante",
     "retry": "Réessayer",
-    "stepFailed": "{step} : {error}"
+    "stepFailed": "{step} : {error}",
+    "tray": {
+      "label": "Images ouvertes",
+      "close": "Fermer « {name} »",
+      "unsaved": "Contient des étapes non exportées",
+      "keys": "{next} : image suivante, {previous} : image précédente",
+      "fullTitle": "{count} images sont ouvertes, l’éditeur n’en garde pas plus",
+      "fullText": "Chacune contient des étapes non exportées. Choisissez l’image à fermer pour ouvrir la nouvelle. Ses étapes seront perdues."
+    }
   },
   "batch": {
     "addFiles": "Ajouter des fichiers",
@@ -676,8 +704,8 @@
     "provider": "Générateur",
     "model": "Modèle",
     "modelCurrent": "Depuis les réglages",
-    "modelLocked": "Fixé par le flux",
-    "modelLockedHint": "Ce flux n’a pas l’emplacement %checkpoint%, la liste des modèles reste donc éteinte.",
+    "modelLocked": "Fixé par le modèle de graphe",
+    "modelLockedHint": "Ce modèle de graphe n’a pas de champ pour le modèle, la liste des modèles reste donc éteinte.",
     "refreshModels": "Actualiser",
     "improve": "Améliorer le texte",
     "improveUndo": "Rétablir",
@@ -754,7 +782,8 @@
       "edit": "Retouche",
       "outpaint": "Extension",
       "upscale": "Agrandissement",
-      "refine": "Détail"
+      "refine": "Détail",
+      "video": "Vidéo"
     },
     "builtin": {
       "photo": "Photographie",
@@ -791,7 +820,7 @@
     "noticeNoPrompt": "Aucun prompt n’est enregistré pour cette image, elle a donc seulement été agrandie.",
     "noticeRefineFailed": "Le générateur n’a pas répondu, l’image a donc seulement été agrandie.",
     "noticeUpscaleFailed": "L’agrandisseur n’a pas répondu, l’image générée est donc restée telle quelle.",
-    "tuning": "Sampler, VAE, LoRA et embeddings",
+    "tuning": "Sampler, VAE, CLIP, LoRA et embeddings",
     "tuningSilent": "Le générateur ne répond pas, les listes sont donc vides. Lancez-le et cliquez sur « Actualiser ».",
     "tuningUsual": "Celui du générateur",
     "tuningUsualNamed": "Habituel ({name})",
@@ -827,7 +856,71 @@
     "embeddingHint": "Un embedding agit comme un mot de la demande. Ceux qui sont choisis s’ajoutent d’eux-mêmes à la demande ou à ce qu’il faut éviter.",
     "embeddingPrompt": "Dans la demande",
     "embeddingNegative": "Dans « à éviter »",
-    "embeddingNone": "Aucun fichier d’embedding"
+    "embeddingNone": "Aucun fichier d’embedding",
+    "clip": "CLIP",
+    "clipHint": "Un encodeur de texte séparé est nécessaire quand le modèle n’en contient pas. La seconde liste fixe sa famille.",
+    "clipType": "Famille de l’encodeur",
+    "template": "Modèle de graphe",
+    "templateHint": "Le modèle de graphe fixe lui-même l’échantillonneur, le VAE et les LoRA.",
+    "templateDefault": "Comme dans les réglages",
+    "templateBuiltin": "Graphe intégré",
+    "templateFile": "Depuis un fichier : {name}",
+    "templateGone": "{name} (supprimé)",
+    "references": "Références",
+    "referencesHint": "Jusqu’à {count} images qui montrent à quoi le résultat doit ressembler.",
+    "referenceAdd": "Ajouter",
+    "referenceRemove": "Retirer la référence",
+    "referencesSkipped": "Ce générateur ne prend pas de références : l’image sera créée sans elles.",
+    "noticeReferencesSkipped": "Le générateur ne prend pas de références. L’image a été créée sans elles.",
+    "noticeReferencesRefused": "Le service n’a pas accepté les références. L’image a été créée sans elles.",
+    "modeVideo": "Vidéo",
+    "video": {
+      "taskLabel": "Tâche",
+      "task": {
+        "text": "À partir d’un texte",
+        "image": "À partir d’une image",
+        "clip": "À partir d’un clip"
+      },
+      "source": "Source",
+      "template": "Modèle",
+      "image": "Image",
+      "imageHint": "Le clip commence par cette image.",
+      "clip": "Clip",
+      "clipHint": "Le clip à modifier : MP4, WebM, MOV ou MKV.",
+      "clipLongest": "Le clip à modifier, de {count} s au plus.",
+      "clipFiles": "Clips",
+      "changePrompt": "Ce qu’il faut modifier",
+      "duration": "Durée",
+      "seconds": "{count} s",
+      "secondsUnit": "s",
+      "resolution": "Résolution",
+      "shapeOfImage": "Le clip prend les proportions de l’image.",
+      "shapeOfClip": "Les proportions et la durée sont celles du clip d’origine.",
+      "run": "Créer la vidéo",
+      "slow": "Un clip prend du temps sur cet ordinateur : de quelques minutes à une heure, selon la carte graphique.",
+      "pending": "Création du clip…",
+      "emptyTitle": "La vidéo apparaîtra ici",
+      "emptyText": "Choisissez une tâche et une source, décrivez le clip et cliquez sur « Créer la vidéo ».",
+      "animated": "Le modèle a enregistré une image animée. Affichez le fichier pour la regarder.",
+      "needKit": "ComfyUI n’a pas de modèle vidéo pour cette tâche. Installez le kit Wan 2.2 dans la page « Modèles et IA » ou ajoutez votre propre modèle.",
+      "openKits": "Ouvrir les kits",
+      "needCloud": "{name} est un service externe : le prompt, l’image ou le clip quittent cet ordinateur. Les services externes sont désactivés pour l’instant.",
+      "noSource": "Aucune source pour cette tâche. Installez un kit vidéo pour ComfyUI ou connectez un service externe dans la page « Modèles et IA ».",
+      "frame": "Image vers l’éditeur",
+      "frameFailed": "L’image ne peut pas encore être prise : attendez le chargement du clip et réessayez.",
+      "saveAs": "Enregistrer sous…",
+      "part": "Extrait",
+      "trimmed": "L’extrait est enregistré comme nouveau clip",
+      "trimStart": "Début",
+      "trimEnd": "Fin",
+      "trimToEnd": "0 : jusqu’à la fin du clip.",
+      "trimEmpty": "La fin doit être après le début.",
+      "trim": "Rogner",
+      "trimRange": "Rogner : {from} – {to}",
+      "toEnd": "fin",
+      "trimHint": "Le rognage se fait sans modèle : l’extrait est enregistré comme nouveau clip MP4, l’original reste.",
+      "fromPlayer": "Depuis le lecteur"
+    }
   },
   "vision": {
     "noModelTitle": "Aucun modèle choisi",
@@ -951,8 +1044,6 @@
     "local": "en local",
     "checkpoint": "Modèle",
     "checkpointHint": "Nom du modèle sur le serveur. Vide : le modèle choisi sur le serveur lui-même.",
-    "workflow": "Workflow ComfyUI",
-    "workflowHint": "Un fichier de workflow au format API. Vide : le workflow intégré texte vers image.",
     "sdcppModelHint": "Un fichier de modèle Stable Diffusion au format GGUF ou safetensors.",
     "sdcppArguments": "Paramètres supplémentaires",
     "provider": {
@@ -960,14 +1051,16 @@
       "comfy": "ComfyUI",
       "forge": "Forge / AUTOMATIC1111",
       "sdCpp": "Générateur intégré",
-      "cloud": "Service externe"
+      "cloud": "Service externe",
+      "ideogram": "Ideogram 4.6"
     },
     "providerText": {
       "none": "La génération d’images est désactivée.",
       "comfy": "Un serveur ComfyUI sur cet ordinateur ou sur votre réseau.",
       "forge": "Un serveur Forge ou AUTOMATIC1111 lancé avec l’option --api.",
       "sdCpp": "stable-diffusion.cpp des composants de PixelIt et votre fichier de modèle.",
-      "cloud": "Un service doté d’une API d’images compatible OpenAI, avec votre clé."
+      "cloud": "Un service doté d’une API d’images compatible OpenAI, avec votre clé.",
+      "ideogram": "Le service en ligne Ideogram avec votre clé. Prend des références et retouche selon un masque."
     },
     "kind": {
       "runtime": "Environnement d’exécution",
@@ -1056,7 +1149,10 @@
         "vaes": "VAE",
         "embeddings": "Embeddings",
         "controlNet": "ControlNet",
-        "upscale": "Upscalers"
+        "upscale": "Upscalers",
+        "clips": "Text encoders (CLIP)",
+        "diffusion": "Diffusion models",
+        "clipVision": "CLIP Vision"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1094,7 +1190,83 @@
       "saveTo": "Sera enregistré dans {path}",
       "showFile": "Afficher le fichier"
     },
-    "notSupportedYet": "Pas encore pris en charge"
+    "notSupportedYet": "Pas encore pris en charge",
+    "ideogramText": "Les demandes et les images partent vers api.ideogram.ai. La clé se crée dans les réglages d’API sur le site d’Ideogram.",
+    "ideogramQuality": "Qualité",
+    "ideogramQualityHint": "Plus la qualité est haute, plus une image est longue et chère.",
+    "ideogramQualities": {
+      "very_low": "La plus rapide",
+      "low": "Rapide",
+      "medium": "Standard",
+      "high": "Haute"
+    },
+    "ideogramNeedsCloud": "Ideogram est un service externe. Pour l’utiliser, autorisez les requêtes vers les services externes.",
+    "templates": {
+      "title": "Modèles de graphe ComfyUI",
+      "hint": "Un graphe enregistré dans ComfyUI avec Workflow → Export (API). PixelIt y trouve les champs de la demande, de l’image, de la taille et de la graine.",
+      "add": "Ajouter un modèle de graphe…",
+      "default": "Modèle de graphe par défaut",
+      "defaultHint": "S’exécute quand une demande ou une étape n’en nomme pas. Le graphe intégré dessine avec le modèle et les réglages du formulaire.",
+      "reveal": "Afficher le fichier",
+      "forget": "Retirer",
+      "noFieldsShort": "Aucun champ",
+      "removeTitle": "Supprimer le modèle de graphe ?",
+      "removeText": "Le modèle de graphe « {name} » sera supprimé de la bibliothèque. Les étapes qui le nomment ne s’exécuteront plus.",
+      "added": "Modèle de graphe « {name} » ajouté",
+      "importTitle": "Nouveau modèle de graphe",
+      "importAdd": "Ajouter",
+      "name": "Nom",
+      "makes": "Résultat",
+      "fieldsText": "PixelIt remplit ces champs avant l’exécution. Vérifiez les rôles : un champ sans rôle reste tel que dans le fichier.",
+      "noFields": "Aucun champ à remplir n’a été trouvé dans le fichier. Le modèle de graphe peut être ajouté : il s’exécute tel quel.",
+      "mark": "Un repère dans le texte du fichier",
+      "roleNone": "Ne pas remplir",
+      "role": {
+        "prompt": "Demande",
+        "negative": "Demande négative",
+        "image": "Image",
+        "reference": "Référence",
+        "video": "Clip",
+        "width": "Largeur",
+        "height": "Hauteur",
+        "seed": "Graine",
+        "steps": "Étapes",
+        "cfg": "CFG",
+        "model": "Modèle",
+        "length": "Images",
+        "fps": "Images par seconde"
+      },
+      "output": {
+        "image": "Image",
+        "video": "Vidéo"
+      },
+      "task": {
+        "create": "Image à partir d’un texte",
+        "edit": "Retouche d’image",
+        "textVideo": "Vidéo à partir d’un texte",
+        "imageVideo": "Vidéo à partir d’une image",
+        "clipVideo": "Vidéo à partir d’un clip"
+      },
+      "origin": {
+        "kit": "D’un kit",
+        "file": "D’un fichier"
+      }
+    },
+    "kits": {
+      "title": "Kits de modèles",
+      "text": "Un kit réunit les fichiers de modèles d’un type de travail et les modèles de graphe ComfyUI qui les utilisent. Les fichiers vont dans les dossiers de modèles partagés, les graphes dans la bibliothèque.",
+      "textNoComfy": "Les kits fonctionnent dans ComfyUI. Installez-le ci-dessus ou indiquez son dossier ; les fichiers et les graphes d’un kit peuvent être téléchargés dès maintenant.",
+      "ready": "Installé",
+      "install": "Installer · {size}",
+      "addTemplates": "Ajouter les graphes",
+      "licence": "Licence",
+      "gated": "L’auteur fournit les fichiers une fois les conditions acceptées. Ouvrez la page du modèle, acceptez les conditions et enregistrez ci-dessus une clé Hugging Face.",
+      "outdated": "Les graphes de ce kit demandent ComfyUI {version} ou plus récent. Mettez ComfyUI à jour sur sa fiche ci-dessus.",
+      "about": {
+        "ideogram46": "Images d’après une description et retouches en mots, avec des textes sans fautes. Version int8 pour une carte graphique de 24 Go. Les conditions d’utilisation sont derrière le bouton « Licence ».",
+        "wan22": "Clips à partir d’un texte ou d’une image : jusqu’à cinq secondes, 720p. Version 5B pour une carte graphique de 8 Go ou plus."
+      }
+    }
   },
   "assistant": {
     "newChat": "Nouvelle discussion",
@@ -1264,7 +1436,30 @@
     "refineNeedsGenerator": "L’ajout de détail fonctionne avec ComfyUI ou Forge. Choisissez l’un d’eux comme générateur.",
     "refineNoPrompt": "Aucun prompt n’est enregistré pour cette image, on ne peut donc pas y ajouter de détail.",
     "refineTooLarge": "L’image est trop grande pour y ajouter du détail : {side} px sur le grand côté, {limit} px au maximum.",
-    "heicCodecMissingMac": "Le systeme n a pas pu lire le HEIC"
+    "heicCodecMissingMac": "Le systeme n a pas pu lire le HEIC",
+    "comfyNode": "Le nœud {node} de ComfyUI s’est arrêté : {message}",
+    "comfyNoClip": "Ce modèle ne contient pas d’encodeur de texte (CLIP). Choisissez-en un dans la ligne « CLIP » à côté de VAE ou prenez un modèle avec encodeur intégré.",
+    "comfyStopped": "ComfyUI a arrêté le workflow sans donner de raison",
+    "comfyMissingFile": "ComfyUI n’a pas le fichier « {value} ». Le nœud {node} en a besoin ; sa place est le dossier {folder}.",
+    "comfyMissingValue": "Le nœud {node} n’accepte pas « {value} » dans le champ {input} : le serveur ComfyUI n’a pas cette valeur.",
+    "comfyMissingNode": "Le serveur ComfyUI n’a pas de nœud {node}. Installez l’extension qui le fournit ou mettez ComfyUI à jour.",
+    "comfyRefused": "ComfyUI n’a pas accepté le workflow : {message}",
+    "workflowUiFormat": "Ce fichier est enregistré pour l’interface de ComfyUI. Enregistrez le graphe avec Workflow → Export (API) et ajoutez ce fichier.",
+    "templateMissing": "Le modèle de graphe ComfyUI « {name} » n’est pas dans la bibliothèque",
+    "templateNeedsImage": "Le modèle de graphe « {name} » a besoin d’une image source",
+    "templateNeedsVideo": "Le modèle de graphe « {name} » a besoin d’un clip source",
+    "templateTakesNoImage": "Le modèle de graphe « {name} » dessine seulement d’après un texte. Pour retoucher une image, choisissez un modèle de retouche ou le graphe intégré.",
+    "templateMakesVideo": "Le modèle de graphe « {name} » crée une vidéo. Lancez-le en mode « Vidéo ».",
+    "templateMakesPicture": "Le modèle de graphe « {name} » crée une image. Pour une vidéo, choisissez un modèle vidéo.",
+    "kitGated": "Hugging Face n’a pas fourni les fichiers du kit « {name} ». Acceptez les conditions sur la page du modèle et enregistrez une clé Hugging Face.",
+    "trimFailed": "Impossible de rogner le clip",
+    "videoFailed": "Impossible de créer la vidéo",
+    "videoNeedsClip": "Choisissez le clip à modifier",
+    "videoNeedsImage": "Choisissez l’image par laquelle le clip commence",
+    "videoNoSource": "Aucune source vidéo n’est prête pour cette tâche. Installez un kit vidéo pour ComfyUI ou connectez un service externe dans le mode « Vidéo » du studio.",
+    "videoNoTemplate": "ComfyUI n’a pas de modèle vidéo pour cette tâche. Installez le kit Wan 2.2 dans la page « Modèles et IA » ou ajoutez votre propre modèle.",
+    "videoStalled": "Le service n’a signalé aucune progression pendant {minutes} min, l’attente a été arrêtée. Le clip a peut-être été créé : vérifiez dans votre compte du service.",
+    "videoTaskUnsupported": "{source} ne réalise pas cette tâche. Choisissez une autre source."
   },
   "native": {
     "tray": {

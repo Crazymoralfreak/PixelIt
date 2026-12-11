@@ -41,6 +41,12 @@ tracing.workspace = true
 [target.'cfg(windows)'.dependencies.windows]
 workspace = true
 features = [
+  "Foundation",
+  "Media_MediaProperties",
+  "Media_Transcoding",
+  "Storage",
+  "Storage_Search",
+  "Storage_Streams",
   "Win32_Foundation",
   "Win32_Globalization",
   "Win32_Graphics_Gdi",

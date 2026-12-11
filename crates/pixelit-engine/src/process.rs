@@ -282,6 +282,40 @@ impl Runner {
         .map_err(|error| error.with("path", item.source.display()))
     }
 
+    /// Makes the clips the steps ask for, from the finished picture.
+    fn clips(
+        &self,
+        media: &Media,
+        item: &Item,
+        pipeline: &Pipeline,
+        cancel: &CancelToken,
+    ) -> Result<()> {
+        let mut wanted = pipeline.clips().peekable();
+        if wanted.peek().is_none() {
+            return Ok(());
+        }
+        let ai = self
+            .ai
+            .as_deref()
+            .ok_or_else(|| Error::new("aiUnavailable"))?;
+        let image = media
+            .first()
+            .ok_or_else(|| Error::new("emptyImage").with("path", item.source.display()))?;
+        for spec in wanted {
+            ai.video(image, &item.source, spec, cancel)
+                .map_err(|error| {
+                    if error.is_cancelled() {
+                        error
+                    } else {
+                        error
+                            .with("step", "aiVideo")
+                            .with("path", item.source.display())
+                    }
+                })?;
+        }
+        Ok(())
+    }
+
     /// Runs a pipeline on one file and writes the result.
     pub fn process(
         &self,
@@ -293,12 +327,23 @@ impl Runner {
         let source_bytes = fs::metadata(&item.source)
             .map_err(|error| Error::from(error).with("path", item.source.display()))?
             .len();
-        let encoded = self.export(item, pipeline, cancel)?;
+        let decoded = self.render(item, pipeline, cancel)?;
+        let encoded = compress::encode_output(
+            &decoded.media,
+            spec,
+            decoded.info.format,
+            &decoded.metadata,
+            cancel,
+        )
+        .map_err(|error| error.with("path", item.source.display()))?;
         cancel.check()?;
         let path = output_path(spec, item, encoded.format, encoded.width, encoded.height);
         let written =
             fsops::write_file_in(&path, &encoded.bytes, spec.conflict, self.paths.as_ref())?;
         let skipped = matches!(written, Written::Skipped(_));
+        if !skipped {
+            self.clips(&decoded.media, item, pipeline, cancel)?;
+        }
         let kept = match &written {
             Written::Replaced { kept, .. } => kept.clone(),
             _ => None,

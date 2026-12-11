@@ -23,12 +23,15 @@ use pixelit_engine::Paths;
 
 use crate::catalog::Kind;
 use crate::checkpoints::chosen_model;
+use crate::comfy_errors;
 use crate::config::{AiSettings, Embedding, GenerationProvider, Lora, Tuning};
+use crate::ideogram;
 use crate::install;
 use crate::net::{self, Net, Part, SocketMessage};
 use crate::progress::{self, comfy_preview, comfy_step, forge_progress, sampler_step};
 use crate::secrets;
 use crate::styles;
+use crate::templates::{self, Loaded, Output, Role, Values};
 
 /// Keeps stable-diffusion.cpp from opening a console window.
 #[cfg(windows)]
@@ -39,8 +42,21 @@ const GENERATION_TIMEOUT: Duration = Duration::from_mins(30);
 
 const SHORT_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Longest wait for a file to reach the server.
+const UPLOAD_TIMEOUT: Duration = Duration::from_mins(10);
+
 /// Most pictures of one request.
 const MAX_COUNT: u32 = 8;
+
+/// Most reference pictures of one request.
+pub const MAX_REFERENCES: usize = templates::MAX_REFERENCES;
+
+/// The note of a request whose generator takes no reference pictures.
+pub const REFERENCES_SKIPPED: &str = "referencesSkipped";
+
+/// The note of a request whose service refused the reference pictures and
+/// drew without them.
+pub const REFERENCES_REFUSED: &str = "referencesRefused";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -66,6 +82,12 @@ pub struct GenerateRequest {
     /// The sampler, the schedule, the VAE and LoRA files. ComfyUI and Forge
     /// take them; the other generators leave them aside.
     pub tuning: Tuning,
+    /// The ComfyUI template to run. Empty uses the one of the settings,
+    /// `builtin` the graph built into PixelIt.
+    pub template: String,
+    /// Pictures that show what the result should look like, at most
+    /// [`MAX_REFERENCES`]. A generator that takes none draws without them.
+    pub references: Vec<String>,
 }
 
 /// What a generation used and the pictures it returned.
@@ -83,6 +105,11 @@ pub struct Outcome {
     pub cfg: f32,
     /// The tuning that was applied; empty when the generator takes none.
     pub tuning: Tuning,
+    /// The ComfyUI template that ran; empty for the built-in graph and for
+    /// the other generators.
+    pub template: String,
+    /// What the user should know about the run; empty when nothing.
+    pub notice: &'static str,
 }
 
 /// A moment of a generation: picture index, picture count, sampler step,
@@ -108,6 +135,8 @@ impl Default for GenerateRequest {
             model: String::new(),
             styles: Vec::new(),
             tuning: Tuning::default(),
+            template: String::new(),
+            references: Vec::new(),
         }
     }
 }
@@ -133,6 +162,8 @@ pub(crate) struct Job<'a> {
     pub(crate) strength: f32,
     pub(crate) checkpoint: &'a str,
     pub(crate) tuning: &'a Tuning,
+    /// Pictures that show what the result should look like.
+    pub(crate) references: &'a [Image],
 }
 
 pub fn decode_image(bytes: &[u8]) -> Result<Image> {
@@ -227,6 +258,12 @@ pub const COMFY_SCHEDULER: &str = "normal";
 /// can hold the picture.
 pub(crate) const TILED_SIDE: u32 = 1280;
 
+/// The kind of text encoder the built-in graph asks for when none is chosen.
+pub const COMFY_CLIP_TYPE: &str = "stable_diffusion";
+
+/// The node that loads a text encoder apart from the checkpoint.
+const CLIP_NODE: &str = "11";
+
 /// The first node of the LoRA chain; the next ones count up from it.
 const LORA_NODE: usize = 20;
 
@@ -263,7 +300,17 @@ pub(crate) fn comfy_graph(
     });
     // Every LoRA takes the model and the text encoder from the one before it.
     let mut model = json!(["1", 0]);
-    let mut clip = json!(["1", 1]);
+    let mut clip = if tuning.clip.is_empty() {
+        json!(["1", 1])
+    } else {
+        // A text encoder of its own, for a checkpoint that has none inside.
+        graph[CLIP_NODE] = json!({ "class_type": "CLIPLoader", "inputs": {
+            "clip_name": tuning.clip,
+            "type": if tuning.clip_type.is_empty() { COMFY_CLIP_TYPE } else { tuning.clip_type.as_str() },
+            "device": "default",
+        } });
+        json!([CLIP_NODE, 0])
+    };
     for (index, lora) in tuning.loras.iter().enumerate() {
         let id = (LORA_NODE + index).to_string();
         graph[&id] = json!({ "class_type": "LoraLoader", "inputs": {
@@ -526,26 +573,6 @@ fn set_tiles(inputs: &mut Value) {
     inputs["temporal_overlap"] = json!(8);
 }
 
-/// Fills the placeholders of a user workflow.
-fn fill_workflow(template: &str, job: &Job<'_>, upload: Option<&str>) -> Result<Value> {
-    // Text goes in as the inside of a JSON string, so quotes stay valid.
-    let quoted = |text: &str| {
-        let json = Value::String(text.to_owned()).to_string();
-        json[1..json.len() - 1].to_owned()
-    };
-    let filled = template
-        .replace("%prompt%", &quoted(job.prompt))
-        .replace("%negative%", &quoted(job.negative))
-        .replace("%image%", &quoted(upload.unwrap_or_default()))
-        .replace("%seed%", &job.seed.to_string())
-        .replace("%width%", &job.width.to_string())
-        .replace("%height%", &job.height.to_string())
-        .replace("%steps%", &job.steps.to_string())
-        .replace("%cfg%", &job.cfg.to_string())
-        .replace("%checkpoint%", &quoted(job.checkpoint));
-    serde_json::from_str(&filled).map_err(|error| Error::new("badWorkflow").detail(error))
-}
-
 pub(crate) fn comfy_checkpoint(
     net: &Net,
     base: &str,
@@ -624,21 +651,129 @@ pub(crate) fn watch_comfy(
 }
 
 pub(crate) fn upload_png(net: &Net, base: &str, key: Option<&str>, bytes: &[u8]) -> Result<String> {
-    let name = format!("pixelit-{:08x}.png", fastrand::u32(..));
+    upload_file(net, base, key, "png", "image/png", bytes)
+}
+
+/// Puts a file into the input folder of the server under a name of its own
+/// and returns that name. A clip goes the same way as a picture.
+pub(crate) fn upload_file(
+    net: &Net,
+    base: &str,
+    key: Option<&str>,
+    extension: &str,
+    mime: &str,
+    bytes: &[u8],
+) -> Result<String> {
+    let name = format!("pixelit-{:08x}.{extension}", fastrand::u32(..));
     let answer = net.post_form(
         &format!("{base}/upload/image"),
         key,
         &[
-            Part::file("image", &name, "image/png", bytes),
+            Part::file("image", &name, mime, bytes),
             Part::field("overwrite", "true"),
         ],
-        Some(Duration::from_secs(120)),
+        Some(UPLOAD_TIMEOUT),
     )?;
     let stored = answer["name"].as_str().unwrap_or(&name).to_owned();
     Ok(match answer["subfolder"].as_str() {
         Some(folder) if !folder.is_empty() => format!("{folder}/{stored}"),
         _ => stored,
     })
+}
+
+/// One file a graph saved: its name, its folder and the kind of that folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ComfyFile {
+    pub(crate) name: String,
+    pub(crate) subfolder: String,
+    pub(crate) kind: String,
+}
+
+impl ComfyFile {
+    /// The address the server hands this file out at.
+    pub(crate) fn url(&self, base: &str) -> String {
+        format!(
+            "{base}/view?filename={}&subfolder={}&type={}",
+            percent_encode(&self.name),
+            percent_encode(&self.subfolder),
+            percent_encode(&self.kind),
+        )
+    }
+}
+
+/// The files of a finished run that its nodes list under one of `keys`:
+/// `images` for pictures, `gifs` and `videos` for clips.
+pub(crate) fn comfy_files(outputs: &Value, keys: &[&str]) -> Vec<ComfyFile> {
+    let mut files = Vec::new();
+    for node in outputs.as_object().into_iter().flat_map(|map| map.values()) {
+        for key in keys {
+            for file in node[*key].as_array().into_iter().flatten() {
+                let Some(name) = file["filename"].as_str() else {
+                    continue;
+                };
+                files.push(ComfyFile {
+                    name: name.to_owned(),
+                    subfolder: file["subfolder"].as_str().unwrap_or_default().to_owned(),
+                    kind: file["type"].as_str().unwrap_or("output").to_owned(),
+                });
+            }
+        }
+    }
+    files
+}
+
+/// Queues one graph, waits for it and returns what its nodes saved, as the
+/// history of the server lists it. `limit` is the longest wait.
+pub(crate) fn run_comfy_outputs(
+    net: &Net,
+    base: &str,
+    key: Option<&str>,
+    client: &str,
+    graph: &Value,
+    cancel: &CancelToken,
+    limit: Duration,
+) -> Result<Value> {
+    cancel.check()?;
+    let (status, body) = net.post_answer(
+        &format!("{base}/prompt"),
+        key,
+        &json!({ "prompt": graph, "client_id": client }),
+        Some(SHORT_TIMEOUT),
+    )?;
+    if !(200..300).contains(&status) {
+        return Err(comfy_errors::refusal(status, &body));
+    }
+    let queued: Value =
+        serde_json::from_slice(&body).map_err(|error| Error::new("badResponse").detail(error))?;
+    let id = queued["prompt_id"]
+        .as_str()
+        .ok_or_else(|| comfy_errors::refusal(status, &body))?
+        .to_owned();
+    let started = Instant::now();
+    loop {
+        if cancel.is_cancelled() {
+            let _ = net.post(
+                &format!("{base}/interrupt"),
+                key,
+                &json!({}),
+                Some(SHORT_TIMEOUT),
+            );
+            return Err(Error::cancelled());
+        }
+        if started.elapsed() > limit {
+            return Err(failed("timed out"));
+        }
+        thread::sleep(Duration::from_millis(700));
+        let history = net.get_json(&format!("{base}/history/{id}"), key, Some(SHORT_TIMEOUT))?;
+        let entry = &history[id.as_str()];
+        if entry.is_null() {
+            continue;
+        }
+        if entry["status"]["status_str"].as_str() == Some("error") {
+            return Err(comfy_errors::execution(&entry["status"]["messages"]));
+        }
+        return Ok(entry["outputs"].clone());
+    }
 }
 
 /// Queues one graph and returns the pictures it saved.
@@ -655,60 +790,14 @@ pub(crate) fn run_comfy(
     steps: u32,
 ) -> Result<Vec<Image>> {
     tick(index, count, 0, steps, None);
-    cancel.check()?;
-    let queued = net.post_json(
-        &format!("{base}/prompt"),
-        key,
-        &json!({ "prompt": graph, "client_id": client }),
-        Some(SHORT_TIMEOUT),
-    )?;
-    let id = queued["prompt_id"]
-        .as_str()
-        .ok_or_else(|| failed("ComfyUI did not accept the workflow"))?
-        .to_owned();
-    let started = Instant::now();
-    let outputs = loop {
-        if cancel.is_cancelled() {
-            let _ = net.post(
-                &format!("{base}/interrupt"),
-                key,
-                &json!({}),
-                Some(SHORT_TIMEOUT),
-            );
-            return Err(Error::cancelled());
-        }
-        if started.elapsed() > GENERATION_TIMEOUT {
-            return Err(failed("timed out"));
-        }
-        thread::sleep(Duration::from_millis(700));
-        let history = net.get_json(&format!("{base}/history/{id}"), key, Some(SHORT_TIMEOUT))?;
-        let entry = &history[id.as_str()];
-        if entry.is_null() {
-            continue;
-        }
-        if entry["status"]["status_str"].as_str() == Some("error") {
-            return Err(failed(entry["status"]["messages"].to_string()));
-        }
-        break entry["outputs"].clone();
-    };
+    let outputs = run_comfy_outputs(net, base, key, client, graph, cancel, GENERATION_TIMEOUT)?;
     let mut images = Vec::new();
-    for node in outputs.as_object().into_iter().flat_map(|map| map.values()) {
-        for file in node["images"].as_array().into_iter().flatten() {
-            let (Some(name), kind) = (file["filename"].as_str(), file["type"].as_str()) else {
-                continue;
-            };
-            let url = format!(
-                "{base}/view?filename={}&subfolder={}&type={}",
-                percent_encode(name),
-                percent_encode(file["subfolder"].as_str().unwrap_or_default()),
-                percent_encode(kind.unwrap_or("output")),
-            );
-            images.push(decode_image(&net.get(
-                &url,
-                key,
-                Some(Duration::from_secs(120)),
-            )?)?);
-        }
+    for file in comfy_files(&outputs, &["images"]) {
+        images.push(decode_image(&net.get(
+            &file.url(base),
+            key,
+            Some(Duration::from_secs(120)),
+        )?)?);
     }
     if images.is_empty() {
         return Err(failed("the workflow saved no pictures"));
@@ -756,30 +845,39 @@ fn comfy(
     settings: &AiSettings,
     job: &Job<'_>,
     source: Option<&Source<'_>>,
+    template: Option<&Loaded>,
     cancel: &CancelToken,
     tick: &Tick<'_>,
 ) -> Result<Vec<Image>> {
     let base = settings.generation.comfy_url.as_str();
     let key = access(settings, base)?;
     let key = key.as_deref();
+    if let Some(loaded) = template {
+        let name = &loaded.template.name;
+        if loaded.template.output != Output::Image {
+            return Err(Error::new("templateMakesVideo").with("name", name));
+        }
+        if source.is_some() && !loaded.template.has(Role::Image) {
+            return Err(Error::new("templateTakesNoImage").with("name", name));
+        }
+    }
     let upload = match source {
         Some(source) => Some(upload_png(net, base, key, &png_with_holes(source)?)?),
         None => None,
     };
     let masked = source.is_some_and(|source| source.mask.is_some());
-    let workflow = settings.generation.comfy_workflow.trim();
-    let template = if workflow.is_empty() {
-        None
-    } else {
-        Some(fs::read_to_string(workflow)?)
-    };
-    let checkpoint = if template
-        .as_ref()
-        .is_some_and(|text| !text.contains("%checkpoint%"))
-    {
-        String::new()
-    } else {
-        comfy_checkpoint(net, base, key, job.checkpoint)?
+    let mut references = Vec::new();
+    if let Some(loaded) = template {
+        for image in job.references.iter().take(loaded.references()) {
+            references.push(upload_png(net, base, key, &opaque_png(image)?)?);
+        }
+    }
+    let checkpoint = match template {
+        // A template without a field for the model has its own.
+        Some(loaded) if !loaded.template.has(Role::Model) => String::new(),
+        // A field keeps what the file has; a mark needs a name in its place.
+        Some(loaded) if !loaded.marks_model() => job.checkpoint.to_owned(),
+        Some(_) | None => comfy_checkpoint(net, base, key, job.checkpoint)?,
     };
     let (prompt, negative) = comfy_texts(net, base, key, job);
     let job = &Job {
@@ -807,8 +905,29 @@ fn comfy(
                     seed: job.seed.wrapping_add(u64::from(index)),
                     ..*job
                 };
-                let graph = match &template {
-                    Some(template) => fill_workflow(template, &job, upload.as_deref())?,
+                let graph = match template {
+                    Some(loaded) => {
+                        let graph = loaded.fill(&Values {
+                            prompt: job.prompt,
+                            negative: job.negative,
+                            image: upload.as_deref(),
+                            references: &references,
+                            video: None,
+                            width: job.width,
+                            height: job.height,
+                            seed: job.seed,
+                            steps: job.steps,
+                            cfg: job.cfg,
+                            model: &checkpoint,
+                            length: 0,
+                            fps: 0,
+                        })?;
+                        if index == 0 {
+                            // A missing model file is named before the server is asked to run.
+                            templates::check(net, base, key, &graph)?;
+                        }
+                        graph
+                    }
                     None => comfy_graph(&job, &checkpoint, upload.as_deref(), masked, tiled),
                 };
                 images.extend(run_comfy(
@@ -1170,6 +1289,36 @@ fn hole_mask_png(mask: &Mask) -> Result<Vec<u8>> {
     png(&Image::from_rgba8(mask.width, mask.height, rgba)?)
 }
 
+/// A picture small enough for a cloud service, as an opaque PNG.
+pub(crate) fn cloud_png(image: &Image) -> Result<Vec<u8>> {
+    let longest = image.width().max(image.height());
+    if longest <= CLOUD_SIDE {
+        return opaque_png(image);
+    }
+    let side = |value: u32| {
+        ((u64::from(value) * u64::from(CLOUD_SIDE) / u64::from(longest)).max(1)) as u32
+    };
+    let small = ops::resize::resize_to(
+        image,
+        side(image.width()),
+        side(image.height()),
+        ResizeFilter::Lanczos3,
+        false,
+        None,
+    )?;
+    opaque_png(&small)
+}
+
+/// Whether a service turned down a request that carried several pictures.
+/// Services that take one picture answer with one of these.
+fn refuses_pictures(error: &Error) -> bool {
+    error.code == "httpStatus"
+        && matches!(
+            error.params.get("status").map_or("", String::as_str),
+            "400" | "404" | "413" | "415" | "422"
+        )
+}
+
 /// What is uploaded for an edit: the picture and, with an area to change,
 /// its mask.
 struct Upload {
@@ -1211,7 +1360,7 @@ fn cloud(
     source: Option<&Source<'_>>,
     cancel: &CancelToken,
     tick: &Tick<'_>,
-) -> Result<Vec<Image>> {
+) -> Result<(Vec<Image>, &'static str)> {
     let endpoint = &settings.generation.cloud;
     let model = if job.checkpoint.is_empty() {
         endpoint.model.as_str()
@@ -1224,10 +1373,25 @@ fn cloud(
     let base = endpoint.url.as_str();
     let key = access(settings, base)?;
     let upload = source.map(Upload::of).transpose()?;
+    let references = job
+        .references
+        .iter()
+        .take(MAX_REFERENCES)
+        .map(cloud_png)
+        .collect::<Result<Vec<_>>>()?;
+    // References travel with the picture being changed, which stays first.
+    // A service that takes one picture refuses them, and is asked again
+    // without them.
+    let with_references = std::cell::Cell::new(!references.is_empty());
     let ask = |size: Option<(u32, u32)>, count: u32| -> Result<Value> {
         let count_text = count.to_string();
         let size = size.map(|(width, height)| format!("{width}x{height}"));
-        if let Some(upload) = &upload {
+        let extra: &[Vec<u8>] = if with_references.get() {
+            &references
+        } else {
+            &[]
+        };
+        if upload.is_some() || !extra.is_empty() {
             let mut parts = vec![
                 Part::field("model", model),
                 Part::field("prompt", job.prompt),
@@ -1236,13 +1400,15 @@ fn cloud(
             if let Some(size) = &size {
                 parts.push(Part::field("size", size));
             }
-            parts.push(Part::file(
-                "image",
-                "image.png",
-                "image/png",
-                &upload.picture,
-            ));
-            if let Some(mask) = &upload.mask {
+            // One picture goes as `image`, several as a list.
+            let field = if extra.is_empty() { "image" } else { "image[]" };
+            if let Some(upload) = &upload {
+                parts.push(Part::file(field, "image.png", "image/png", &upload.picture));
+            }
+            for picture in extra {
+                parts.push(Part::file(field, "reference.png", "image/png", picture));
+            }
+            if let Some(mask) = upload.as_ref().and_then(|upload| upload.mask.as_ref()) {
                 parts.push(Part::file("mask", "mask.png", "image/png", mask));
             }
             net.post_form(
@@ -1267,13 +1433,22 @@ fn cloud(
     let once = |count: u32| -> Result<Vec<Image>> {
         let mut refusal = None;
         let mut answer = None;
-        for size in cloud_sizes(job.width, job.height, source.is_none()) {
-            match ask(size, count) {
+        let mut sizes = cloud_sizes(job.width, job.height, source.is_none()).into_iter();
+        let mut size = sizes.next();
+        while let Some(asked) = size {
+            match ask(asked, count) {
                 Ok(value) => {
                     answer = Some(value);
                     break;
                 }
-                Err(error) if refuses_size(&error) => refusal = Some(error),
+                Err(error) if refuses_size(&error) => {
+                    refusal = Some(error);
+                    size = sizes.next();
+                }
+                // The same size is asked for again, without the references.
+                Err(error) if with_references.get() && refuses_pictures(&error) => {
+                    with_references.set(false);
+                }
                 Err(error) => return Err(error),
             }
         }
@@ -1322,7 +1497,12 @@ fn cloud(
         }
     }
     images.truncate(job.count as usize);
-    Ok(images)
+    let notice = if references.is_empty() || with_references.get() {
+        ""
+    } else {
+        REFERENCES_REFUSED
+    };
+    Ok((images, notice))
 }
 
 /// Whether the chosen provider sends pictures and prompts off this computer.
@@ -1339,6 +1519,7 @@ pub fn leaves_with(settings: &AiSettings, provider: GenerationProvider) -> bool 
         GenerationProvider::Comfy => !net::is_local(&generation.comfy_url),
         GenerationProvider::Forge => !net::is_local(&generation.forge_url),
         GenerationProvider::Cloud => !net::is_local(&generation.cloud.url),
+        GenerationProvider::Ideogram => !net::is_local(ideogram::base(settings)),
     }
 }
 
@@ -1368,14 +1549,41 @@ fn trim_weight(value: f32) -> String {
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
-/// Whether this generator applies a [`Tuning`]. A ComfyUI workflow of the
-/// user's own decides these things itself.
+/// Whether this generator applies a [`Tuning`] when a request names no
+/// template. A ComfyUI template decides these things itself.
 pub fn takes_tuning(settings: &AiSettings, provider: GenerationProvider) -> bool {
+    takes_tuning_with(settings, provider, "")
+}
+
+/// Whether this generator applies a [`Tuning`] to a request that asks for
+/// `template`; empty is the template of the settings.
+pub fn takes_tuning_with(
+    settings: &AiSettings,
+    provider: GenerationProvider,
+    template: &str,
+) -> bool {
     match provider {
-        GenerationProvider::Comfy => settings.generation.comfy_workflow.trim().is_empty(),
+        GenerationProvider::Comfy => templates::chosen_id(settings, template) == templates::BUILTIN,
         GenerationProvider::Forge => true,
-        GenerationProvider::None | GenerationProvider::SdCpp | GenerationProvider::Cloud => false,
+        GenerationProvider::None
+        | GenerationProvider::SdCpp
+        | GenerationProvider::Cloud
+        | GenerationProvider::Ideogram => false,
     }
+}
+
+/// Reads the reference pictures of a request.
+fn load_references(files: &[String]) -> Result<Vec<Image>> {
+    files
+        .iter()
+        .map(|file| file.trim())
+        .filter(|file| !file.is_empty())
+        .take(MAX_REFERENCES)
+        .map(|file| {
+            let bytes = fs::read(file).map_err(|_| Error::new("notFound").with("path", file))?;
+            decode_image(&bytes).map_err(|error| error.with("path", file))
+        })
+        .collect()
 }
 
 fn apply_forge_model(body: &mut Value, checkpoint: &str) {
@@ -1405,12 +1613,40 @@ pub fn generate(
         GenerationProvider::None => defaults.provider,
         chosen => chosen,
     };
-    let pick = |value: u32, fallback: u32| if value == 0 { fallback } else { value };
+    // A ComfyUI template brings its own numbers: what a request leaves
+    // open is what the file has, and the settings come last.
+    let template = if provider == GenerationProvider::Comfy {
+        match templates::chosen(paths, settings, &request.template)? {
+            // The template of the settings is for one kind of request; the
+            // other kinds run the built-in graph. A template the request
+            // names itself is run as asked.
+            Some(loaded)
+                if request.template.trim().is_empty() && !loaded.fits_picture(source.is_some()) =>
+            {
+                None
+            }
+            chosen => chosen,
+        }
+    } else {
+        None
+    };
+    let own = template
+        .as_ref()
+        .map_or_default(|loaded| loaded.template.defaults);
+    let pick = |value: u32, own: u32, fallback: u32| {
+        if value != 0 {
+            value
+        } else if own != 0 {
+            own
+        } else {
+            fallback
+        }
+    };
     let (width, height) = match source {
         Some(source) => (source.image.width(), source.image.height()),
         None => (
-            (pick(request.width, defaults.width).clamp(64, 4096) / 8) * 8,
-            (pick(request.height, defaults.height).clamp(64, 4096) / 8) * 8,
+            (pick(request.width, own.width, defaults.width).clamp(64, 4096) / 8) * 8,
+            (pick(request.height, own.height, defaults.height).clamp(64, 4096) / 8) * 8,
         ),
     };
     let negative = if request.negative.is_empty() {
@@ -1421,16 +1657,44 @@ pub fn generate(
     let styles = styles::selected(paths, &request.styles);
     let (prompt, negative) = styles::apply(request.prompt.trim(), &negative, &styles);
     let model = chosen_model(settings, provider, &request.model).to_owned();
-    let steps = pick(request.steps, defaults.steps).clamp(1, 150);
+    let steps = pick(request.steps, own.steps, defaults.steps).clamp(1, 150);
     let cfg = if request.cfg > 0.0 {
         request.cfg
+    } else if own.cfg > 0.0 {
+        own.cfg
     } else {
         defaults.cfg
     };
-    let mut tuning = if takes_tuning(settings, provider) {
+    let tuned = match provider {
+        GenerationProvider::Comfy => template.is_none(),
+        other => takes_tuning(settings, other),
+    };
+    let mut tuning = if tuned {
         request.tuning.tidy()
     } else {
         Tuning::default()
+    };
+    // Only a generator that looks at references has them read.
+    let takes_references = match provider {
+        GenerationProvider::Comfy => template
+            .as_ref()
+            .is_some_and(|loaded| loaded.references() > 0),
+        GenerationProvider::Cloud | GenerationProvider::Ideogram => true,
+        GenerationProvider::None | GenerationProvider::Forge | GenerationProvider::SdCpp => false,
+    };
+    let asked_references = request
+        .references
+        .iter()
+        .any(|file| !file.trim().is_empty());
+    let references = if takes_references {
+        load_references(&request.references)?
+    } else {
+        Vec::new()
+    };
+    let skipped = if asked_references && !takes_references {
+        REFERENCES_SKIPPED
+    } else {
+        ""
     };
     if provider == GenerationProvider::Forge {
         // Forge versions disagree on how a VAE is named in a request, so it
@@ -1449,15 +1713,23 @@ pub fn generate(
         strength: request.strength.clamp(0.05, 1.0),
         checkpoint: &model,
         tuning: &tuning,
+        references: &references,
     };
     cancel.check()?;
-    let images = match provider {
-        GenerationProvider::None => Err(Error::new("providerNotSet")),
-        GenerationProvider::Comfy => comfy(net, settings, &job, source, cancel, tick),
-        GenerationProvider::Forge => forge(net, settings, &job, source, cancel, tick),
-        GenerationProvider::SdCpp => sdcpp(paths, settings, &job, source, cancel, tick),
-        GenerationProvider::Cloud => cloud(net, settings, &job, source, cancel, tick),
-    }?;
+    let (images, notice) = match provider {
+        GenerationProvider::None => return Err(Error::new("providerNotSet")),
+        GenerationProvider::Comfy => (
+            comfy(net, settings, &job, source, template.as_ref(), cancel, tick)?,
+            skipped,
+        ),
+        GenerationProvider::Forge => (forge(net, settings, &job, source, cancel, tick)?, skipped),
+        GenerationProvider::SdCpp => (sdcpp(paths, settings, &job, source, cancel, tick)?, skipped),
+        GenerationProvider::Cloud => cloud(net, settings, &job, source, cancel, tick)?,
+        GenerationProvider::Ideogram => (
+            ideogram::generate(net, settings, &job, source, cancel, tick)?,
+            "",
+        ),
+    };
     let seeds = (0..images.len())
         .map(|index| job.seed.wrapping_add(index as u64))
         .collect();
@@ -1473,6 +1745,8 @@ pub fn generate(
         steps,
         cfg,
         tuning,
+        template: template.map_or_default(|loaded| loaded.template.id),
+        notice,
     })
 }
 
@@ -1531,12 +1805,15 @@ mod tests {
             strength: 0.5,
             checkpoint: "model.safetensors",
             tuning: &PLAIN,
+            references: &[],
         }
     }
 
     static PLAIN: Tuning = Tuning {
         sampler: String::new(),
         scheduler: String::new(),
+        clip: String::new(),
+        clip_type: String::new(),
         vae: String::new(),
         loras: Vec::new(),
         embeddings: Vec::new(),
@@ -1557,7 +1834,68 @@ mod tests {
         assert_eq!(graph["2"]["inputs"]["clip"], json!(["1", 1]));
         assert_eq!(graph["6"]["inputs"]["vae"], json!(["1", 2]));
         assert!(graph.get("10").is_none());
+        assert!(graph.get("11").is_none());
         assert!(graph.get("20").is_none());
+    }
+
+    #[test]
+    fn a_text_encoder_of_its_own_feeds_the_prompts_and_the_loras() {
+        let tuning = Tuning {
+            clip: String::from("clip_l.safetensors"),
+            loras: vec![Lora {
+                name: String::from("detail.safetensors"),
+                weight: 1.0,
+            }],
+            ..Tuning::default()
+        };
+        let job = Job {
+            tuning: &tuning,
+            ..job()
+        };
+        let graph = comfy_graph(&job, "model.safetensors", None, false, false);
+        assert_eq!(graph["11"]["class_type"], "CLIPLoader");
+        assert_eq!(graph["11"]["inputs"]["clip_name"], "clip_l.safetensors");
+        assert_eq!(graph["11"]["inputs"]["type"], "stable_diffusion");
+        assert_eq!(graph["11"]["inputs"]["device"], "default");
+        // The LoRA reads the model of the checkpoint and the loaded encoder.
+        assert_eq!(graph["20"]["inputs"]["model"], json!(["1", 0]));
+        assert_eq!(graph["20"]["inputs"]["clip"], json!(["11", 0]));
+        assert_eq!(graph["2"]["inputs"]["clip"], json!(["20", 1]));
+
+        let typed = Tuning {
+            clip: String::from("t5xxl.safetensors"),
+            clip_type: String::from("sd3"),
+            ..Tuning::default()
+        };
+        let job = Job {
+            tuning: &typed,
+            ..job
+        };
+        let graph = comfy_graph(&job, "model.safetensors", None, false, false);
+        assert_eq!(graph["11"]["inputs"]["type"], "sd3");
+        assert_eq!(graph["2"]["inputs"]["clip"], json!(["11", 0]));
+        assert_eq!(graph["3"]["inputs"]["clip"], json!(["11", 0]));
+    }
+
+    #[test]
+    fn saved_files_are_read_from_every_list_asked_for() {
+        let outputs = json!({
+            "7": { "images": [{ "filename": "a.png", "subfolder": "", "type": "output" }] },
+            "9": {
+                "gifs": [{ "filename": "b.mp4", "subfolder": "video", "type": "output" }],
+                "videos": [{ "filename": "c.mp4" }],
+            },
+        });
+        let pictures = comfy_files(&outputs, &["images"]);
+        assert_eq!(pictures.len(), 1);
+        assert_eq!(
+            pictures[0].url("http://127.0.0.1:8188"),
+            "http://127.0.0.1:8188/view?filename=a.png&subfolder=&type=output"
+        );
+        let clips = comfy_files(&outputs, &["gifs", "videos"]);
+        assert_eq!(clips.len(), 2);
+        assert_eq!(clips[0].subfolder, "video");
+        assert_eq!(clips[1].kind, "output");
     }
 
     #[test]
@@ -1576,7 +1914,7 @@ mod tests {
                     weight: 1.0,
                 },
             ],
-            embeddings: Vec::new(),
+            ..Tuning::default()
         };
         let job = Job {
             tuning: &tuning,
@@ -1771,14 +2109,46 @@ mod tests {
     }
 
     #[test]
-    fn a_workflow_of_the_user_takes_no_tuning() {
+    fn a_template_takes_no_tuning() {
         let mut settings = AiSettings::default();
         assert!(takes_tuning(&settings, GenerationProvider::Comfy));
         assert!(takes_tuning(&settings, GenerationProvider::Forge));
         assert!(!takes_tuning(&settings, GenerationProvider::SdCpp));
         assert!(!takes_tuning(&settings, GenerationProvider::Cloud));
+        assert!(!takes_tuning(&settings, GenerationProvider::Ideogram));
+        assert!(!takes_tuning_with(
+            &settings,
+            GenerationProvider::Comfy,
+            "my-flow"
+        ));
         settings.generation.comfy_workflow = String::from("flow.json");
         assert!(!takes_tuning(&settings, GenerationProvider::Comfy));
+        // The built-in graph can be asked for by name over a saved file.
+        assert!(takes_tuning_with(
+            &settings,
+            GenerationProvider::Comfy,
+            templates::BUILTIN
+        ));
+        settings.generation.comfy_template = String::from("my-flow");
+        assert!(!takes_tuning(&settings, GenerationProvider::Comfy));
+    }
+
+    #[test]
+    fn a_service_that_takes_one_picture_is_told_by_its_refusal() {
+        let refusal = |status: u16| Error::new("httpStatus").with("status", status);
+        assert!(refuses_pictures(&refusal(400)));
+        assert!(refuses_pictures(&refusal(422)));
+        assert!(!refuses_pictures(&refusal(401)));
+        assert!(!refuses_pictures(&refusal(500)));
+        assert!(!refuses_pictures(&Error::new("network")));
+    }
+
+    #[test]
+    fn a_missing_reference_is_named() {
+        let error = load_references(&[String::from("no-such-reference.png")]).unwrap_err();
+        assert_eq!(error.code, "notFound");
+        assert_eq!(error.params["path"], "no-such-reference.png");
+        assert!(load_references(&[String::from("  ")]).unwrap().is_empty());
     }
 
     #[test]
@@ -1789,21 +2159,6 @@ mod tests {
         assert_eq!(graph["9"]["class_type"], "SetLatentNoiseMask");
         assert_eq!(graph["5"]["inputs"]["latent_image"][0], "9");
         assert_eq!(graph["5"]["inputs"]["denoise"], 0.5);
-    }
-
-    #[test]
-    fn workflows_take_quoted_text() {
-        let template = r#"{"1":{"inputs":{"text":"%prompt%","seed":%seed%,"w":%width%}}}"#;
-        let filled = fill_workflow(template, &job(), None).unwrap();
-        assert_eq!(filled["1"]["inputs"]["text"], "a \"red\" fox");
-        assert_eq!(filled["1"]["inputs"]["seed"], 42);
-        assert_eq!(filled["1"]["inputs"]["w"], 512);
-        let with_model = fill_workflow(r#"{"ckpt":"%checkpoint%"}"#, &job(), None).unwrap();
-        assert_eq!(with_model["ckpt"], "model.safetensors");
-        assert_eq!(
-            fill_workflow("{", &job(), None).unwrap_err().code,
-            "badWorkflow"
-        );
     }
 
     #[test]

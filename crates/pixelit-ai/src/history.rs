@@ -33,6 +33,8 @@ pub enum GeneratedKind {
     Upscale,
     /// The same size, with detail painted in by the generator.
     Refine,
+    /// A clip.
+    Video,
 }
 
 /// One file of a request.
@@ -74,6 +76,21 @@ pub struct Record {
     pub pictures: Vec<Picture>,
     /// The sampler, the schedule, the VAE and LoRA files that were applied.
     pub tuning: Tuning,
+    /// The ComfyUI template that ran; empty for the built-in graph and for
+    /// the other generators.
+    pub template: String,
+    /// The reference pictures of the request.
+    pub references: Vec<String>,
+    /// What a clip was made from: `text`, `image` or `clip`. Empty for a
+    /// picture.
+    pub task: String,
+    /// Where a clip was made: `comfy`, `kling`, `luma` or `runway`.
+    pub service: String,
+    /// Seconds a clip was asked for; `0` when the source decided.
+    pub duration: u32,
+    /// The shape and the resolution a clip was asked for.
+    pub aspect: String,
+    pub resolution: String,
 }
 
 impl Default for Record {
@@ -97,6 +114,13 @@ impl Default for Record {
             kind: GeneratedKind::Create,
             pictures: Vec::new(),
             tuning: Tuning::default(),
+            template: String::new(),
+            references: Vec::new(),
+            task: String::new(),
+            service: String::new(),
+            duration: 0,
+            aspect: String::new(),
+            resolution: String::new(),
         }
     }
 }
@@ -167,7 +191,8 @@ fn orphans_of(folder: &Path, known: &HashSet<String>) -> Vec<Record> {
     };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if known.contains(&name) || !is_picture(&name) {
+        let clip = is_clip(&name);
+        if known.contains(&name) || !(clip || is_picture(&name)) {
             continue;
         }
         let path = entry.path();
@@ -180,14 +205,18 @@ fn orphans_of(folder: &Path, known: &HashSet<String>) -> Vec<Record> {
         let mut record = Record {
             id: name.clone(),
             created,
-            kind: GeneratedKind::Create,
+            kind: if clip {
+                GeneratedKind::Video
+            } else {
+                GeneratedKind::Create
+            },
             pictures: vec![Picture {
                 file: name,
                 ..Picture::default()
             }],
             ..Record::default()
         };
-        if let Some(parameters) = read_parameters(&path) {
+        if let Some(parameters) = (!clip).then(|| read_parameters(&path)).flatten() {
             record.prompt.clone_from(&parameters.prompt);
             record.final_prompt = parameters.prompt;
             record.negative.clone_from(&parameters.negative);
@@ -214,6 +243,16 @@ fn is_picture(name: &str) -> bool {
             || extension.eq_ignore_ascii_case("webp")
             || extension.eq_ignore_ascii_case("jpg")
             || extension.eq_ignore_ascii_case("jpeg")
+    })
+}
+
+/// Whether a file of this name is a clip rather than a picture. An animated
+/// picture a video template saved has a record, which tells it is a clip.
+pub fn is_clip(name: &str) -> bool {
+    Path::new(name).extension().is_some_and(|extension| {
+        ["mp4", "webm", "mov", "mkv"]
+            .iter()
+            .any(|known| extension.eq_ignore_ascii_case(known))
     })
 }
 
@@ -296,6 +335,29 @@ pub fn export(paths: &Paths, files: &[String], folder: &Path) -> Result<Vec<Path
     Ok(written)
 }
 
+/// Copies one file of the `generated` folder to a place the user chose.
+pub fn copy_to(paths: &Paths, file: &str, target: &Path) -> Result<()> {
+    let home = paths.generated();
+    let names = names_inside(&home, &[file.to_owned()])?;
+    let name = names
+        .first()
+        .ok_or_else(|| Error::new("notFound").with("path", file))?;
+    fs::copy(home.join(name), target)
+        .map_err(|error| Error::from(error).with("path", target.display()))?;
+    Ok(())
+}
+
+/// The request that made a file, when the record has it.
+pub fn find(paths: &Paths, file: &str) -> Option<Record> {
+    let name = Path::new(file)
+        .file_name()
+        .map_or_default(|name| name.to_string_lossy().into_owned());
+    let _guard = gate().lock().unwrap_or_else(PoisonError::into_inner);
+    load(paths)
+        .into_iter()
+        .find(|entry| entry.pictures.iter().any(|picture| picture.file == name))
+}
+
 fn names_inside(folder: &Path, files: &[String]) -> Result<Vec<String>> {
     let mut names = Vec::new();
     for file in files {
@@ -356,6 +418,19 @@ mod tests {
         assert!(listed
             .iter()
             .any(|entry| entry.pictures[0].file == "old.png" && entry.prompt.is_empty()));
+    }
+
+    #[test]
+    fn a_clip_without_a_record_is_listed_as_a_clip() {
+        let folder = tempfile::tempdir().unwrap();
+        let paths = Paths::at(folder.path());
+        fs::create_dir_all(paths.generated()).unwrap();
+        fs::write(paths.generated().join("old.mp4"), b"clip").unwrap();
+        fs::write(paths.generated().join("notes.txt"), b"text").unwrap();
+        let listed = list(&paths);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].kind, GeneratedKind::Video);
+        assert_eq!(listed[0].pictures[0].file, "old.mp4");
     }
 
     #[test]

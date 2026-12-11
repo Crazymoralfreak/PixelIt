@@ -19,6 +19,7 @@ import {
 } from "../types";
 import { newId } from "./format";
 import { NO_TUNING } from "./generation";
+import { DEFAULT_VIDEO_PROMPT } from "./video";
 
 export const PIPELINE_VERSION = 1;
 
@@ -44,9 +45,30 @@ export const OP_KINDS: readonly OpKind[] = [
   "inpaint",
   "aiEdit",
   "aiDetail",
+  "aiVideo",
 ];
 
-export const AI_KINDS: readonly OpKind[] = ["removeBackground", "upscale", "restoreFaces", "inpaint", "aiEdit", "aiDetail"];
+export const AI_KINDS: readonly OpKind[] = [
+  "removeBackground",
+  "upscale",
+  "restoreFaces",
+  "inpaint",
+  "aiEdit",
+  "aiDetail",
+  "aiVideo",
+];
+
+/**
+ * The steps with the clip step at the end. The clip is made from the
+ * finished picture, so the step stands after everything that changes it.
+ */
+export function videoLast(steps: Step[]): Step[] {
+  const clips = steps.filter((step) => step.op.type === "aiVideo");
+  if (clips.length === 0 || steps.slice(-clips.length).every((step) => step.op.type === "aiVideo")) {
+    return steps;
+  }
+  return [...steps.filter((step) => step.op.type !== "aiVideo"), ...clips];
+}
 
 /** Whether a step asks the image generator of the settings, which may be an outside service. */
 export function usesGenerator(op: Op): boolean {
@@ -130,7 +152,17 @@ export function defaultOp(kind: OpKind): Op {
     case "inpaint":
       return { type: "inpaint", model: "", strokes: [], prompt: "" };
     case "aiEdit":
-      return { type: "aiEdit", prompt: "", strokes: [], strength: EDIT_STRENGTH, variant: 0, provider: "", model: "" };
+      return {
+        type: "aiEdit",
+        prompt: "",
+        strokes: [],
+        strength: EDIT_STRENGTH,
+        variant: 0,
+        provider: "",
+        model: "",
+        template: "",
+        references: [],
+      };
     case "aiDetail":
       return {
         type: "aiDetail",
@@ -140,6 +172,8 @@ export function defaultOp(kind: OpKind): Op {
         variant: 0,
         provider: "",
         model: "",
+        template: "",
+        references: [],
         negative: "",
         steps: 0,
         cfg: 0,
@@ -147,6 +181,17 @@ export function defaultOp(kind: OpKind): Op {
         upscaler: "",
         factor: 0,
         refine: false,
+      };
+    case "aiVideo":
+      return {
+        type: "aiVideo",
+        task: "image",
+        prompt: DEFAULT_VIDEO_PROMPT.image,
+        source: "",
+        template: "",
+        duration: 0,
+        aspect: "",
+        resolution: "",
       };
     default: {
       const unreachable: never = kind;

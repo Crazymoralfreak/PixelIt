@@ -1,9 +1,10 @@
-// The sampler, its schedule, a separate VAE, LoRA files and embeddings.
+// The sampler, its schedule, a separate VAE and text encoder, LoRA files and embeddings.
 // ComfyUI and Forge take these; the lists are the ones the running generator
 // gives. Shared by the studio and the "AI detail" step.
 
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { useApp } from "../app/context";
 import { useT } from "../i18n";
 import { modelTitle, NO_TUNING, takesTuning, tuningEmpty } from "../lib/generation";
 import type { Embedding, GenerationOptions, GenerationProvider, Lora, Tuning } from "../types";
@@ -41,6 +42,7 @@ export function TuningFields({
   onChange: (tuning: Tuning) => void;
 }) {
   const { t } = useT();
+  const { findModel } = useApp();
   const [options, setOptions] = useState<GenerationOptions | null>(null);
   const [silent, setSilent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,6 +82,10 @@ export function TuningFields({
   const samplers = withChosen(options?.samplers ?? [], tuning.sampler);
   const schedulers = withChosen(options?.schedulers ?? [], tuning.scheduler);
   const vaes = withChosen(options?.vaes ?? [], tuning.vae);
+  const chosenClip = tuning.clip ?? "";
+  const chosenClipType = tuning.clipType ?? "";
+  const clips = withChosen(options?.clips ?? [], chosenClip);
+  const clipTypes = withChosen(options?.clipTypes ?? [], chosenClipType);
   const freeLoras = (options?.loras ?? []).filter((name) => !tuning.loras.some((lora) => lora.name === name));
   const freeEmbeddings = (options?.embeddings ?? []).filter(
     (name) => !tuning.embeddings.some((embedding) => embedding.name === name),
@@ -104,6 +110,7 @@ export function TuningFields({
         tuning.sampler,
         tuning.scheduler,
         tuning.vae ? "VAE" : "",
+        chosenClip ? "CLIP" : "",
         tuning.loras.length > 0 ? `LoRA × ${tuning.loras.length}` : "",
         tuning.embeddings.length > 0 ? `${t("studio.embedding")} × ${tuning.embeddings.length}` : "",
       ]
@@ -144,6 +151,31 @@ export function TuningFields({
             options={[{ value: "", label: t("studio.vaeOfModel") }, ...vaes.map((name) => ({ value: name, label: modelTitle(name) }))]}
             onChange={(vae) => onChange({ ...tuning, vae })}
           />
+        </Field>
+      ) : null}
+      {provider === "comfy" && (clips.length > 0 || options?.supported === true) ? (
+        <Field label={t("studio.clip")} hint={t("studio.clipHint")}>
+          <Select
+            value={chosenClip}
+            options={[{ value: "", label: t("studio.vaeOfModel") }, ...clips.map((name) => ({ value: name, label: modelTitle(name) }))]}
+            onChange={(clip) => onChange({ ...tuning, clip, clipType: clip === "" ? "" : chosenClipType })}
+          />
+          {chosenClip !== "" && clipTypes.length > 0 ? (
+            <Select
+              value={chosenClipType}
+              title={t("studio.clipType")}
+              options={[
+                { value: "", label: usual(options?.clipType ?? "") },
+                ...clipTypes.map((name) => ({ value: name, label: name })),
+              ]}
+              onChange={(clipType) => onChange({ ...tuning, clipType })}
+            />
+          ) : null}
+          {clips.length === 0 && !silent ? (
+            <Button small onClick={() => findModel("clips", "")}>
+              {t("common.findModel")}
+            </Button>
+          ) : null}
         </Field>
       ) : null}
       <Field label={t("studio.lora")} hint={tuning.loras.length > 0 ? t("studio.loraHint") : undefined}>

@@ -19,7 +19,9 @@
     "edit": "Editar",
     "add": "Añadir",
     "change": "Cambiar",
-    "reset": "Restablecer"
+    "reset": "Restablecer",
+    "copyLog": "Copiar registro",
+    "findModel": "Buscar el modelo"
   },
   "nav": {
     "viewer": "Visor",
@@ -55,7 +57,8 @@
       "agent": "Asistente",
       "edit": "Editor",
       "upscale": "Ampliación",
-      "refine": "Añadir detalle"
+      "refine": "Añadir detalle",
+      "video": "Creación de vídeo"
     },
     "state": {
       "queued": "En cola",
@@ -236,7 +239,8 @@
     "restoreFaces": "Restaurar rostros",
     "inpaint": "Quitar objetos",
     "aiEdit": "Edición con IA",
-    "aiDetail": "Detalle con IA"
+    "aiDetail": "Detalle con IA",
+    "aiVideo": "Vídeo con IA"
   },
   "op": {
     "mode": "Modo",
@@ -367,7 +371,23 @@
     "promptFromFileNone": "El archivo no conserva ninguna solicitud.",
     "detailStrengthHint": "Cuánto puede alejarse el generador de la imagen. Para el detalle suele bastar entre 25 y 45.",
     "asInStudio": "Como en el estudio",
-    "asInStudioHint": "Los pasos, la fidelidad a la solicitud, el sampler, el VAE, los LoRA y los embeddings que el estudio recuerda para este modelo."
+    "asInStudioHint": "Los pasos, la fidelidad a la solicitud, el sampler, el VAE, los LoRA y los embeddings que el estudio recuerda para este modelo.",
+    "videoTask": "Tarea",
+    "videoImageHint": "El clip empieza con la imagen que dejan los pasos anteriores.",
+    "videoTextHint": "La imagen no se envía: el clip se crea solo a partir del texto.",
+    "videoSource": "Origen",
+    "videoSourceAuto": "El primero disponible",
+    "videoSourceFirst": "Ahora es {name}.",
+    "videoMissing": {
+      "kit": "ComfyUI no tiene plantilla de vídeo para esta tarea. Instale el kit Wan 2.2.",
+      "cloudOff": "Es un servicio externo y los servicios externos están desactivados. Actívelos en el modo «Vídeo» del estudio.",
+      "key": "El servicio no tiene clave. Introdúzcala en el modo «Vídeo» del estudio.",
+      "none": "No hay origen para esta tarea. Instale un kit de vídeo para ComfyUI o conecte un servicio externo."
+    },
+    "videoOpenStudio": "Abrir el estudio",
+    "videoPromptHint": "Sin texto, el paso no crea ningún clip.",
+    "videoAuto": "Según el origen",
+    "videoNote": "El paso siempre es el último. El clip se crea al guardar la imagen, en la exportación y en el procesamiento por lotes, y va al historial del estudio. La vista previa no crea ningún clip."
   },
   "steps": {
     "empty": "Aún no hay pasos",
@@ -417,7 +437,15 @@
     "done": "Listo",
     "anotherVariant": "Otra variante",
     "retry": "Reintentar",
-    "stepFailed": "{step}: {error}"
+    "stepFailed": "{step}: {error}",
+    "tray": {
+      "label": "Imágenes abiertas",
+      "close": "Cerrar «{name}»",
+      "unsaved": "Tiene pasos sin exportar",
+      "keys": "{next}: imagen siguiente, {previous}: imagen anterior",
+      "fullTitle": "Hay {count} imágenes abiertas y el editor no admite más",
+      "fullText": "Todas tienen pasos sin exportar. Elija la imagen que se cerrará para abrir la nueva. Sus pasos se perderán."
+    }
   },
   "batch": {
     "addFiles": "Añadir archivos",
@@ -676,8 +704,8 @@
     "provider": "Generador",
     "model": "Modelo",
     "modelCurrent": "De los ajustes",
-    "modelLocked": "Lo fija el flujo",
-    "modelLockedHint": "Este flujo no tiene el marcador %checkpoint%, así que la lista de modelos está apagada.",
+    "modelLocked": "Lo fija la plantilla",
+    "modelLockedHint": "Esta plantilla no tiene campo para el modelo, así que la lista de modelos está apagada.",
     "refreshModels": "Actualizar",
     "improve": "Mejorar el texto",
     "improveUndo": "Volver",
@@ -754,7 +782,8 @@
       "edit": "Cambio",
       "outpaint": "Ampliación",
       "upscale": "Ampliado",
-      "refine": "Detalle"
+      "refine": "Detalle",
+      "video": "Vídeo"
     },
     "builtin": {
       "photo": "Fotografía",
@@ -791,7 +820,7 @@
     "noticeNoPrompt": "Esta imagen no tiene un prompt guardado, así que solo se amplió.",
     "noticeRefineFailed": "El generador no respondió, así que la imagen solo se amplió.",
     "noticeUpscaleFailed": "El ampliador no respondió, así que se conservó la imagen generada tal cual.",
-    "tuning": "Sampler, VAE, LoRA y embeddings",
+    "tuning": "Sampler, VAE, CLIP, LoRA y embeddings",
     "tuningSilent": "El generador no responde, por eso las listas están vacías. Inícielo y pulse «Actualizar».",
     "tuningUsual": "El del generador",
     "tuningUsualNamed": "Habitual ({name})",
@@ -827,7 +856,71 @@
     "embeddingHint": "Un embedding actúa como una palabra de la solicitud. Los elegidos se añaden solos a la solicitud o a lo que hay que evitar.",
     "embeddingPrompt": "A la solicitud",
     "embeddingNegative": "A lo que evitar",
-    "embeddingNone": "No hay archivos de embeddings"
+    "embeddingNone": "No hay archivos de embeddings",
+    "clip": "CLIP",
+    "clipHint": "Hace falta un codificador de texto aparte cuando el modelo no lo incluye. La segunda lista fija su familia.",
+    "clipType": "Familia del codificador",
+    "template": "Plantilla",
+    "templateHint": "La plantilla fija por sí misma el muestreador, el VAE y los LoRA.",
+    "templateDefault": "Como en los ajustes",
+    "templateBuiltin": "Grafo integrado",
+    "templateFile": "De un archivo: {name}",
+    "templateGone": "{name} (eliminada)",
+    "references": "Referencias",
+    "referencesHint": "Hasta {count} imágenes que muestran cómo debe verse el resultado.",
+    "referenceAdd": "Añadir",
+    "referenceRemove": "Quitar la referencia",
+    "referencesSkipped": "Este generador no admite referencias: la imagen se creará sin ellas.",
+    "noticeReferencesSkipped": "El generador no admite referencias. La imagen se creó sin ellas.",
+    "noticeReferencesRefused": "El servicio no aceptó las referencias. La imagen se creó sin ellas.",
+    "modeVideo": "Vídeo",
+    "video": {
+      "taskLabel": "Tarea",
+      "task": {
+        "text": "A partir de texto",
+        "image": "A partir de una imagen",
+        "clip": "A partir de un clip"
+      },
+      "source": "Origen",
+      "template": "Plantilla",
+      "image": "Imagen",
+      "imageHint": "El clip empieza con esta imagen.",
+      "clip": "Clip",
+      "clipHint": "El clip que se va a cambiar: MP4, WebM, MOV o MKV.",
+      "clipLongest": "El clip que se va a cambiar, de hasta {count} s.",
+      "clipFiles": "Clips",
+      "changePrompt": "Qué cambiar",
+      "duration": "Duración",
+      "seconds": "{count} s",
+      "secondsUnit": "s",
+      "resolution": "Resolución",
+      "shapeOfImage": "El clip toma las proporciones de la imagen.",
+      "shapeOfClip": "Las proporciones y la duración son las del clip de origen.",
+      "run": "Crear el vídeo",
+      "slow": "Un clip tarda en este equipo: de unos minutos a una hora, según la tarjeta gráfica.",
+      "pending": "Creando el clip…",
+      "emptyTitle": "El vídeo aparecerá aquí",
+      "emptyText": "Elija una tarea y un origen, describa el clip y pulse «Crear el vídeo».",
+      "animated": "La plantilla guardó una imagen animada. Muestre el archivo para verla.",
+      "needKit": "ComfyUI no tiene plantilla de vídeo para esta tarea. Instale el kit Wan 2.2 en la página «Modelos e IA» o añada una plantilla propia.",
+      "openKits": "Abrir kits",
+      "needCloud": "{name} es un servicio externo: el texto, la imagen o el clip salen de este equipo. Los servicios externos están desactivados ahora.",
+      "noSource": "No hay origen para esta tarea. Instale un kit de vídeo para ComfyUI o conecte un servicio externo en la página «Modelos e IA».",
+      "frame": "Fotograma al editor",
+      "frameFailed": "Aún no se puede tomar el fotograma: espere a que el clip se cargue e inténtelo de nuevo.",
+      "saveAs": "Guardar como…",
+      "part": "Fragmento",
+      "trimmed": "El fragmento se guardó como un clip nuevo",
+      "trimStart": "Inicio",
+      "trimEnd": "Fin",
+      "trimToEnd": "0: hasta el final del clip.",
+      "trimEmpty": "El fin debe ser posterior al inicio.",
+      "trim": "Recortar",
+      "trimRange": "Recortar: {from} – {to}",
+      "toEnd": "fin",
+      "trimHint": "El recorte no necesita modelo: el fragmento se guarda como un clip MP4 nuevo y el original se conserva.",
+      "fromPlayer": "Del reproductor"
+    }
   },
   "vision": {
     "noModelTitle": "No se ha elegido un modelo",
@@ -951,8 +1044,6 @@
     "local": "local",
     "checkpoint": "Modelo",
     "checkpointHint": "Nombre del modelo en el servidor. Vacío: el modelo elegido en el propio servidor.",
-    "workflow": "Flujo de ComfyUI",
-    "workflowHint": "Un archivo de flujo en formato API. Vacío: el flujo integrado de texto a imagen.",
     "sdcppModelHint": "Un archivo de modelo de Stable Diffusion en formato GGUF o safetensors.",
     "sdcppArguments": "Parámetros adicionales",
     "provider": {
@@ -960,14 +1051,16 @@
       "comfy": "ComfyUI",
       "forge": "Forge / AUTOMATIC1111",
       "sdCpp": "Generador integrado",
-      "cloud": "Servicio externo"
+      "cloud": "Servicio externo",
+      "ideogram": "Ideogram 4.6"
     },
     "providerText": {
       "none": "La generación de imágenes está desactivada.",
       "comfy": "Un servidor ComfyUI en este equipo o en su red.",
       "forge": "Un servidor Forge o AUTOMATIC1111 iniciado con la opción --api.",
       "sdCpp": "stable-diffusion.cpp de los componentes de PixelIt y su archivo de modelo.",
-      "cloud": "Un servicio con una API de imágenes compatible con OpenAI y su clave."
+      "cloud": "Un servicio con una API de imágenes compatible con OpenAI y su clave.",
+      "ideogram": "El servicio en la nube Ideogram con su clave. Admite referencias y edita con máscara."
     },
     "kind": {
       "runtime": "Entorno de ejecución",
@@ -1056,7 +1149,10 @@
         "vaes": "VAE",
         "embeddings": "Embeddings",
         "controlNet": "ControlNet",
-        "upscale": "Upscalers"
+        "upscale": "Upscalers",
+        "clips": "Text encoders (CLIP)",
+        "diffusion": "Diffusion models",
+        "clipVision": "CLIP Vision"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1094,7 +1190,83 @@
       "saveTo": "Se guarda en {path}",
       "showFile": "Mostrar archivo"
     },
-    "notSupportedYet": "Aún no compatible"
+    "notSupportedYet": "Aún no compatible",
+    "ideogramText": "Las solicitudes y las imágenes van a api.ideogram.ai. La clave se crea en los ajustes de API del sitio de Ideogram.",
+    "ideogramQuality": "Calidad",
+    "ideogramQualityHint": "Cuanto mayor es la calidad, más tarda y más cuesta una imagen.",
+    "ideogramQualities": {
+      "very_low": "La más rápida",
+      "low": "Rápida",
+      "medium": "Estándar",
+      "high": "Alta"
+    },
+    "ideogramNeedsCloud": "Ideogram es un servicio externo. Para usarlo, permita las solicitudes a servicios externos.",
+    "templates": {
+      "title": "Plantillas de ComfyUI",
+      "hint": "Un grafo guardado en ComfyUI con Workflow → Export (API). PixelIt encuentra en él los campos de la solicitud, la imagen, el tamaño y la semilla.",
+      "add": "Añadir una plantilla…",
+      "default": "Plantilla predeterminada",
+      "defaultHint": "Se ejecuta cuando una solicitud o un paso no nombra la suya. El grafo integrado dibuja con el modelo y los ajustes del formulario.",
+      "reveal": "Mostrar el archivo",
+      "forget": "Quitar",
+      "noFieldsShort": "Sin campos",
+      "removeTitle": "¿Eliminar la plantilla?",
+      "removeText": "La plantilla «{name}» se eliminará de la biblioteca. Los pasos que la nombran dejarán de ejecutarse.",
+      "added": "Plantilla «{name}» añadida",
+      "importTitle": "Nueva plantilla",
+      "importAdd": "Añadir",
+      "name": "Nombre",
+      "makes": "Resultado",
+      "fieldsText": "PixelIt rellena estos campos antes de ejecutar. Revise los roles: un campo sin rol queda como está en el archivo.",
+      "noFields": "No se encontraron campos para rellenar en el archivo. La plantilla se puede añadir: se ejecuta tal como está.",
+      "mark": "Una marca en el texto del archivo",
+      "roleNone": "No rellenar",
+      "role": {
+        "prompt": "Solicitud",
+        "negative": "Solicitud negativa",
+        "image": "Imagen",
+        "reference": "Referencia",
+        "video": "Clip",
+        "width": "Ancho",
+        "height": "Alto",
+        "seed": "Semilla",
+        "steps": "Pasos",
+        "cfg": "CFG",
+        "model": "Modelo",
+        "length": "Fotogramas",
+        "fps": "Fotogramas por segundo"
+      },
+      "output": {
+        "image": "Imagen",
+        "video": "Vídeo"
+      },
+      "task": {
+        "create": "Imagen a partir de texto",
+        "edit": "Edición de imagen",
+        "textVideo": "Vídeo a partir de texto",
+        "imageVideo": "Vídeo a partir de una imagen",
+        "clipVideo": "Vídeo a partir de un clip"
+      },
+      "origin": {
+        "kit": "De un kit",
+        "file": "De un archivo"
+      }
+    },
+    "kits": {
+      "title": "Kits de modelos",
+      "text": "Un kit reúne los archivos de modelos de un tipo de trabajo y las plantillas de ComfyUI que los usan. Los archivos van a las carpetas compartidas de modelos y las plantillas a la biblioteca.",
+      "textNoComfy": "Los kits funcionan en ComfyUI. Instálelo arriba o indique su carpeta; los archivos y las plantillas de un kit se pueden descargar ya.",
+      "ready": "Instalado",
+      "install": "Instalar · {size}",
+      "addTemplates": "Añadir las plantillas",
+      "licence": "Licencia",
+      "gated": "El autor entrega los archivos tras aceptar las condiciones. Abra la página del modelo, acepte las condiciones y guarde arriba una clave de Hugging Face.",
+      "outdated": "Las plantillas de este kit necesitan ComfyUI {version} o posterior. Actualice ComfyUI en su tarjeta de arriba.",
+      "about": {
+        "ideogram46": "Imágenes a partir de una descripción y retoques con palabras, con rótulos sin errores. Versión int8 para una tarjeta gráfica de 24 GB. Las condiciones de uso están en el botón «Licencia».",
+        "wan22": "Clips a partir de un texto o de una imagen: hasta cinco segundos, 720p. Versión 5B para una tarjeta gráfica de 8 GB o más."
+      }
+    }
   },
   "assistant": {
     "newChat": "Nuevo chat",
@@ -1264,7 +1436,30 @@
     "refineNeedsGenerator": "El detalle se añade con ComfyUI o Forge. Elija uno de ellos como generador.",
     "refineNoPrompt": "Esta imagen no tiene un prompt guardado, así que no se le puede añadir detalle.",
     "refineTooLarge": "La imagen es demasiado grande para añadir detalle: {side} px en el lado largo; se admiten hasta {limit} px.",
-    "heicCodecMissingMac": "El sistema no pudo leer el HEIC"
+    "heicCodecMissingMac": "El sistema no pudo leer el HEIC",
+    "comfyNode": "El nodo {node} de ComfyUI se detuvo: {message}",
+    "comfyNoClip": "Este modelo no incluye un codificador de texto (CLIP). Elija uno en la fila «CLIP» junto a VAE o use un modelo con codificador integrado.",
+    "comfyStopped": "ComfyUI detuvo el flujo sin indicar el motivo",
+    "comfyMissingFile": "ComfyUI no tiene el archivo «{value}». Lo necesita el nodo {node}; su lugar es la carpeta {folder}.",
+    "comfyMissingValue": "El nodo {node} no acepta «{value}» en el campo {input}: el servidor de ComfyUI no tiene ese valor.",
+    "comfyMissingNode": "El servidor de ComfyUI no tiene el nodo {node}. Instale la extensión que lo incluye o actualice ComfyUI.",
+    "comfyRefused": "ComfyUI no aceptó el flujo: {message}",
+    "workflowUiFormat": "Este archivo está guardado para la interfaz de ComfyUI. Guarde el grafo con Workflow → Export (API) y añada ese archivo.",
+    "templateMissing": "La plantilla de ComfyUI «{name}» no está en la biblioteca",
+    "templateNeedsImage": "La plantilla «{name}» necesita una imagen de origen",
+    "templateNeedsVideo": "La plantilla «{name}» necesita un clip de origen",
+    "templateTakesNoImage": "La plantilla «{name}» dibuja solo a partir de texto. Para editar una imagen, elija una plantilla de edición o el grafo integrado.",
+    "templateMakesVideo": "La plantilla «{name}» crea un vídeo. Ejecútela en el modo «Vídeo».",
+    "templateMakesPicture": "La plantilla «{name}» crea una imagen. Para un vídeo, elija una plantilla de vídeo.",
+    "kitGated": "Hugging Face no entregó los archivos del kit «{name}». Acepte las condiciones en la página del modelo y guarde una clave de Hugging Face.",
+    "trimFailed": "No se pudo recortar el clip",
+    "videoFailed": "No se pudo crear el vídeo",
+    "videoNeedsClip": "Elija el clip que se va a cambiar",
+    "videoNeedsImage": "Elija la imagen con la que empieza el clip",
+    "videoNoSource": "No hay ningún origen de vídeo listo para esta tarea. Instale un kit de vídeo para ComfyUI o conecte un servicio externo en el modo «Vídeo» del estudio.",
+    "videoNoTemplate": "ComfyUI no tiene plantilla de vídeo para esta tarea. Instale el kit Wan 2.2 en la página «Modelos e IA» o añada una plantilla propia.",
+    "videoStalled": "El servicio no informó de ningún avance durante {minutes} min y se dejó de esperar. Puede que el clip se haya creado: compruébelo en su cuenta del servicio.",
+    "videoTaskUnsupported": "{source} no realiza esta tarea. Elija otro origen."
   },
   "native": {
     "tray": {

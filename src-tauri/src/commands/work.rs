@@ -24,7 +24,7 @@ use pixelit_engine::recipes::{self, Recipe, Recipes};
 use pixelit_engine::watch::{WatchRule, WatchRules};
 use pixelit_engine::{scan, thumbs, Item, Lane, Runner};
 
-use super::neural::confirm_steps;
+use super::neural::{confirm_cloud, confirm_steps};
 use super::{display, CoreState};
 use crate::app::Core;
 use crate::shell::text::text;
@@ -122,6 +122,13 @@ pub fn batch_start(core: CoreState<'_>, request: BatchStart) -> Result<u64> {
     }
     let cached = edits_cover(&core, &items, &request.pipeline.steps);
     confirm_steps(&core, &request.pipeline.steps, cached, request.confirmed)?;
+    // A clip step sends its picture or its prompt when the files are written.
+    let clips = request.pipeline.clips().next().is_some();
+    confirm_cloud(
+        &core,
+        clips && core.ai.clips_leave_computer(&request.pipeline.steps),
+        request.confirmed,
+    )?;
     let settings = core.engine.settings();
     let lane = if request.pipeline.uses_ai() {
         Lane::Gpu
@@ -149,6 +156,9 @@ pub fn batch_start(core: CoreState<'_>, request: BatchStart) -> Result<u64> {
         move |job| {
             let report = batch::run(&core.engine.runner(), Some(core.paths()), &batch, job)?;
             let _ = core.app().emit("journal:changed", ());
+            if clips {
+                let _ = core.app().emit("generated:changed", ());
+            }
             announce(&core, &batch.title, report.done, report.failed);
             to_value(&report)
         }

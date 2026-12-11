@@ -2,7 +2,7 @@
 // selections and the dialogs of the shell.
 
 import { createContext, useContext } from "react";
-import type { AiStatus, AppInfo, JobInfo, Pipeline, Recipe, Settings, UpdateStatus } from "../types";
+import type { AiStatus, AppInfo, JobInfo, ModelKind, Pipeline, Recipe, Settings, UpdateStatus } from "../types";
 
 export type Page =
   | "viewer"
@@ -61,6 +61,14 @@ export interface IncomingLink {
   token: number;
 }
 
+/** A model the search of the "Models and AI" page is asked to find. */
+export interface ModelSearch {
+  kind: ModelKind;
+  /** What to type into the search; empty only chooses the kind. */
+  text: string;
+  token: number;
+}
+
 /** One file dropped onto the studio. */
 export interface IncomingFile {
   path: string;
@@ -103,11 +111,16 @@ export interface AppContextValue {
   /** The file the editor works on. */
   editorPath: string | null;
   openInEditor: (path: string) => void;
+  /** The editor closed its last picture, so the same file can be opened again. */
+  leaveEditor: () => void;
   webLink: IncomingLink | null;
   /** Opens the "From the web" page with the address filled in; nothing is requested yet. */
   openLink: (url: string) => void;
   /** A file dropped on the window while the studio is open. */
   studioDrop: IncomingFile | null;
+  modelSearch: ModelSearch | null;
+  /** Opens the model search with the kind chosen and the name typed in. */
+  findModel: (kind: ModelKind, text: string) => void;
 
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   /** Asks for a name; resolves to `null` when the dialog is dismissed. */

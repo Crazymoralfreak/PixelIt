@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+### Studio
+
+- A third mode, Video, beside Create and Edit. The task is chosen in the form: From text, From a picture or From a clip. The list of sources holds the ones that do the chosen task: ComfyUI with a video template, Kling 4.0, Luma Ray 3.2 and Runway Gen-4.5. The form offers the lengths, shapes and resolutions the chosen source takes. The prompt starts with a text for the task, and you can replace it with your own.
+- The key of a video service is entered in the form and kept in the credential manager of the system. The same confirmation of an outside service applies as for pictures. The wait for a clip ends when the service reports no progress for 20 minutes.
+- From a clip changes a finished clip by a prompt: through Luma (a clip up to 18 seconds long) or through your own ComfyUI template with a video input.
+- Clips are kept in the same history and play in the studio and in the history. A clip has Show in Explorer, Save as…, Edit, Frame to the editor and delete. Repeat and More like this open the Video mode with the same task and source, and Edit opens the From a clip task with that file.
+- Trimming a clip needs no model: the clip dialog takes a start and an end, and the part is saved as a new MP4 by the system. The source clip stays.
+- Frame to the editor opens the frame the player stands at in the picture editor.
+- The References field takes up to four pictures. Ideogram and an outside OpenAI-compatible service receive them with the prompt, and ComfyUI does when the template has fields for them. The other generators draw as before and tell that the references were left out.
+- Under the ComfyUI generator you choose a template: the built-in graph or one from the library. A template sets its own sampler, VAE and LoRA, so that group is hidden with it.
+- A ComfyUI error is shown as a short sentence: which node stopped, which file is missing and which folder it belongs to. The full log stays in the details of the error and can be copied. A model without a text encoder gets its own message that suggests choosing a CLIP.
+
+### Editor
+
+- The editor keeps up to 12 pictures open. A strip to the left of the canvas shows each one: a thumbnail of its current look, the file name, a dot on a picture with steps that were not exported, and a close button. Each picture has its own steps, undo history, selected step and brush, and switching keeps them. Opening a file that is already in the strip switches to it.
+- The question about changes that were not exported is asked when a picture is closed in the strip. In a full strip the place is freed by the picture without such steps that was left longest. When every picture has steps that were not exported, the editor asks which one to close.
+- Ctrl+Tab and Ctrl+Shift+Tab, and also Ctrl+PageDown and Ctrl+PageUp, show the next and the previous picture of the strip.
+- A new AI video step makes a clip from the finished picture or from the text alone. The step is always the last one and runs once the picture is saved: on export, in recipes and in a batch. The clip goes to the history of the studio.
+- AI edit and AI detail steps have references and a choice of a ComfyUI template.
+- In the sampler group, beside the VAE, you can choose a separate text encoder (CLIP) and its family. An empty field takes the CLIP of the checkpoint, as before.
+
+### Models and AI
+
+- A library of ComfyUI templates. You add a file saved with Workflow → Export (API). PixelIt finds the prompt, the negative prompt, the picture, the references, the size, the seed, the steps, the CFG, the model, the length and the frame rate in it and shows what it found for you to confirm. Before a run the file names of the template are checked against the server. The earlier setting with a path to a workflow still works and is listed as a template from a file.
+- A new generator, Ideogram 4.6: a cloud service used with your key. It takes references and edits by a mask.
+- The Model kits section installs model files and the ComfyUI templates for them with one button: Ideogram 4.6 for local generation and editing (ComfyUI 0.48 or newer is needed) and Wan 2.2 (5B) for video from a text and from a picture. A kit whose files the author gives after you accept the terms leads to the model page.
+- The model search and the model folders now include text encoders (CLIP), diffusion models and CLIP Vision.
+
 ## [0.0.6] - 2026-12-02
 
 ### Editor

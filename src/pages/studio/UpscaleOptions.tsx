@@ -156,7 +156,9 @@ export function tellUpscale(
       | "studio.noticeNeedsGenerator"
       | "studio.noticeNoPrompt"
       | "studio.noticeRefineFailed"
-      | "studio.noticeUpscaleFailed",
+      | "studio.noticeUpscaleFailed"
+      | "studio.noticeReferencesSkipped"
+      | "studio.noticeReferencesRefused",
   ) => string,
   notify: (text: string) => void,
 ) {
@@ -175,6 +177,12 @@ export function tellUpscale(
       return;
     case "upscaleFailed":
       notify(t("studio.noticeUpscaleFailed"));
+      return;
+    case "referencesSkipped":
+      notify(t("studio.noticeReferencesSkipped"));
+      return;
+    case "referencesRefused":
+      notify(t("studio.noticeReferencesRefused"));
       return;
     default: {
       const unreachable: never = code;

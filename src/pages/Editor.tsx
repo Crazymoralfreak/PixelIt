@@ -1,6 +1,7 @@
 // The editor: a picture, a stack of steps that never touches the file, and
 // the export. Steps shaped by hand (crop, annotations, masks) are drawn over
-// the picture as it is before that step.
+// the picture as it is before that step. Several pictures stay open at once:
+// a strip beside the canvas switches between them, each with its own steps.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, toAppError } from "../api";
@@ -40,6 +41,7 @@ import {
   Button,
   Checkbox,
   ColorInput,
+  cx,
   EmptyState,
   Field,
   Modal,
@@ -57,6 +59,40 @@ const RENDER_DELAY_MS = 120;
 /** Changes closer than this make one undo step, so a slider drag is undone at once. */
 const UNDO_MERGE_MS = 600;
 const COMPARED: readonly ImageFormat[] = ["jpeg", "webp", "avif", "jxl", "png"];
+/** Most pictures the editor keeps open at once. */
+const MAX_OPEN = 12;
+
+/** A picture the editor keeps open, with everything that was done to it. */
+interface OpenPicture {
+  /** The session of the core; it lives until the picture is closed. */
+  session: EditorInfo;
+  history: Step[][];
+  cursor: number;
+  selected: string | null;
+  painting: string | null;
+  /** Whether there are steps that were not exported. */
+  dirty: boolean;
+  render: RenderInfo | null;
+  /** Whether the user agreed to send this picture to an outside service. */
+  cloudAgreed: boolean;
+  /** When the picture was last on the screen; the one left longest gives way to a new picture. */
+  shown: number;
+}
+
+/** A picture that was just opened: no steps yet. */
+function freshPicture(session: EditorInfo): OpenPicture {
+  return {
+    session,
+    history: [[]],
+    cursor: 0,
+    selected: null,
+    painting: null,
+    dirty: false,
+    render: null,
+    cloudAgreed: false,
+    shown: Date.now(),
+  };
+}
 const SHAPES: readonly ShapeKind[] = [
   "arrow",
   "line",
@@ -383,6 +419,7 @@ export default function EditorPage({ active }: { active: boolean }) {
     settings,
     editorPath,
     openInEditor,
+    leaveEditor,
     recipes,
     refreshRecipes,
     confirm,
@@ -415,14 +452,23 @@ export default function EditorPage({ active }: { active: boolean }) {
   const [comparison, setComparison] = useState<{ rows: Comparison[] | null } | null>(null);
   const [stage, setStage] = useState({ width: 0, height: 0 });
   const [dirty, setDirty] = useState(false);
+  /** The open pictures that are not on the screen now. */
+  const [parked, setParked] = useState<OpenPicture[]>([]);
+  /** The path that waits for a place in a full strip, while the user chooses a picture to close. */
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   const steps = history[cursor];
   const stageRef = useRef<HTMLDivElement | null>(null);
   const lastCommit = useRef(0);
   const cloudAgreed = useRef(false);
   const renderCount = useRef(0);
-  const sessionRef = useRef<EditorInfo | null>(null);
-  sessionRef.current = session;
+  const parkedRef = useRef(parked);
+  parkedRef.current = parked;
+  /** The picture on the screen as it would be put aside at this moment. */
+  const live = useRef<OpenPicture | null>(null);
+  live.current = session
+    ? { session, history, cursor, selected, painting, dirty, render, cloudAgreed: cloudAgreed.current, shown: Date.now() }
+    : null;
 
   const commit = useCallback(
     (next: Step[]) => {
@@ -455,69 +501,152 @@ export default function EditorPage({ active }: { active: boolean }) {
     setEstimate(null);
   }, [history.length]);
 
-  const load = useCallback(
-    async (path: string) => {
+  /** Puts a picture on the screen with the steps it was left with; `null` empties the editor. */
+  const show = useCallback((picture: OpenPicture | null) => {
+    cloudAgreed.current = picture?.cloudAgreed ?? false;
+    lastCommit.current = 0;
+    // A render still on its way belongs to the picture that was here.
+    renderCount.current += 1;
+    setRendering(false);
+    setSession(picture?.session ?? null);
+    setHistory(picture?.history ?? [[]]);
+    setCursor(picture?.cursor ?? 0);
+    setSelected(picture?.selected ?? null);
+    setPainting(picture?.painting ?? null);
+    setDirty(picture?.dirty ?? false);
+    setRender(picture?.render ?? null);
+    setRenderError(null);
+    setEstimate(null);
+    setActual(false);
+  }, []);
+
+  /** The address of the app goes back to the picture on the screen, or to none. */
+  const stay = useCallback(() => {
+    const current = live.current;
+    if (current) {
+      openInEditor(current.session.path);
+    } else {
+      leaveEditor();
+    }
+  }, [leaveEditor, openInEditor]);
+
+  /**
+   * Shows the picture of a path. One that is open already comes back with its
+   * steps; a new one joins the strip, and the picture on the screen is put
+   * aside as it is. `drop` is the picture the user chose to close for it.
+   */
+  const open = useCallback(
+    async (path: string, drop?: number) => {
+      const known = parkedRef.current.find((item) => item.session.path === path);
+      if (known) {
+        const current = live.current;
+        setParked((list) => [...list.filter((item) => item.session.id !== known.session.id), ...(current ? [current] : [])]);
+        show(known);
+        return;
+      }
+      // The strip is full: the picture left longest gives way. When every
+      // picture has steps that were not exported, the user chooses the one to close.
+      let gone = drop;
+      if (gone === undefined && parkedRef.current.length + (live.current ? 1 : 0) >= MAX_OPEN) {
+        const oldest = [...parkedRef.current].sort((a, b) => a.shown - b.shown);
+        gone = oldest.find((item) => !item.dirty)?.session.id;
+        if (gone === undefined) {
+          setWaiting(path);
+          return;
+        }
+      }
       setLoading(true);
       try {
         const opened = await api.editorOpen(path, PREVIEW_SIDE);
-        const previous = sessionRef.current;
-        if (previous) {
-          void api.editorClose(previous.id);
+        const current = live.current;
+        if (gone !== undefined) {
+          void api.editorClose(gone);
         }
-        cloudAgreed.current = false;
-        setSession(opened);
-        setHistory([[]]);
-        setCursor(0);
-        setSelected(null);
-        setPainting(null);
-        setRenderError(null);
-        setRender(null);
-        setEstimate(null);
-        setDirty(false);
-        setActual(false);
+        setParked((list) => [
+          ...list.filter((item) => item.session.id !== gone),
+          ...(current && current.session.id !== gone ? [current] : []),
+        ]);
+        show(freshPicture(opened));
       } catch (error) {
         showError(error);
         // The editor stays with the picture it had.
-        const previous = sessionRef.current;
-        if (previous) {
-          openInEditor(previous.path);
-        }
+        stay();
       } finally {
         setLoading(false);
       }
     },
-    [openInEditor, showError],
+    [show, showError, stay],
   );
 
   useEffect(() => {
-    const current = sessionRef.current;
-    if (!editorPath || editorPath === current?.path) {
+    if (!editorPath || editorPath === live.current?.session.path) {
       return;
     }
-    void (async () => {
-      if (current && dirty) {
+    void open(editorPath);
+    // Only a new path opens a picture; the other values are read as they are then.
+  }, [editorPath]);
+
+  /** Closes one picture of the strip. Steps that were not exported are asked about first. */
+  const closePicture = useCallback(
+    async (id: number) => {
+      const active = live.current?.session.id === id;
+      const picture = active ? live.current : parkedRef.current.find((item) => item.session.id === id);
+      if (!picture) {
+        return;
+      }
+      if (picture.dirty) {
         const agreed = await confirm({
           title: t("editor.discardTitle"),
-          text: t("editor.discardText", { name: fileName(current.path) }),
+          text: t("editor.discardText", { name: fileName(picture.session.path) }),
           confirmLabel: t("editor.discard"),
           danger: true,
         });
         if (!agreed) {
-          openInEditor(current.path);
           return;
         }
       }
-      await load(editorPath);
-    })();
-    // Only a new path opens a picture; the other values are read as they are then.
-  }, [editorPath]);
+      void api.editorClose(id);
+      if (live.current?.session.id !== id) {
+        setParked((list) => list.filter((item) => item.session.id !== id));
+        return;
+      }
+      // The neighbour in the strip takes the place: the next one, or the last one left.
+      const rest = [...parkedRef.current].sort((a, b) => a.session.id - b.session.id);
+      const next = rest.find((item) => item.session.id > id) ?? rest[rest.length - 1];
+      if (next) {
+        setParked((list) => list.filter((item) => item.session.id !== next.session.id));
+        show(next);
+        openInEditor(next.session.path);
+      } else {
+        show(null);
+        leaveEditor();
+      }
+    },
+    [confirm, leaveEditor, openInEditor, show, t],
+  );
 
-  // The session of the core lives as long as this page.
+  /** Moves to the next or the previous picture of the strip, around its ends. */
+  const stepPicture = useCallback(
+    (shift: 1 | -1) => {
+      const current = live.current;
+      if (!current || parkedRef.current.length === 0) {
+        return;
+      }
+      const order = [...parkedRef.current, current].sort((a, b) => a.session.id - b.session.id);
+      const index = order.findIndex((item) => item.session.id === current.session.id);
+      const target = order[(index + shift + order.length) % order.length];
+      if (target) {
+        openInEditor(target.session.path);
+      }
+    },
+    [openInEditor],
+  );
+
+  // The sessions of the core live as long as this page.
   useEffect(
     () => () => {
-      const current = sessionRef.current;
-      if (current) {
-        void api.editorClose(current.id);
+      for (const picture of [...parkedRef.current, ...(live.current ? [live.current] : [])]) {
+        void api.editorClose(picture.session.id);
       }
     },
     [],
@@ -667,7 +796,12 @@ export default function EditorPage({ active }: { active: boolean }) {
         if (item?.error) {
           showError(item.error);
         } else if (item?.outcome) {
-          setDirty(false);
+          // The export may end after another picture took the screen.
+          if (live.current?.session.id === session.id) {
+            setDirty(false);
+          } else {
+            setParked((list) => list.map((known) => (known.session.id === session.id ? { ...known, dirty: false } : known)));
+          }
           notify(
             item.outcome.status === "skipped"
               ? t("editor.exportSkipped")
@@ -793,7 +927,11 @@ export default function EditorPage({ active }: { active: boolean }) {
       if (document.querySelector(".modal-backdrop")) {
         return;
       }
-      if (hasMod(event) && event.code === "KeyO") {
+      if (event.ctrlKey && (event.code === "Tab" || event.code === "PageDown" || event.code === "PageUp")) {
+        // Control on every system, as tabs are switched everywhere.
+        event.preventDefault();
+        stepPicture(event.code === "PageUp" || (event.code === "Tab" && event.shiftKey) ? -1 : 1);
+      } else if (hasMod(event) && event.code === "KeyO") {
         event.preventDefault();
         void chooseFile();
       } else if (hasMod(event) && event.code === "KeyS") {
@@ -842,7 +980,7 @@ export default function EditorPage({ active }: { active: boolean }) {
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
     };
-  }, [active, chooseFile, commit, exportWith, output, painting, redo, saveAs, selected, steps, undo]);
+  }, [active, chooseFile, commit, exportWith, output, painting, redo, saveAs, selected, stepPicture, steps, undo]);
 
   if (!session) {
     return (
@@ -873,6 +1011,9 @@ export default function EditorPage({ active }: { active: boolean }) {
   const failureText = failure ? errorText(failure) : "";
   const failedKind = failure?.params?.step;
   const failedStep = failedKind ? td(`ops.${failedKind}`) : "";
+  // The strip keeps the order the pictures were opened in: the sessions are numbered that way.
+  const opened = [...parked, ...(live.current ? [live.current] : [])].sort((a, b) => a.session.id - b.session.id);
+  const switchKeys = t("editor.tray.keys", { next: "Ctrl+Tab", previous: "Ctrl+Shift+Tab" });
 
   return (
     <PageFrame
@@ -918,6 +1059,55 @@ export default function EditorPage({ active }: { active: boolean }) {
       }
     >
       <div className="editor">
+        <div className="editor-tray" role="tablist" aria-orientation="vertical" aria-label={t("editor.tray.label")}>
+          {opened.map((picture) => {
+            const shown = picture.session.id === session.id;
+            const name = fileName(picture.session.path);
+            return (
+              <div key={picture.session.id} className={cx("editor-tray-item", shown && "editor-tray-item-active")}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shown}
+                  className="editor-tray-pick"
+                  title={opened.length > 1 ? `${picture.session.path}\n${switchKeys}` : picture.session.path}
+                  onClick={() => openInEditor(picture.session.path)}
+                >
+                  <img
+                    src={
+                      picture.render
+                        ? editorRenderUrl(picture.session.id, picture.render.version)
+                        : editorBaseUrl(picture.session.id)
+                    }
+                    alt=""
+                    draggable={false}
+                  />
+                  <span className="editor-tray-name">{name}</span>
+                </button>
+                {picture.dirty ? <span className="editor-tray-dot" role="img" aria-label={t("editor.tray.unsaved")} title={t("editor.tray.unsaved")} /> : null}
+                <button
+                  type="button"
+                  className="editor-tray-close"
+                  aria-label={t("editor.tray.close", { name })}
+                  title={t("editor.tray.close", { name })}
+                  onClick={() => void closePicture(picture.session.id)}
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className="editor-tray-add"
+            aria-label={t("editor.open")}
+            title={`${t("editor.open")} · ${keyLabel("Mod+O")}`}
+            disabled={loading}
+            onClick={() => void chooseFile()}
+          >
+            +
+          </button>
+        </div>
         <div className="editor-view">
           <div className="editor-stage" ref={stageRef}>
             <div
@@ -1081,6 +1271,52 @@ export default function EditorPage({ active }: { active: boolean }) {
           </div>
         </aside>
       </div>
+      {waiting !== null ? (
+        <Modal
+          title={t("editor.tray.fullTitle", { count: MAX_OPEN })}
+          onClose={() => {
+            setWaiting(null);
+            stay();
+          }}
+          footer={
+            <Button
+              onClick={() => {
+                setWaiting(null);
+                stay();
+              }}
+            >
+              {t("common.cancel")}
+            </Button>
+          }
+        >
+          <div className="modal-text">{t("editor.tray.fullText")}</div>
+          <div className="editor-tray-choice">
+            {opened.map((picture) => (
+              <button
+                key={picture.session.id}
+                type="button"
+                className="editor-tray-pick"
+                title={picture.session.path}
+                onClick={() => {
+                  setWaiting(null);
+                  void open(waiting, picture.session.id);
+                }}
+              >
+                <img
+                  src={
+                    picture.render
+                      ? editorRenderUrl(picture.session.id, picture.render.version)
+                      : editorBaseUrl(picture.session.id)
+                  }
+                  alt=""
+                  draggable={false}
+                />
+                <span className="editor-tray-name">{fileName(picture.session.path)}</span>
+              </button>
+            ))}
+          </div>
+        </Modal>
+      ) : null}
       {comparison ? (
         <CompareDialog
           rows={comparison.rows}

@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useApp } from "../app/context";
 import { useT } from "../i18n";
 import { copyText } from "../lib/clipboard";
+import { errorCopy } from "../lib/errors";
 import { formatBytes, formatDuration } from "../lib/format";
 import type { JobInfo } from "../types";
 import { Button, EmptyState, IconButton, Modal, Progress, Tag } from "../ui";
@@ -58,7 +59,9 @@ export function JobRow({ job }: { job: JobInfo }) {
           <IconButton
             label={t("common.copy")}
             onClick={() => {
-              void copyText(detail).then((copied) => copied && notify(t("common.copied")));
+              // The line shows the short text; the copy has the whole answer of the server under it.
+              const copy = job.error ? errorCopy(detail, job.error) : detail;
+              void copyText(copy).then((copied) => copied && notify(t("common.copied")));
             }}
           >
             <CopyIcon />

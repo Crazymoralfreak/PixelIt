@@ -1,0 +1,184 @@
+// A large view of one clip, with the request that made it and the things
+// that can be done with it: a part of it, a frame of it, another clip.
+
+import { useEffect, useRef, useState } from "react";
+import { api } from "../../api";
+import { useApp } from "../../app/context";
+import { useT } from "../../i18n";
+import { fileName } from "../../lib/format";
+import { isMac } from "../../lib/platform";
+import { clipTime } from "../../lib/video";
+import type { GeneratedRecord } from "../../types";
+import { Button, Field, Modal, NumberInput } from "../../ui";
+import { ClipPlayer, type ClipHandle } from "./ClipPlayer";
+import { useClipActions } from "./clips";
+import type { PictureItem } from "./PictureDialog";
+
+export function ClipDialog({
+  items,
+  index,
+  onIndex,
+  onClose,
+  onRepeat,
+  onVariants,
+  onEdit,
+  onCopy,
+  onDelete,
+  onFavorite,
+  onTrimmed,
+}: {
+  items: PictureItem[];
+  index: number;
+  onIndex: (index: number) => void;
+  onClose: () => void;
+  onRepeat: (record: GeneratedRecord) => void;
+  onVariants: (record: GeneratedRecord) => void;
+  /** Opens the clip as the one to change. */
+  onEdit: (file: string) => void;
+  onCopy: (text: string) => void;
+  onDelete: (files: string[]) => void;
+  onFavorite: (file: string, on: boolean) => void;
+  /** A part was cut out and kept as a clip of its own. */
+  onTrimmed?: (record: GeneratedRecord) => void;
+}) {
+  const { t, td } = useT();
+  const { notify, showError } = useApp();
+  const { reveal, saveAs, frameToEditor } = useClipActions();
+  const player = useRef<ClipHandle>(null);
+  const [start, setStart] = useState(0);
+  const [end, setEnd] = useState(0);
+  const [cutting, setCutting] = useState(false);
+  const item = items[index];
+  const file = item?.picture.file ?? "";
+
+  // Another clip starts with the whole of it chosen.
+  useEffect(() => {
+    setStart(0);
+    setEnd(0);
+  }, [file]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      // The arrows move the player while it is in use.
+      if (event.target instanceof HTMLVideoElement || event.target instanceof HTMLInputElement) {
+        return;
+      }
+      if (event.key === "ArrowLeft") {
+        onIndex((index + items.length - 1) % items.length);
+      } else if (event.key === "ArrowRight") {
+        onIndex((index + 1) % items.length);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [index, items.length, onIndex]);
+
+  if (!item) {
+    return null;
+  }
+  const { record, picture } = item;
+  const prompt = record.prompt || record.finalPrompt;
+  const task = record.task ?? "";
+  const about = [
+    td(`studio.kind.${record.kind}`),
+    record.service === "trim" ? t("studio.video.part") : task === "" ? "" : td(`studio.video.task.${task}`),
+    record.model,
+    record.duration ? t("studio.video.seconds", { count: record.duration }) : "",
+    picture.width > 0 ? `${picture.width}×${picture.height}` : "",
+  ]
+    .filter((part) => part !== "")
+    .join(" · ");
+
+  const round = (seconds: number) => Math.round(seconds * 10) / 10;
+  const whole = start === 0 && end === 0;
+  const empty = end !== 0 && end <= start;
+  const until = end === 0 ? t("studio.video.toEnd") : clipTime(end);
+
+  const cut = async () => {
+    setCutting(true);
+    try {
+      const made = await api.videoTrim(picture.file, Math.round(start * 1000), Math.round(end * 1000));
+      notify(t("studio.video.trimmed"));
+      onTrimmed?.(made);
+    } catch (error) {
+      showError(error);
+    } finally {
+      setCutting(false);
+    }
+  };
+
+  return (
+    <Modal title={fileName(picture.file)} onClose={onClose} full closeLabel={t("common.close")}>
+      <div className="studio-view">
+        <div className="clip-stage">
+          <ClipPlayer key={picture.file} ref={player} file={picture.file} fill />
+        </div>
+        <div className="studio-view-side">
+          <p>{prompt || t("studio.noPrompt")}</p>
+          <p className="tool-text">{about}</p>
+          <div className="studio-view-actions">
+            <Button small disabled={items.length < 2} onClick={() => onIndex((index + items.length - 1) % items.length)}>
+              {t("studio.previous")}
+            </Button>
+            <Button small disabled={items.length < 2} onClick={() => onIndex((index + 1) % items.length)}>
+              {t("studio.next")}
+            </Button>
+            <Button small onClick={() => onFavorite(picture.file, !picture.favorite)}>
+              {picture.favorite ? t("studio.unfavorite") : t("studio.favorite")}
+            </Button>
+            <Button small disabled={prompt === ""} onClick={() => onRepeat(record)}>
+              {t("studio.repeat")}
+            </Button>
+            <Button small disabled={prompt === ""} onClick={() => onVariants(record)}>
+              {t("studio.more")}
+            </Button>
+            <Button small onClick={() => onEdit(picture.file)}>
+              {t("studio.editThis")}
+            </Button>
+            <Button small onClick={() => void frameToEditor(picture.file, player.current)}>
+              {t("studio.video.frame")}
+            </Button>
+            <Button small onClick={() => reveal(picture.file)}>
+              {isMac() ? t("common.revealMac") : t("common.reveal")}
+            </Button>
+            <Button small onClick={() => void saveAs(picture.file)}>
+              {t("studio.video.saveAs")}
+            </Button>
+            <Button small disabled={prompt === ""} onClick={() => onCopy(prompt)}>
+              {t("studio.copyPrompt")}
+            </Button>
+            <Button small onClick={() => onDelete([picture.file])}>
+              {t("studio.delete")}
+            </Button>
+          </div>
+          <Field label={t("studio.video.trimStart")}>
+            <NumberInput value={start} onChange={(value) => setStart(round(value))} min={0} step={0.1} suffix={t("studio.video.secondsUnit")} wide />
+            <Button small onClick={() => setStart(round(player.current?.time() ?? 0))}>
+              {t("studio.video.fromPlayer")}
+            </Button>
+          </Field>
+          <Field
+            label={t("studio.video.trimEnd")}
+            hint={end === 0 ? t("studio.video.trimToEnd") : undefined}
+            error={empty ? t("studio.video.trimEmpty") : undefined}
+          >
+            <NumberInput value={end} onChange={(value) => setEnd(round(value))} min={0} step={0.1} suffix={t("studio.video.secondsUnit")} wide />
+            <Button small onClick={() => setEnd(round(player.current?.time() ?? 0))}>
+              {t("studio.video.fromPlayer")}
+            </Button>
+          </Field>
+          <div className="studio-view-actions">
+            <Button small variant="primary" disabled={cutting || whole || empty} onClick={() => void cut()}>
+              {cutting
+                ? t("common.working")
+                : whole
+                  ? t("studio.video.trim")
+                  : t("studio.video.trimRange", { from: clipTime(start), to: until })}
+            </Button>
+          </div>
+          <p className="tool-text">{t("studio.video.trimHint")}</p>
+        </div>
+      </div>
+    </Modal>
+  );
+}

@@ -1,5 +1,5 @@
-// Every picture the studio has kept, newest first: grouped by the request,
-// as a plain grid, or as a list with the request beside each picture.
+// Every picture and clip the studio has kept, newest first: grouped by the
+// request, as a plain grid, or as a list with the request beside each one.
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
@@ -9,8 +9,11 @@ import { useApp } from "../../app/context";
 import { useT } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
 import { hasMod, isMac } from "../../lib/platform";
+import { isClip } from "../../lib/video";
 import type { GeneratedPicture, GeneratedRecord, HistoryView, Style } from "../../types";
 import { Button, Checkbox, EmptyState, Field, Segmented, TextInput } from "../../ui";
+import { ClipDialog } from "./ClipDialog";
+import { ClipPlayer } from "./ClipPlayer";
 import { PictureDialog, type PictureItem } from "./PictureDialog";
 import { useUpscale } from "./upscale";
 
@@ -198,18 +201,29 @@ export function History({
     <Checkbox checked={picked.includes(picture.file)} onChange={() => toggle(picture.file, addKeys())} label="" />
   );
 
+  /** The picture of a tile or a row: a thumbnail, or the first frame of a clip. */
+  const face = (picture: GeneratedPicture, index: number, side: number) =>
+    isClip(picture.file) ? (
+      <ClipPlayer file={picture.file} tile onClick={(event) => toggle(picture.file, event)} onDoubleClick={() => setOpen(index)} />
+    ) : (
+      <img
+        src={thumbUrl({ path: picture.file, modified: 0 }, side)}
+        alt=""
+        draggable={false}
+        onClick={(event) => toggle(picture.file, event)}
+        onDoubleClick={() => setOpen(index)}
+      />
+    );
+
+  /** Clips stay out of the batch: it works on pictures. */
+  const pickedPictures = picked.filter((file) => !isClip(file));
+
   /** A picture with its buttons; `record` adds the button that copies the request. */
   const tile = (picture: GeneratedPicture, record?: GeneratedRecord) => {
     const index = flat.findIndex((item) => item.picture.file === picture.file);
     return (
       <div key={picture.file} className="gallery-item" title={record ? promptOf(record) : undefined}>
-        <img
-          src={thumbUrl({ path: picture.file, modified: 0 }, TILE)}
-          alt=""
-          draggable={false}
-          onClick={(event) => toggle(picture.file, event)}
-          onDoubleClick={() => setOpen(index)}
-        />
+        {face(picture, index, TILE)}
         <div className="gallery-actions">
           {check(picture)}
           {favoriteButton(picture)}
@@ -245,13 +259,7 @@ export function History({
             {flat.map((item, index) => (
               <div key={item.picture.file} className="studio-row">
                 {check(item.picture)}
-                <img
-                  src={thumbUrl({ path: item.picture.file, modified: 0 }, ROW)}
-                  alt=""
-                  draggable={false}
-                  onClick={(event) => toggle(item.picture.file, event)}
-                  onDoubleClick={() => setOpen(index)}
-                />
+                {face(item.picture, index, ROW)}
                 <div className="studio-row-text">
                   <strong title={promptOf(item.record)}>{promptOf(item.record) || t("studio.noPrompt")}</strong>
                   <span>
@@ -295,9 +303,10 @@ export function History({
           </Button>
           <Button
             small
+            disabled={pickedPictures.length === 0}
             onClick={() => {
-              addToQueue(picked);
-              notify(t("viewer.addedToBatch", { count: picked.length }));
+              addToQueue(pickedPictures);
+              notify(t("viewer.addedToBatch", { count: pickedPictures.length }));
             }}
           >
             {t("viewer.toBatch")}
@@ -308,7 +317,21 @@ export function History({
         </div>
       ) : null}
       {shown.length === 0 ? <EmptyState title={t("studio.historyEmptyTitle")} text={t("studio.historyEmptyText")} /> : body()}
-      {open !== null ? (
+      {open !== null && flat[open] && isClip(flat[open].picture.file) ? (
+        <ClipDialog
+          items={flat}
+          index={open}
+          onIndex={setOpen}
+          onClose={() => setOpen(null)}
+          onRepeat={onRepeat}
+          onVariants={onVariants}
+          onEdit={onEdit}
+          onCopy={copy}
+          onDelete={(files) => void remove(files)}
+          onFavorite={(file, on) => void favorite(file, on)}
+          onTrimmed={showNewest}
+        />
+      ) : open !== null ? (
         <PictureDialog
           items={flat}
           index={open}

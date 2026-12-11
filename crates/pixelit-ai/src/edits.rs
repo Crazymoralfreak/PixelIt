@@ -25,16 +25,18 @@ impl Redraw<'_> {
     fn text(self) -> String {
         match self {
             Self::Edit(spec) => format!(
-                "edit\n{}\n{}\n{}\n{}\n{}\n{}",
+                "edit\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
                 spec.prompt.trim(),
                 spec.strength,
                 spec.variant,
                 serde_json::to_string(&spec.strokes).unwrap_or_default(),
                 spec.provider,
                 spec.model,
+                spec.template.trim(),
+                spec.references.join("|"),
             ),
             Self::Detail(spec) => format!(
-                "detail\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+                "detail\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
                 spec.prompt.trim(),
                 spec.strength,
                 spec.variant,
@@ -48,6 +50,8 @@ impl Redraw<'_> {
                 spec.upscaler.trim(),
                 spec.enlarge_factor(),
                 spec.refine,
+                spec.template.trim(),
+                spec.references.join("|"),
             ),
         }
     }
@@ -182,6 +186,12 @@ mod tests {
         });
         assert!(!first.matches(&print(&image, &area)));
         assert!(first.matches(&print(&image, &edit(" a hat "))));
+        let mut shown = edit("a hat");
+        shown.references.push(String::from("C:/pictures/hat.png"));
+        assert!(!first.matches(&print(&image, &shown)));
+        let mut flow = edit("a hat");
+        flow.template = String::from("my-flow");
+        assert!(!first.matches(&print(&image, &flow)));
     }
 
     #[test]

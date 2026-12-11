@@ -8,4 +8,8 @@ export type StudioHandoff =
   | { token: number; kind: "edit"; path: string }
   | { token: number; kind: "similar"; record: GeneratedRecord; path: string }
   | { token: number; kind: "variants"; record: GeneratedRecord }
-  | { token: number; kind: "drop"; path: string };
+  | { token: number; kind: "drop"; path: string }
+  /** A clip to make again: the video form takes its request, and `run` starts it. */
+  | { token: number; kind: "video"; record: GeneratedRecord; run: boolean }
+  /** A clip to change. */
+  | { token: number; kind: "clip"; path: string };

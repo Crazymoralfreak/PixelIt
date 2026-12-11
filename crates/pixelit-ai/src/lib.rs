@@ -9,6 +9,7 @@ pub mod apps;
 pub mod browse;
 pub mod catalog;
 pub mod checkpoints;
+mod comfy_errors;
 pub mod config;
 pub mod discover;
 mod edits;
@@ -16,7 +17,9 @@ pub mod faces;
 pub mod generate;
 pub mod hardware;
 pub mod history;
+pub mod ideogram;
 pub mod install;
+pub mod kits;
 pub mod llm;
 pub mod net;
 pub mod onnx;
@@ -25,18 +28,22 @@ pub mod parameters;
 pub mod progress;
 pub mod secrets;
 pub mod styles;
+pub mod templates;
 mod translate;
 pub mod upscale;
+pub mod video;
 pub mod vision;
 pub mod web;
 pub mod worker;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
 use serde::Serialize;
 
-use pixelit_core::pipeline::{AiBackend, AiDetail, AiEdit, Mask, Op, ResizeFilter, Step};
+use pixelit_core::pipeline::{
+    AiBackend, AiDetail, AiEdit, AiVideo, Mask, Op, ResizeFilter, Step, VideoFrom,
+};
 use pixelit_core::{ops, CancelToken, Error, Image, Result};
 use pixelit_engine::Paths;
 
@@ -60,6 +67,7 @@ pub use crate::net::Net;
 pub use crate::onnx::{Device, Onnx};
 pub use crate::outpaint::Expand;
 pub use crate::styles::Style;
+pub use crate::video::{VideoRequest, VideoSource, VideoTask};
 pub use crate::vision::VisionTask;
 pub use crate::web::{WebImage, WebSource};
 
@@ -274,6 +282,11 @@ impl Ai {
                     && !settings.generation.sdcpp_model.is_empty()
             }
             GenerationProvider::Cloud => settings.allow_cloud && settings.generation.cloud.is_set(),
+            GenerationProvider::Ideogram => {
+                settings.allow_cloud
+                    && net::host_of(ideogram::base(&settings))
+                        .is_some_and(|host| secrets::has(&host))
+            }
         };
         Capabilities {
             runtime,
@@ -429,8 +442,75 @@ impl Ai {
                 | Op::Annotate(_)
                 | Op::RemoveBackground(_)
                 | Op::Upscale(_)
-                | Op::RestoreFaces(_) => false,
+                | Op::RestoreFaces(_)
+                // A clip is asked about on its own, see `clips_leave_computer`.
+                | Op::AiVideo(_) => false,
             })
+    }
+
+    /// The request a clip step stands for. The picture comes from the run.
+    fn clip_request(&self, spec: &AiVideo) -> Result<VideoRequest> {
+        let settings = self.settings();
+        let task = match spec.task {
+            VideoFrom::Image => VideoTask::Image,
+            VideoFrom::Text => VideoTask::Text,
+        };
+        let source = video::pick(&video::options(&self.paths, &settings), task, &spec.source)?;
+        Ok(VideoRequest {
+            task,
+            source,
+            prompt: spec.prompt.trim().to_owned(),
+            duration: spec.duration,
+            aspect: spec.aspect.trim().to_owned(),
+            resolution: spec.resolution.trim().to_owned(),
+            template: spec.template.trim().to_owned(),
+            ..VideoRequest::default()
+        })
+    }
+
+    /// Whether a clip step of a real run would send its picture or its
+    /// prompt off this computer. A step with nowhere to go sends nothing.
+    pub fn clips_leave_computer(&self, steps: &[Step]) -> bool {
+        let settings = self.settings();
+        steps
+            .iter()
+            .filter(|step| step.enabled)
+            .filter_map(|step| step.op.clip())
+            .filter_map(|spec| self.clip_request(spec).ok())
+            .any(|request| video::leaves(&settings, request.source))
+    }
+
+    /// The video sources with the tasks each one has.
+    pub fn video_options(&self) -> Vec<video::SourceChoice> {
+        video::options(&self.paths, &self.settings())
+    }
+
+    /// Whether a clip from this source is made off this computer.
+    pub fn video_leaves_computer(&self, source: VideoSource) -> bool {
+        video::leaves(&self.settings(), source)
+    }
+
+    /// Makes a clip, keeps it with the generated files and writes it into
+    /// the history. `picture` stands for the file of the request when a
+    /// step brings the picture itself; `origin` is the file it came from.
+    pub fn video(
+        &self,
+        request: &VideoRequest,
+        picture: Option<&Image>,
+        origin: &str,
+        cancel: &CancelToken,
+        progress: &video::Progress<'_>,
+    ) -> Result<Record> {
+        let made = video::make(
+            &self.net,
+            &self.paths,
+            &self.settings(),
+            request,
+            picture,
+            cancel,
+            progress,
+        )?;
+        video::remember(&self.paths, request, &made, origin)
     }
 
     /// Asks the vision model about a picture.
@@ -547,7 +627,8 @@ impl Ai {
                 | Op::Annotate(_)
                 | Op::RemoveBackground(_)
                 | Op::Upscale(_)
-                | Op::RestoreFaces(_) => false,
+                | Op::RestoreFaces(_)
+                | Op::AiVideo(_) => false,
             })
     }
 
@@ -637,6 +718,8 @@ fn request_of(step: Redraw<'_>) -> GenerateRequest {
             seed: Some(u64::from(spec.variant)),
             provider: GenerationProvider::parse(&spec.provider),
             model: spec.model.clone(),
+            template: spec.template.trim().to_owned(),
+            references: spec.references.clone(),
             ..GenerateRequest::default()
         },
         Redraw::Detail(spec) => GenerateRequest {
@@ -657,6 +740,8 @@ fn request_of(step: Redraw<'_>) -> GenerateRequest {
             seed: Some(u64::from(spec.variant)),
             provider: GenerationProvider::parse(&spec.provider),
             model: spec.model.clone(),
+            template: spec.template.trim().to_owned(),
+            references: spec.references.clone(),
             ..GenerateRequest::default()
         },
     }
@@ -816,6 +901,20 @@ impl AiBackend for Ai {
             return self.redrawn(image, mask, Redraw::Detail(spec), preview, cancel);
         }
         self.detail_scaled(image, mask, spec, preview, cancel)
+    }
+
+    fn video(
+        &self,
+        image: &Image,
+        source: &Path,
+        spec: &AiVideo,
+        cancel: &CancelToken,
+    ) -> Result<()> {
+        let request = self.clip_request(spec)?;
+        let picture = (request.task == VideoTask::Image).then_some(image);
+        let origin = source.display().to_string();
+        Ai::video(self, &request, picture, &origin, cancel, &video::quiet)?;
+        Ok(())
     }
 }
 

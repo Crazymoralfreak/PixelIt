@@ -6,6 +6,8 @@
 //! coordinates, watermark sizes) are stored as fractions or percentages, so the
 //! same pipeline gives the same picture on a small preview and on the full file.
 
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 
 use crate::cancel::CancelToken;
@@ -61,6 +63,10 @@ impl Step {
     }
 }
 
+// A detail step carries a whole request for the generator, so it is much
+// larger than the rest. A stack holds a handful of steps, and a box would
+// only add an indirection to every match.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Op {
@@ -78,6 +84,7 @@ pub enum Op {
     Inpaint(Inpaint),
     AiEdit(AiEdit),
     AiDetail(AiDetail),
+    AiVideo(AiVideo),
 }
 
 impl Op {
@@ -98,6 +105,7 @@ impl Op {
             Self::Inpaint(_) => "inpaint",
             Self::AiEdit(_) => "aiEdit",
             Self::AiDetail(_) => "aiDetail",
+            Self::AiVideo(_) => "aiVideo",
         }
     }
 
@@ -111,6 +119,7 @@ impl Op {
                 | Self::Inpaint(_)
                 | Self::AiEdit(_)
                 | Self::AiDetail(_)
+                | Self::AiVideo(_)
         )
     }
 
@@ -134,7 +143,18 @@ impl Op {
             | Self::Annotate(_)
             | Self::RemoveBackground(_)
             | Self::Upscale(_)
-            | Self::RestoreFaces(_) => false,
+            | Self::RestoreFaces(_)
+            // A clip is made by the video source of the step, after the
+            // picture is finished: the image generator is not asked.
+            | Self::AiVideo(_) => false,
+        }
+    }
+
+    /// The clip this operation asks for, when it asks for one.
+    pub fn clip(&self) -> Option<&AiVideo> {
+        match self {
+            Self::AiVideo(spec) if !spec.prompt.trim().is_empty() => Some(spec),
+            _ => None,
         }
     }
 }
@@ -620,6 +640,12 @@ pub struct Tuning {
     pub scheduler: String,
     /// Empty uses the VAE inside the checkpoint.
     pub vae: String,
+    /// A text encoder loaded apart from the checkpoint, as ComfyUI lists it.
+    /// Empty uses the one inside the checkpoint.
+    pub clip: String,
+    /// The family of that text encoder, as ComfyUI names it. Empty is the
+    /// usual one.
+    pub clip_type: String,
     pub loras: Vec<Lora>,
     pub embeddings: Vec<Embedding>,
 }
@@ -662,6 +688,13 @@ impl Tuning {
             sampler: self.sampler.trim().to_owned(),
             scheduler: self.scheduler.trim().to_owned(),
             vae: self.vae.trim().to_owned(),
+            clip: self.clip.trim().to_owned(),
+            // The kind says nothing without a file.
+            clip_type: if self.clip.trim().is_empty() {
+                String::new()
+            } else {
+                self.clip_type.trim().to_owned()
+            },
             loras,
             embeddings,
         }
@@ -681,11 +714,17 @@ pub struct AiEdit {
     pub strength: f32,
     /// Number of the attempt: another number asks for another result.
     pub variant: u32,
-    /// Generator to use: `comfy`, `forge`, `sdCpp` or `cloud`. Empty uses the
-    /// generator of the settings.
+    /// Generator to use: `comfy`, `forge`, `sdCpp`, `cloud` or `ideogram`.
+    /// Empty uses the generator of the settings.
     pub provider: String,
     /// Model of that generator. Empty uses the model of the settings.
     pub model: String,
+    /// ComfyUI template to run: the name of one in the library, `builtin`
+    /// for the graph built into PixelIt, or empty for the one of the settings.
+    pub template: String,
+    /// Files of pictures that show what the result should look like, at
+    /// most four. A generator that takes none draws without them.
+    pub references: Vec<String>,
 }
 
 impl Default for AiEdit {
@@ -697,6 +736,8 @@ impl Default for AiEdit {
             variant: 0,
             provider: String::new(),
             model: String::new(),
+            template: String::new(),
+            references: Vec::new(),
         }
     }
 }
@@ -718,11 +759,17 @@ pub struct AiDetail {
     pub strength: f32,
     /// Number of the attempt: another number asks for another result.
     pub variant: u32,
-    /// Generator to use: `comfy`, `forge`, `sdCpp` or `cloud`. Empty uses the
-    /// generator of the settings.
+    /// Generator to use: `comfy`, `forge`, `sdCpp`, `cloud` or `ideogram`.
+    /// Empty uses the generator of the settings.
     pub provider: String,
     /// Model of that generator. Empty uses the model of the settings.
     pub model: String,
+    /// ComfyUI template to run: the name of one in the library, `builtin`
+    /// for the graph built into PixelIt, or empty for the one of the settings.
+    pub template: String,
+    /// Files of pictures that show what the result should look like, at
+    /// most four. A generator that takes none draws without them.
+    pub references: Vec<String>,
     /// What the picture must not have. Empty uses the settings.
     pub negative: String,
     /// Sampling steps; `0` uses the settings.
@@ -769,6 +816,8 @@ impl Default for AiDetail {
             variant: 0,
             provider: String::new(),
             model: String::new(),
+            template: String::new(),
+            references: Vec::new(),
             negative: String::new(),
             steps: 0,
             cfg: 0.0,
@@ -776,6 +825,54 @@ impl Default for AiDetail {
             upscaler: String::new(),
             factor: 0,
             refine: false,
+        }
+    }
+}
+
+/// What a clip starts from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VideoFrom {
+    /// The picture the steps before have made is the first frame.
+    #[default]
+    Image,
+    /// The prompt alone; the picture is not sent anywhere.
+    Text,
+}
+
+/// A clip made by a video model once the picture is finished. The picture
+/// itself passes through unchanged, so the step works wherever it stands;
+/// the clip is kept with the pictures of the studio.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AiVideo {
+    pub task: VideoFrom,
+    /// What happens in the clip; an empty prompt makes no clip.
+    pub prompt: String,
+    /// Where the clip is made: `comfy`, `kling`, `luma` or `runway`. Empty
+    /// is the first of them that is ready for the task.
+    pub source: String,
+    /// ComfyUI template to run; empty is the first one for the task.
+    pub template: String,
+    /// Seconds; `0` leaves the length to the source.
+    pub duration: u32,
+    /// Width to height, as `16:9`. Empty leaves it to the source; a clip
+    /// from a picture of a cloud service keeps the shape of the picture.
+    pub aspect: String,
+    /// `720p`, `1080p` and the like, for a service that offers a choice.
+    pub resolution: String,
+}
+
+impl Default for AiVideo {
+    fn default() -> Self {
+        Self {
+            task: VideoFrom::Image,
+            prompt: String::new(),
+            source: String::new(),
+            template: String::new(),
+            duration: 0,
+            aspect: String::new(),
+            resolution: String::new(),
         }
     }
 }
@@ -1080,6 +1177,18 @@ pub trait AiBackend: Sync {
         preview: bool,
         cancel: &CancelToken,
     ) -> Result<Image>;
+
+    /// Makes the clip of a step from the finished picture of `source` and
+    /// keeps it with the pictures of the studio.
+    fn video(
+        &self,
+        _image: &Image,
+        _source: &Path,
+        _spec: &AiVideo,
+        _cancel: &CancelToken,
+    ) -> Result<()> {
+        Err(Error::new("aiUnavailable"))
+    }
 }
 
 /// Everything a step needs besides the image.
@@ -1201,6 +1310,9 @@ pub fn apply_op(image: Image, op: &Op, context: &ApplyContext<'_>) -> Result<Ima
                 .then(|| ops::annotate::stroke_mask(image.width(), image.height(), &spec.strokes));
             ai.detail(&image, mask.as_ref(), spec, context.preview, context.cancel)
         }
+        // The clip is made from the finished picture by the run that writes
+        // the file; the picture passes through.
+        Op::AiVideo(_) => Ok(image),
     }
 }
 
@@ -1221,6 +1333,14 @@ pub fn apply_steps(mut image: Image, steps: &[Step], context: &ApplyContext<'_>)
 impl Pipeline {
     pub fn apply(&self, image: Image, context: &ApplyContext<'_>) -> Result<Image> {
         apply_steps(image, &self.steps, context)
+    }
+
+    /// The clips the enabled steps ask for.
+    pub fn clips(&self) -> impl Iterator<Item = &AiVideo> {
+        self.steps
+            .iter()
+            .filter(|step| step.enabled)
+            .filter_map(|step| step.op.clip())
     }
 
     /// Whether an enabled step runs a neural model.
@@ -1277,6 +1397,7 @@ mod tests {
             Op::Inpaint(Inpaint::default()),
             Op::AiEdit(AiEdit::default()),
             Op::AiDetail(AiDetail::default()),
+            Op::AiVideo(AiVideo::default()),
         ];
         for op in ops {
             let json = serde_json::to_value(&op).unwrap();

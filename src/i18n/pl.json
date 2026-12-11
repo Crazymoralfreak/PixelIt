@@ -19,7 +19,9 @@
     "edit": "Edytuj",
     "add": "Dodaj",
     "change": "Zmień",
-    "reset": "Resetuj"
+    "reset": "Resetuj",
+    "copyLog": "Kopiuj dziennik",
+    "findModel": "Znajdź model"
   },
   "nav": {
     "viewer": "Przeglądarka",
@@ -55,7 +57,8 @@
       "agent": "Asystent",
       "edit": "Edytor",
       "upscale": "Powiększanie",
-      "refine": "Dodawanie szczegółów"
+      "refine": "Dodawanie szczegółów",
+      "video": "Tworzenie wideo"
     },
     "state": {
       "queued": "W kolejce",
@@ -236,7 +239,8 @@
     "restoreFaces": "Odtwarzanie twarzy",
     "inpaint": "Usuwanie obiektów",
     "aiEdit": "Edycja AI",
-    "aiDetail": "Szczegóły AI"
+    "aiDetail": "Szczegóły AI",
+    "aiVideo": "Wideo AI"
   },
   "op": {
     "mode": "Tryb",
@@ -367,7 +371,23 @@
     "promptFromFileNone": "Plik nie zawiera zapytania.",
     "detailStrengthHint": "Jak daleko generator może odejść od obrazu. Do szczegółów zwykle wystarcza 25–45.",
     "asInStudio": "Jak w studiu",
-    "asInStudioHint": "Kroki, wierność zapytaniu, sampler, VAE, LoRA i embeddingi zapamiętane w studiu dla tego modelu."
+    "asInStudioHint": "Kroki, wierność zapytaniu, sampler, VAE, LoRA i embeddingi zapamiętane w studiu dla tego modelu.",
+    "videoTask": "Zadanie",
+    "videoImageHint": "Klip zaczyna się od obrazu, który dały kroki powyżej.",
+    "videoTextHint": "Obraz nie jest wysyłany: klip powstaje wyłącznie z tekstu.",
+    "videoSource": "Źródło",
+    "videoSourceAuto": "Pierwsze gotowe",
+    "videoSourceFirst": "Teraz jest to {name}.",
+    "videoMissing": {
+      "kit": "ComfyUI nie ma szablonu wideo dla tego zadania. Zainstaluj zestaw Wan 2.2.",
+      "cloudOff": "To usługa zewnętrzna, a usługi zewnętrzne są wyłączone. Włącz je w trybie „Wideo” w studiu.",
+      "key": "Usługa nie ma klucza. Wpisz klucz w trybie „Wideo” w studiu.",
+      "none": "Brak źródła dla tego zadania. Zainstaluj zestaw wideo dla ComfyUI albo podłącz usługę zewnętrzną."
+    },
+    "videoOpenStudio": "Otwórz studio",
+    "videoPromptHint": "Bez tekstu krok nie tworzy klipu.",
+    "videoAuto": "Jak w źródle",
+    "videoNote": "Krok jest zawsze ostatni. Klip powstaje po zapisaniu obrazu — przy eksporcie i w przetwarzaniu wsadowym — i trafia do historii studia. Podgląd nie tworzy klipu."
   },
   "steps": {
     "empty": "Nie ma jeszcze kroków",
@@ -417,7 +437,15 @@
     "done": "Gotowe",
     "anotherVariant": "Inny wariant",
     "retry": "Ponów",
-    "stepFailed": "{step}: {error}"
+    "stepFailed": "{step}: {error}",
+    "tray": {
+      "label": "Otwarte obrazy",
+      "close": "Zamknij „{name}”",
+      "unsaved": "Zawiera niewyeksportowane kroki",
+      "keys": "{next} — następny obraz, {previous} — poprzedni",
+      "fullTitle": "Otwartych jest {count} obrazów — edytor nie pomieści więcej",
+      "fullText": "Każdy z nich ma niewyeksportowane kroki. Wybierz obraz do zamknięcia, aby otworzyć nowy. Jego kroki przepadną."
+    }
   },
   "batch": {
     "addFiles": "Dodaj pliki",
@@ -676,8 +704,8 @@
     "provider": "Generator",
     "model": "Model",
     "modelCurrent": "Z ustawień",
-    "modelLocked": "Ustala proces",
-    "modelLockedHint": "Ten proces nie ma symbolu %checkpoint%, więc lista modeli jest wyłączona.",
+    "modelLocked": "Ustala szablon",
+    "modelLockedHint": "Ten szablon nie ma pola modelu, więc lista modeli jest wyłączona.",
     "refreshModels": "Odśwież",
     "improve": "Popraw opis",
     "improveUndo": "Przywróć",
@@ -754,7 +782,8 @@
       "edit": "Poprawka",
       "outpaint": "Rozszerzenie",
       "upscale": "Powiększenie",
-      "refine": "Szczegóły"
+      "refine": "Szczegóły",
+      "video": "Wideo"
     },
     "builtin": {
       "photo": "Fotografia",
@@ -791,7 +820,7 @@
     "noticeNoPrompt": "Przy tym obrazie nie zapisano zapytania, więc został tylko powiększony.",
     "noticeRefineFailed": "Generator nie odpowiedział, więc obraz został tylko powiększony.",
     "noticeUpscaleFailed": "Powiększacz nie odpowiedział, więc wygenerowany obraz został bez zmian.",
-    "tuning": "Sampler, VAE, LoRA i embeddingi",
+    "tuning": "Sampler, VAE, CLIP, LoRA i embeddingi",
     "tuningSilent": "Generator nie odpowiada, więc listy są puste. Uruchom go i kliknij „Odśwież”.",
     "tuningUsual": "Jak w generatorze",
     "tuningUsualNamed": "Zwykły ({name})",
@@ -827,7 +856,71 @@
     "embeddingHint": "Embedding działa jak słowo zapytania. Wybrane same dopisują się do zapytania albo do tego, czego unikać.",
     "embeddingPrompt": "Do zapytania",
     "embeddingNegative": "Do unikanych",
-    "embeddingNone": "Brak plików embeddingów"
+    "embeddingNone": "Brak plików embeddingów",
+    "clip": "CLIP",
+    "clipHint": "Osobny enkoder tekstu jest potrzebny, gdy model go nie zawiera. Druga lista ustala jego rodzinę.",
+    "clipType": "Rodzina enkodera",
+    "template": "Szablon",
+    "templateHint": "Szablon sam ustala sampler, VAE i LoRA.",
+    "templateDefault": "Jak w ustawieniach",
+    "templateBuiltin": "Wbudowany graf",
+    "templateFile": "Z pliku: {name}",
+    "templateGone": "{name} (usunięty)",
+    "references": "Referencje",
+    "referencesHint": "Do {count} obrazów, które pokazują, jak ma wyglądać wynik.",
+    "referenceAdd": "Dodaj",
+    "referenceRemove": "Usuń referencję",
+    "referencesSkipped": "Ten generator nie przyjmuje referencji: obraz powstanie bez nich.",
+    "noticeReferencesSkipped": "Generator nie przyjmuje referencji. Obraz powstał bez nich.",
+    "noticeReferencesRefused": "Usługa nie przyjęła referencji. Obraz powstał bez nich.",
+    "modeVideo": "Wideo",
+    "video": {
+      "taskLabel": "Zadanie",
+      "task": {
+        "text": "Z tekstu",
+        "image": "Z obrazu",
+        "clip": "Z klipu"
+      },
+      "source": "Źródło",
+      "template": "Szablon",
+      "image": "Obraz",
+      "imageHint": "Klip zaczyna się od tego obrazu.",
+      "clip": "Klip",
+      "clipHint": "Klip do zmiany: MP4, WebM, MOV lub MKV.",
+      "clipLongest": "Klip do zmiany, o długości do {count} s.",
+      "clipFiles": "Klipy",
+      "changePrompt": "Co zmienić",
+      "duration": "Długość",
+      "seconds": "{count} s",
+      "secondsUnit": "s",
+      "resolution": "Rozdzielczość",
+      "shapeOfImage": "Klip przyjmuje proporcje obrazu.",
+      "shapeOfClip": "Proporcje i długość pochodzą z klipu źródłowego.",
+      "run": "Utwórz wideo",
+      "slow": "Klip na tym komputerze powstaje długo: od kilku minut do godziny, zależnie od karty graficznej.",
+      "pending": "Klip powstaje…",
+      "emptyTitle": "Tutaj pojawi się wideo",
+      "emptyText": "Wybierz zadanie i źródło, opisz klip i kliknij „Utwórz wideo”.",
+      "animated": "Szablon zapisał animowany obraz. Pokaż plik, aby go obejrzeć.",
+      "needKit": "ComfyUI nie ma szablonu wideo dla tego zadania. Zainstaluj zestaw Wan 2.2 na stronie „Modele i AI” albo dodaj własny szablon.",
+      "openKits": "Otwórz zestawy",
+      "needCloud": "{name} to usługa zewnętrzna: prompt, obraz lub klip opuszczają ten komputer. Usługi zewnętrzne są teraz wyłączone.",
+      "noSource": "Brak źródła dla tego zadania. Zainstaluj zestaw wideo dla ComfyUI albo podłącz usługę zewnętrzną na stronie „Modele i AI”.",
+      "frame": "Klatka do edytora",
+      "frameFailed": "Klatki nie można jeszcze pobrać: poczekaj, aż klip się wczyta, i spróbuj ponownie.",
+      "saveAs": "Zapisz jako…",
+      "part": "Fragment",
+      "trimmed": "Fragment zapisano jako nowy klip",
+      "trimStart": "Początek",
+      "trimEnd": "Koniec",
+      "trimToEnd": "0 — do końca klipu.",
+      "trimEmpty": "Koniec musi być później niż początek.",
+      "trim": "Przytnij",
+      "trimRange": "Przytnij: {from} – {to}",
+      "toEnd": "koniec",
+      "trimHint": "Przycinanie działa bez modelu: fragment jest zapisywany jako nowy klip MP4, a oryginał zostaje.",
+      "fromPlayer": "Z odtwarzacza"
+    }
   },
   "vision": {
     "noModelTitle": "Nie wybrano modelu",
@@ -951,8 +1044,6 @@
     "local": "lokalnie",
     "checkpoint": "Model",
     "checkpointHint": "Nazwa modelu na serwerze. Puste: model wybrany na samym serwerze.",
-    "workflow": "Schemat ComfyUI",
-    "workflowHint": "Plik schematu w formacie API. Puste: wbudowany schemat „tekst na obraz”.",
     "sdcppModelHint": "Plik modelu Stable Diffusion w formacie GGUF lub safetensors.",
     "sdcppArguments": "Dodatkowe parametry",
     "provider": {
@@ -960,14 +1051,16 @@
       "comfy": "ComfyUI",
       "forge": "Forge / AUTOMATIC1111",
       "sdCpp": "Wbudowany generator",
-      "cloud": "Usługa zewnętrzna"
+      "cloud": "Usługa zewnętrzna",
+      "ideogram": "Ideogram 4.6"
     },
     "providerText": {
       "none": "Generowanie obrazów jest wyłączone.",
       "comfy": "Serwer ComfyUI na tym komputerze lub w Twojej sieci.",
       "forge": "Serwer Forge lub AUTOMATIC1111 uruchomiony z opcją --api.",
       "sdCpp": "stable-diffusion.cpp ze składników PixelIt i Twój plik modelu.",
-      "cloud": "Usługa z API obrazów zgodnym z OpenAI i Twoim kluczem."
+      "cloud": "Usługa z API obrazów zgodnym z OpenAI i Twoim kluczem.",
+      "ideogram": "Usługa chmurowa Ideogram z Twoim kluczem. Przyjmuje referencje i edytuje według maski."
     },
     "kind": {
       "runtime": "Środowisko uruchomieniowe",
@@ -1056,7 +1149,10 @@
         "vaes": "VAE",
         "embeddings": "Embeddings",
         "controlNet": "ControlNet",
-        "upscale": "Upscalers"
+        "upscale": "Upscalers",
+        "clips": "Text encoders (CLIP)",
+        "diffusion": "Diffusion models",
+        "clipVision": "CLIP Vision"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1094,7 +1190,83 @@
       "saveTo": "Zapisuje do {path}",
       "showFile": "Pokaż plik"
     },
-    "notSupportedYet": "Jeszcze nieobsługiwane"
+    "notSupportedYet": "Jeszcze nieobsługiwane",
+    "ideogramText": "Zapytania i obrazy trafiają do api.ideogram.ai. Klucz tworzy się w ustawieniach API na stronie Ideogram.",
+    "ideogramQuality": "Jakość",
+    "ideogramQualityHint": "Im wyższa jakość, tym dłużej trwa i więcej kosztuje jeden obraz.",
+    "ideogramQualities": {
+      "very_low": "Najszybsza",
+      "low": "Szybka",
+      "medium": "Standardowa",
+      "high": "Wysoka"
+    },
+    "ideogramNeedsCloud": "Ideogram to usługa zewnętrzna. Aby z niej korzystać, zezwól na zapytania do usług zewnętrznych.",
+    "templates": {
+      "title": "Szablony ComfyUI",
+      "hint": "Graf zapisany w ComfyUI przez Workflow → Export (API). PixelIt znajduje w nim pola zapytania, obrazu, rozmiaru i ziarna.",
+      "add": "Dodaj szablon…",
+      "default": "Szablon domyślny",
+      "defaultHint": "Uruchamia się, gdy zapytanie lub krok nie wskazuje własnego. Wbudowany graf rysuje z modelem i ustawieniami z formularza.",
+      "reveal": "Pokaż plik",
+      "forget": "Usuń",
+      "noFieldsShort": "Bez pól",
+      "removeTitle": "Usunąć szablon?",
+      "removeText": "Szablon „{name}” zostanie usunięty z biblioteki. Kroki, które go wskazują, przestaną działać.",
+      "added": "Dodano szablon „{name}”",
+      "importTitle": "Nowy szablon",
+      "importAdd": "Dodaj",
+      "name": "Nazwa",
+      "makes": "Wynik",
+      "fieldsText": "PixelIt wypełni te pola przed uruchomieniem. Sprawdź role: pole bez roli zostaje takie jak w pliku.",
+      "noFields": "W pliku nie znaleziono pól do wypełnienia. Szablon można dodać: uruchomi się taki, jaki jest.",
+      "mark": "Znacznik w tekście pliku",
+      "roleNone": "Nie wypełniaj",
+      "role": {
+        "prompt": "Zapytanie",
+        "negative": "Zapytanie negatywne",
+        "image": "Obraz",
+        "reference": "Referencja",
+        "video": "Klip",
+        "width": "Szerokość",
+        "height": "Wysokość",
+        "seed": "Ziarno",
+        "steps": "Kroki",
+        "cfg": "CFG",
+        "model": "Model",
+        "length": "Klatki",
+        "fps": "Klatek na sekundę"
+      },
+      "output": {
+        "image": "Obraz",
+        "video": "Wideo"
+      },
+      "task": {
+        "create": "Obraz z tekstu",
+        "edit": "Edycja obrazu",
+        "textVideo": "Wideo z tekstu",
+        "imageVideo": "Wideo z obrazu",
+        "clipVideo": "Wideo z klipu"
+      },
+      "origin": {
+        "kit": "Z zestawu",
+        "file": "Z pliku"
+      }
+    },
+    "kits": {
+      "title": "Zestawy modeli",
+      "text": "Zestaw to pliki modeli do jednego rodzaju pracy i szablony ComfyUI, które z nich korzystają. Pliki trafiają do wspólnych folderów modeli, szablony do biblioteki szablonów.",
+      "textNoComfy": "Zestawy działają w ComfyUI. Zainstaluj go powyżej lub wskaż jego folder; pliki i szablony zestawu można pobrać już teraz.",
+      "ready": "Zainstalowany",
+      "install": "Zainstaluj · {size}",
+      "addTemplates": "Dodaj szablony",
+      "licence": "Licencja",
+      "gated": "Autor udostępnia pliki po zaakceptowaniu warunków. Otwórz stronę modelu, zaakceptuj warunki i zapisz powyżej klucz Hugging Face.",
+      "outdated": "Szablony tego zestawu wymagają ComfyUI {version} lub nowszego. Zaktualizuj ComfyUI na jego karcie powyżej.",
+      "about": {
+        "ideogram46": "Obrazy z opisu i poprawki słowami, z bezbłędnymi napisami. Wersja int8 dla karty graficznej z 24 GB pamięci. Warunki użytkowania są pod przyciskiem „Licencja”.",
+        "wan22": "Klipy z tekstu i z obrazu: do pięciu sekund, 720p. Wersja 5B dla karty graficznej od 8 GB pamięci."
+      }
+    }
   },
   "assistant": {
     "newChat": "Nowa rozmowa",
@@ -1264,7 +1436,30 @@
     "refineNeedsGenerator": "Szczegóły dodaje ComfyUI lub Forge. Wybierz jeden z nich jako generator.",
     "refineNoPrompt": "Przy tym obrazie nie zapisano zapytania, więc nie można dodać szczegółów.",
     "refineTooLarge": "Obraz jest za duży, aby dodać szczegóły: {side} px na dłuższym boku, dozwolone jest do {limit} px.",
-    "heicCodecMissingMac": "System nie mogl odczytac HEIC"
+    "heicCodecMissingMac": "System nie mogl odczytac HEIC",
+    "comfyNode": "Węzeł {node} w ComfyUI zatrzymał się: {message}",
+    "comfyNoClip": "Ten model nie zawiera enkodera tekstu (CLIP). Wybierz go w wierszu „CLIP” obok VAE albo użyj modelu z wbudowanym enkoderem.",
+    "comfyStopped": "ComfyUI zatrzymał schemat i nie podał przyczyny",
+    "comfyMissingFile": "ComfyUI nie ma pliku „{value}”. Potrzebuje go węzeł {node}; jego miejsce to folder {folder}.",
+    "comfyMissingValue": "Węzeł {node} nie przyjmuje „{value}” w polu {input}: serwer ComfyUI nie ma takiej wartości.",
+    "comfyMissingNode": "Serwer ComfyUI nie ma węzła {node}. Zainstaluj rozszerzenie z tym węzłem albo zaktualizuj ComfyUI.",
+    "comfyRefused": "ComfyUI nie przyjął schematu: {message}",
+    "workflowUiFormat": "Ten plik jest zapisany dla interfejsu ComfyUI. Zapisz graf przez Workflow → Export (API) i dodaj otrzymany plik.",
+    "templateMissing": "Szablonu ComfyUI „{name}” nie ma w bibliotece",
+    "templateNeedsImage": "Szablon „{name}” wymaga obrazu źródłowego",
+    "templateNeedsVideo": "Szablon „{name}” wymaga klipu źródłowego",
+    "templateTakesNoImage": "Szablon „{name}” rysuje tylko z tekstu. Aby edytować obraz, wybierz szablon edycji lub wbudowany graf.",
+    "templateMakesVideo": "Szablon „{name}” tworzy wideo. Uruchom go w trybie „Wideo”.",
+    "templateMakesPicture": "Szablon „{name}” tworzy obraz. Do wideo wybierz szablon wideo.",
+    "kitGated": "Hugging Face nie udostępnił plików zestawu „{name}”. Zaakceptuj warunki na stronie modelu i zapisz klucz Hugging Face.",
+    "trimFailed": "Nie udało się przyciąć klipu",
+    "videoFailed": "Nie udało się utworzyć wideo",
+    "videoNeedsClip": "Wybierz klip do zmiany",
+    "videoNeedsImage": "Wybierz obraz, od którego zacznie się klip",
+    "videoNoSource": "Żadne źródło wideo nie jest gotowe do tego zadania. Zainstaluj zestaw wideo dla ComfyUI albo podłącz usługę zewnętrzną w trybie „Wideo” w studiu.",
+    "videoNoTemplate": "ComfyUI nie ma szablonu wideo dla tego zadania. Zainstaluj zestaw Wan 2.2 na stronie „Modele i AI” albo dodaj własny szablon.",
+    "videoStalled": "Usługa nie zgłaszała postępu przez {minutes} min, więc oczekiwanie przerwano. Klip mógł powstać: sprawdź na swoim koncie w usłudze.",
+    "videoTaskUnsupported": "{source} nie wykonuje tego zadania. Wybierz inne źródło."
   },
   "native": {
     "tray": {

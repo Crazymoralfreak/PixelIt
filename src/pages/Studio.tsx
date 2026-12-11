@@ -1,9 +1,10 @@
-// The studio: pictures from a prompt, the pictures already made, and a model
-// that looks at pictures to describe, tag, name and read them.
+// The studio: pictures and clips from a prompt, the ones already made, and a
+// model that looks at pictures to describe, tag, name and read them.
 
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../app/context";
 import { useT } from "../i18n";
+import { isClip } from "../lib/video";
 import type { GeneratedRecord } from "../types";
 import { PageFrame, Tabs } from "../ui";
 import { Generate } from "./studio/Generate";
@@ -53,11 +54,15 @@ export default function StudioPage() {
       <div hidden={tab !== "history"}>
         <History
           styles={styles}
-          onRepeat={(record: GeneratedRecord) => send({ token: fresh(), kind: "repeat", record })}
+          onRepeat={(record: GeneratedRecord) =>
+            send(record.kind === "video" ? { token: fresh(), kind: "video", record, run: false } : { token: fresh(), kind: "repeat", record })
+          }
           onSeed={(seed) => send({ token: fresh(), kind: "seed", seed })}
-          onVariants={(record) => send({ token: fresh(), kind: "variants", record })}
+          onVariants={(record) =>
+            send(record.kind === "video" ? { token: fresh(), kind: "video", record, run: true } : { token: fresh(), kind: "variants", record })
+          }
           onSimilar={(record, path) => send({ token: fresh(), kind: "similar", record, path })}
-          onEdit={(path) => send({ token: fresh(), kind: "edit", path })}
+          onEdit={(path) => send(isClip(path) ? { token: fresh(), kind: "clip", path } : { token: fresh(), kind: "edit", path })}
         />
       </div>
       <div className="column" hidden={tab !== "vision"}>
