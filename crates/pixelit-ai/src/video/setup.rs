@@ -116,6 +116,8 @@ mod tests {
                 vendor,
                 memory_mb,
             }],
+            // Apple Silicon looks at system memory, not at a named card.
+            ram_mb: 16 * 1024,
             ..Hardware::default()
         }
     }
