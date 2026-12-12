@@ -128,6 +128,7 @@ pub fn restrict(
     if repaints {
         context.check_cloud(context.ai.generation_leaves_computer())?;
     }
+    context.check_cloud(context.ai.clips_leave_computer(&pipeline.steps))?;
     Ok(notes)
 }
 

@@ -26,6 +26,8 @@ export function madeFrom(record: GeneratedRecord): string | undefined {
     case "create":
     // A grown canvas has another shape, so the two would not lie over each other.
     case "outpaint":
+    // A clip is played, and a picture does not lie over it.
+    case "video":
       return undefined;
     default: {
       const unreachable: never = record.kind;
@@ -46,6 +48,8 @@ export function withModel(generation: Generation, provider: GenerationProvider, 
       return { ...generation, provider, sdcppModel: model };
     case "cloud":
       return { ...generation, provider, cloud: { ...generation.cloud, model } };
+    case "ideogram":
+      return { ...generation, provider, ideogram: { ...generation.ideogram, model } };
     default: {
       const unreachable: never = provider;
       return unreachable;

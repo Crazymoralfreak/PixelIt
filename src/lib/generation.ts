@@ -4,13 +4,23 @@
 import type { Generation, GenerationProvider, Tuning } from "../types";
 
 /** The generator's own sampler, schedule and VAE, no LoRA and no embedding. */
-export const NO_TUNING: Tuning = { sampler: "", scheduler: "", vae: "", loras: [], embeddings: [] };
+export const NO_TUNING: Tuning = {
+  sampler: "",
+  scheduler: "",
+  vae: "",
+  clip: "",
+  clipType: "",
+  loras: [],
+  embeddings: [],
+};
 
 export function tuningEmpty(tuning: Tuning): boolean {
   return (
     tuning.sampler === "" &&
     tuning.scheduler === "" &&
     tuning.vae === "" &&
+    // Tuning saved before a text encoder could be chosen has no such field.
+    (tuning.clip ?? "") === "" &&
     tuning.loras.length === 0 &&
     tuning.embeddings.length === 0
   );
@@ -25,11 +35,29 @@ export function takesTuning(provider: GenerationProvider): boolean {
     case "none":
     case "sdCpp":
     case "cloud":
+    case "ideogram":
       return false;
     default: {
       const unreachable: never = provider;
       return unreachable;
     }
+  }
+}
+
+/** Whether a generator sends pictures and prompts off this computer by its nature. */
+export function isOutside(provider: GenerationProvider): boolean {
+  return provider === "cloud" || provider === "ideogram";
+}
+
+/** The address of Ideogram when the settings name none. */
+export const IDEOGRAM_URL = "https://api.ideogram.ai";
+
+/** The host of an address, in lower case; empty for text that is no address. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
   }
 }
 
@@ -115,6 +143,7 @@ function embeddingSyntax(provider: GenerationProvider): "comfy" | "forge" | "pla
     case "none":
     case "sdCpp":
     case "cloud":
+    case "ideogram":
       return "plain";
     default: {
       const unreachable: never = provider;
@@ -148,6 +177,8 @@ export function modelOf(generation: Generation): string {
       return generation.sdcppModel;
     case "cloud":
       return generation.cloud.model;
+    case "ideogram":
+      return generation.ideogram.model;
     default: {
       const unreachable: never = generation.provider;
       return unreachable;

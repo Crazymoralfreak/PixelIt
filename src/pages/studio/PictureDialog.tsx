@@ -2,15 +2,33 @@
 // and the things that can be done with it.
 
 import { useEffect } from "react";
+import { ActionBar } from "../../components/ActionBar";
 import { useT } from "../../i18n";
 import { fileName } from "../../lib/format";
 import { modelTitle, shownRequest } from "../../lib/generation";
 import { isMac } from "../../lib/platform";
 import type { GeneratedPicture, GeneratedRecord, Tuning } from "../../types";
-import { Button, Modal } from "../../ui";
+import { Modal } from "../../ui";
+import {
+  BrushIcon,
+  CopyIcon,
+  DotsIcon,
+  DownloadIcon,
+  FolderIcon,
+  HashIcon,
+  LayersIcon,
+  NextIcon,
+  PreviousIcon,
+  RefreshIcon,
+  SimilarIcon,
+  StarIcon,
+  TrashIcon,
+  VariantsIcon,
+  WandIcon,
+} from "../../ui/icons";
+import { useImprove } from "./acts";
 import { madeFrom } from "./format";
 import { PictureStage } from "./PictureStage";
-import { UpscaleMenu } from "./UpscaleOptions";
 
 /** The longest side of the picture in the dialog: enough to zoom into the detail. */
 const SIDE = 4096;
@@ -73,10 +91,15 @@ export function PictureDialog({
   onFavorite: (file: string, on: boolean) => void;
 }) {
   const { t, td } = useT();
+  const improve = useImprove({ refining, onUpscale, onRefine });
   const item = items[index];
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // The arrows move through a list that is open.
+      if (event.target instanceof Element && event.target.closest(".act-list")) {
+        return;
+      }
       if (event.key === "ArrowLeft") {
         onIndex((index + items.length - 1) % items.length);
       } else if (event.key === "ArrowRight") {
@@ -118,63 +141,72 @@ export function PictureDialog({
           </p>
           {tuned ? <p className="tool-text">{tuned}</p> : null}
           <p className="tool-text">{t("studio.zoomHint")}</p>
-          <div className="studio-view-actions">
-            <Button small disabled={index === 0 && items.length < 2} onClick={() => onIndex((index + items.length - 1) % items.length)}>
-              {t("studio.previous")}
-            </Button>
-            <Button small onClick={() => onIndex((index + 1) % items.length)}>
-              {t("studio.next")}
-            </Button>
-            <Button small onClick={() => onFavorite(picture.file, !picture.favorite)}>
-              {picture.favorite ? t("studio.unfavorite") : t("studio.favorite")}
-            </Button>
-            <Button small disabled={written === ""} onClick={() => onRepeat(record)}>
-              {t("studio.repeat")}
-            </Button>
-            <Button small onClick={() => onSeed(picture.seed)}>
-              {t("studio.takeSeed")}
-            </Button>
-            <Button small disabled={prompt === ""} onClick={() => onVariants(record)}>
-              {t("studio.more")}
-            </Button>
-            <Button small disabled={prompt === ""} onClick={() => onSimilar(record, picture.file)}>
-              {t("studio.similar")}
-            </Button>
-            <Button small onClick={() => onEdit(picture.file)}>
-              {t("studio.editThis")}
-            </Button>
-            <Button small onClick={() => onUpscale(picture.file, 1)}>
-              {t("studio.quality")}
-            </Button>
-            <Button small onClick={() => onUpscale(picture.file, 2)}>
-              {t("studio.upscale2")}
-            </Button>
-            <Button small onClick={() => onUpscale(picture.file, 4)}>
-              {t("studio.upscale4")}
-            </Button>
-            <UpscaleMenu />
-            <Button small disabled={refining || prompt === ""} title={t("studio.refineHint")} onClick={() => onRefine(picture.file)}>
-              {refining ? t("common.working") : t("studio.refine")}
-            </Button>
-            <Button small onClick={() => onEditor(picture.file)}>
-              {t("viewer.edit")}
-            </Button>
-            <Button small onClick={() => onBatch([picture.file])}>
-              {t("viewer.toBatch")}
-            </Button>
-            <Button small onClick={() => onReveal(picture.file)}>
-              {isMac() ? t("common.revealMac") : t("common.reveal")}
-            </Button>
-            <Button small disabled={prompt === ""} onClick={() => onCopy(prompt)}>
-              {t("studio.copyPrompt")}
-            </Button>
-            <Button small onClick={() => onSave([picture.file])}>
-              {t("studio.saveFolder")}
-            </Button>
-            <Button small onClick={() => onDelete([picture.file])}>
-              {t("studio.delete")}
-            </Button>
-          </div>
+          <ActionBar
+            groups={[
+              [
+                {
+                  id: "previous",
+                  label: t("studio.previous"),
+                  icon: <PreviousIcon />,
+                  disabled: items.length < 2,
+                  onClick: () => onIndex((index + items.length - 1) % items.length),
+                },
+                {
+                  id: "next",
+                  label: t("studio.next"),
+                  icon: <NextIcon />,
+                  disabled: items.length < 2,
+                  onClick: () => onIndex((index + 1) % items.length),
+                },
+              ],
+              [
+                {
+                  id: "favorite",
+                  label: picture.favorite ? t("studio.unfavorite") : t("studio.favorite"),
+                  icon: <StarIcon filled={picture.favorite} />,
+                  on: picture.favorite,
+                  onClick: () => onFavorite(picture.file, !picture.favorite),
+                },
+              ],
+              [
+                { id: "repeat", label: t("studio.repeat"), icon: <RefreshIcon />, disabled: written === "", onClick: () => onRepeat(record) },
+                { id: "more", label: t("studio.more"), icon: <VariantsIcon />, disabled: prompt === "", onClick: () => onVariants(record) },
+                {
+                  id: "similar",
+                  label: t("studio.similar"),
+                  icon: <SimilarIcon />,
+                  disabled: prompt === "",
+                  onClick: () => onSimilar(record, picture.file),
+                },
+                { id: "change", label: t("studio.editThis"), icon: <WandIcon />, onClick: () => onEdit(picture.file) },
+              ],
+              [improve.menu(picture.file, prompt !== "")],
+              [
+                { id: "editor", label: t("viewer.edit"), icon: <BrushIcon />, onClick: () => onEditor(picture.file) },
+                { id: "batch", label: t("viewer.toBatch"), icon: <LayersIcon />, onClick: () => onBatch([picture.file]) },
+              ],
+              [
+                {
+                  id: "rest",
+                  label: t("studio.moreActions"),
+                  icon: <DotsIcon />,
+                  items: [
+                    { id: "seed", label: t("studio.takeSeed"), icon: <HashIcon />, onClick: () => onSeed(picture.seed) },
+                    { id: "copy", label: t("studio.copyPrompt"), icon: <CopyIcon />, disabled: prompt === "", onClick: () => onCopy(prompt) },
+                    {
+                      id: "reveal",
+                      label: isMac() ? t("common.revealMac") : t("common.reveal"),
+                      icon: <FolderIcon />,
+                      onClick: () => onReveal(picture.file),
+                    },
+                    { id: "save", label: t("studio.saveFolder"), icon: <DownloadIcon />, onClick: () => onSave([picture.file]) },
+                  ],
+                },
+                { id: "delete", label: t("studio.delete"), icon: <TrashIcon />, danger: true, onClick: () => onDelete([picture.file]) },
+              ],
+            ]}
+          />
+          {improve.dialog}
         </div>
       </div>
     </Modal>

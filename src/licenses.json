@@ -7,7 +7,7 @@
  },
  {
   "name": "ab_glyph",
-  "version": "0.2.32",
+  "version": "0.2.33",
   "license": "Apache-2.0",
   "kind": "rust"
  },
@@ -1951,7 +1951,7 @@
  },
  {
   "name": "owned_ttf_parser",
-  "version": "0.25.1",
+  "version": "0.25.3",
   "license": "Apache-2.0",
   "kind": "rust"
  },
@@ -2047,7 +2047,7 @@
  },
  {
   "name": "pin-project-lite",
-  "version": "0.2.18",
+  "version": "0.2.19",
   "license": "Apache-2.0 OR MIT",
   "kind": "rust"
  },
@@ -2473,19 +2473,19 @@
  },
  {
   "name": "serde",
-  "version": "1.0.229",
+  "version": "1.0.230",
   "license": "MIT OR Apache-2.0",
   "kind": "rust"
  },
  {
   "name": "serde_core",
-  "version": "1.0.229",
+  "version": "1.0.230",
   "license": "MIT OR Apache-2.0",
   "kind": "rust"
  },
  {
   "name": "serde_derive",
-  "version": "1.0.229",
+  "version": "1.0.230",
   "license": "MIT OR Apache-2.0",
   "kind": "rust"
  },
@@ -2497,7 +2497,7 @@
  },
  {
   "name": "serde_json",
-  "version": "1.0.154",
+  "version": "1.0.157",
   "license": "MIT OR Apache-2.0",
   "kind": "rust"
  },

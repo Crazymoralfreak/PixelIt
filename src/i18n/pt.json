@@ -19,7 +19,9 @@
     "edit": "Editar",
     "add": "Adicionar",
     "change": "Alterar",
-    "reset": "Redefinir"
+    "reset": "Redefinir",
+    "copyLog": "Copiar registo",
+    "findModel": "Procurar o modelo"
   },
   "nav": {
     "viewer": "Visualizador",
@@ -55,7 +57,8 @@
       "agent": "Assistente",
       "edit": "Editor",
       "upscale": "Ampliação",
-      "refine": "Adicionar detalhe"
+      "refine": "Adicionar detalhe",
+      "video": "Criação de vídeo"
     },
     "state": {
       "queued": "Na fila",
@@ -91,7 +94,7 @@
   },
   "about": {
     "text": "Visualização, edição, processamento em lote e geração de imagens. Tudo funciona no seu computador; o programa só acessa a rede quando você pede.",
-    "license": "Licença MIT",
+    "license": "Licença Apache 2.0",
     "whatsNew": "Novidades",
     "whatsNewIn": "Novidades da versão {version}",
     "noNews": "A lista de alterações está vazia",
@@ -236,7 +239,8 @@
     "restoreFaces": "Restaurar rostos",
     "inpaint": "Remover objetos",
     "aiEdit": "Edição com IA",
-    "aiDetail": "Detalhe com IA"
+    "aiDetail": "Detalhe com IA",
+    "aiVideo": "Vídeo com IA"
   },
   "op": {
     "mode": "Modo",
@@ -367,7 +371,24 @@
     "promptFromFileNone": "O ficheiro não guarda nenhum pedido.",
     "detailStrengthHint": "Até onde o gerador se pode afastar da imagem. Para o detalhe, 25 a 45 costuma chegar.",
     "asInStudio": "Como no estúdio",
-    "asInStudioHint": "As etapas, a fidelidade ao pedido, o sampler, o VAE, os LoRA e os embeddings que o estúdio memorizou para este modelo."
+    "asInStudioHint": "As etapas, a fidelidade ao pedido, o sampler, o VAE, os LoRA e os embeddings que o estúdio memorizou para este modelo.",
+    "videoTask": "Tarefa",
+    "videoImageHint": "O clipe começa com a imagem resultante dos passos acima.",
+    "videoTextHint": "A imagem não é enviada: o clipe é criado apenas a partir do texto.",
+    "videoSource": "Origem",
+    "videoSourceAuto": "A primeira pronta",
+    "videoSourceFirst": "Neste momento é {name}.",
+    "videoMissing": {
+      "kit": "O ComfyUI não tem modelo de vídeo para esta tarefa. Instale o kit Wan 2.2.",
+      "cloudOff": "É um serviço externo, e os serviços externos estão desligados. Ligue-os no modo «Vídeo» do estúdio.",
+      "key": "O serviço não tem chave. Introduza-a no modo «Vídeo» do estúdio.",
+      "none": "Não há origem para esta tarefa. Instale um kit de vídeo para o ComfyUI ou ligue um serviço externo.",
+      "engine": "O vídeo local ainda não está preparado: são precisos o motor, o FFmpeg e um modelo. Prepare-o com um só botão no modo «Vídeo» do estúdio."
+    },
+    "videoOpenStudio": "Abrir o estúdio",
+    "videoPromptHint": "Sem texto, o passo não cria nenhum clipe.",
+    "videoAuto": "Conforme a origem",
+    "videoNote": "O passo é sempre o último. O clipe é criado depois de a imagem ser guardada, na exportação e no processamento em lote, e vai para o histórico do estúdio. A pré-visualização não cria nenhum clipe."
   },
   "steps": {
     "empty": "Ainda não há etapas",
@@ -417,7 +438,15 @@
     "done": "Concluído",
     "anotherVariant": "Outra variante",
     "retry": "Tentar novamente",
-    "stepFailed": "{step}: {error}"
+    "stepFailed": "{step}: {error}",
+    "tray": {
+      "label": "Imagens abertas",
+      "close": "Fechar “{name}”",
+      "unsaved": "Tem passos não exportados",
+      "keys": "{next}: imagem seguinte, {previous}: imagem anterior",
+      "fullTitle": "Há {count} imagens abertas e o editor não mantém mais",
+      "fullText": "Todas têm passos não exportados. Escolha a imagem a fechar para abrir a nova. Os passos dela serão perdidos."
+    }
   },
   "batch": {
     "addFiles": "Adicionar arquivos",
@@ -651,8 +680,6 @@
   "studio": {
     "tabGenerate": "Geração",
     "tabVision": "Descrição e texto",
-    "noProviderTitle": "Nenhum gerador escolhido",
-    "noProviderText": "Conecte o ComfyUI, o Forge, o gerador embutido ou um serviço na nuvem na página “Modelos e IA”.",
     "setUp": "Configurar",
     "prompt": "Pedido",
     "promptHint": "Descreva o que a imagem deve mostrar.",
@@ -676,8 +703,8 @@
     "provider": "Gerador",
     "model": "Modelo",
     "modelCurrent": "Das definições",
-    "modelLocked": "Definido pelo fluxo",
-    "modelLockedHint": "Este fluxo não tem o marcador %checkpoint%, por isso a lista de modelos fica desligada.",
+    "modelLocked": "Definido pelo modelo de fluxo",
+    "modelLockedHint": "Este modelo de fluxo não tem campo para o modelo, por isso a lista de modelos fica desligada.",
     "refreshModels": "Atualizar",
     "improve": "Melhorar o texto",
     "improveUndo": "Restaurar",
@@ -754,7 +781,8 @@
       "edit": "Alteração",
       "outpaint": "Extensão",
       "upscale": "Ampliação",
-      "refine": "Detalhe"
+      "refine": "Detalhe",
+      "video": "Vídeo"
     },
     "builtin": {
       "photo": "Fotografia",
@@ -791,7 +819,7 @@
     "noticeNoPrompt": "Esta imagem não tem um prompt guardado, por isso foi apenas ampliada.",
     "noticeRefineFailed": "O gerador não respondeu, por isso a imagem foi apenas ampliada.",
     "noticeUpscaleFailed": "O ampliador não respondeu, por isso a imagem gerada ficou como estava.",
-    "tuning": "Sampler, VAE, LoRA e embeddings",
+    "tuning": "Sampler, VAE, CLIP, LoRA e embeddings",
     "tuningSilent": "O gerador não responde, por isso as listas estão vazias. Inicie-o e prima «Atualizar».",
     "tuningUsual": "O do gerador",
     "tuningUsualNamed": "Habitual ({name})",
@@ -827,7 +855,184 @@
     "embeddingHint": "Um embedding funciona como uma palavra do pedido. Os escolhidos são acrescentados sozinhos ao pedido ou ao que evitar.",
     "embeddingPrompt": "Para o pedido",
     "embeddingNegative": "Para o que evitar",
-    "embeddingNone": "Sem ficheiros de embeddings"
+    "embeddingNone": "Sem ficheiros de embeddings",
+    "clip": "CLIP",
+    "clipHint": "É preciso um codificador de texto separado quando o modelo não o inclui. A segunda lista define a sua família.",
+    "clipType": "Família do codificador",
+    "template": "Modelo de fluxo",
+    "templateHint": "O modelo de fluxo define ele mesmo o amostrador, o VAE e os LoRA.",
+    "templateDefault": "Como nas definições",
+    "templateBuiltin": "Grafo embutido",
+    "templateFile": "De um arquivo: {name}",
+    "templateGone": "{name} (removido)",
+    "references": "Referências",
+    "referencesHint": "Até {count} imagens que mostram como o resultado deve ficar.",
+    "referenceAdd": "Adicionar",
+    "referenceRemove": "Remover a referência",
+    "referencesSkipped": "Este gerador não aceita referências: a imagem será criada sem elas.",
+    "noticeReferencesSkipped": "O gerador não aceita referências. A imagem foi criada sem elas.",
+    "noticeReferencesRefused": "O serviço não aceitou as referências. A imagem foi criada sem elas.",
+    "modeVideo": "Vídeo",
+    "video": {
+      "taskLabel": "Tarefa",
+      "task": {
+        "text": "A partir de texto",
+        "image": "A partir de uma imagem",
+        "clip": "A partir de um clipe"
+      },
+      "source": "Origem",
+      "template": "Modelo",
+      "image": "Imagem",
+      "imageHint": "O clipe começa com esta imagem.",
+      "clip": "Clipe",
+      "clipHint": "O clipe a alterar: MP4, WebM, MOV ou MKV.",
+      "clipLongest": "O clipe a alterar, com até {count} s.",
+      "clipFiles": "Clipes",
+      "changePrompt": "O que alterar",
+      "duration": "Duração",
+      "seconds": "{count} s",
+      "secondsUnit": "s",
+      "resolution": "Resolução",
+      "shapeOfImage": "O clipe assume as proporções da imagem.",
+      "shapeOfClip": "As proporções e a duração são as do clipe de origem.",
+      "run": "Criar o vídeo",
+      "slow": "Um clipe demora neste computador: de alguns minutos a uma hora, conforme a placa gráfica.",
+      "pending": "A criar o clipe…",
+      "emptyTitle": "O vídeo aparecerá aqui",
+      "emptyText": "Escolha uma tarefa e uma origem, descreva o clipe e prima «Criar o vídeo».",
+      "animated": "O modelo guardou uma imagem animada. Mostre o ficheiro para a ver.",
+      "needKit": "O ComfyUI ainda não tem modelo de vídeo para esta tarefa. O kit transfere os modelos e adiciona os modelos de fluxo; depois da transferência, o PixelIt liga-os sozinho. Um modelo seu adiciona-se na página «Modelos e IA».",
+      "openKits": "Abrir kits",
+      "needCloud": "{name} é um serviço externo: o pedido, a imagem ou o clipe saem deste computador. Os serviços externos estão desligados neste momento.",
+      "noSource": "Não há origem para esta tarefa. Instale um kit de vídeo para o ComfyUI ou ligue um serviço externo na página «Modelos e IA».",
+      "frame": "Fotograma para o editor",
+      "frameFailed": "Ainda não é possível obter o fotograma: aguarde o carregamento do clipe e tente de novo.",
+      "saveAs": "Guardar como…",
+      "part": "Excerto",
+      "trimmed": "O excerto foi guardado como um novo clipe",
+      "trimStart": "Início",
+      "trimEnd": "Fim",
+      "trimToEnd": "0: até ao fim do clipe.",
+      "trimEmpty": "O fim tem de ser depois do início.",
+      "trim": "Cortar",
+      "trimRange": "Cortar: {from} – {to}",
+      "toEnd": "fim",
+      "trimHint": "O corte não precisa de modelo: o excerto é guardado como um novo clipe MP4 e o original mantém-se.",
+      "fromPlayer": "Do leitor",
+      "builtin": "Integrado",
+      "model": "Modelo",
+      "continue": "Continuar",
+      "setup": "Preparar o vídeo local · {size}",
+      "setupNoSize": "Preparar o vídeo local",
+      "setupHint": "A origem integrada precisa do motor, do FFmpeg e de um modelo. O PixelIt transfere-os e configura-os numa só tarefa.",
+      "setupParts": "Será instalado: {parts}.",
+      "setupSlow": "Este computador não tem uma placa gráfica com memória suficiente: um clipe demorará muito.",
+      "mediaTitle": "É preciso o FFmpeg",
+      "mediaText": "A continuação e a união de clipes funcionam com o FFmpeg. Transferi-lo ({size})?",
+      "mediaInstall": "Transferir",
+      "kitSetup": "Instalar o kit {name} · {size}"
+    },
+    "board": {
+      "title": "Storyboard",
+      "open": "Abrir o storyboard deste clipe",
+      "name": "Nome",
+      "scene": "Cena",
+      "sceneHint": "As personagens, o lugar e o estilo. É acrescentado ao pedido de cada excerto novo.",
+      "piece": "Excerto {number}",
+      "piecePrompt": "O que acontece neste excerto",
+      "stale": "Junção desatualizada",
+      "missing": "Ficheiro não encontrado",
+      "again": "Regenerar",
+      "againHint": "Outra versão do excerto com o mesmo início",
+      "rejoin": "Regenerar a partir da nova junção",
+      "earlier": "Antes",
+      "later": "Depois",
+      "drop": "Retirar",
+      "next": "Excerto seguinte",
+      "addFromHistory": "Adicionar do histórico…",
+      "addFile": "Adicionar ficheiro…",
+      "build": "Montar",
+      "built": "O storyboard foi montado num clipe novo",
+      "joined": "Montado a partir de um storyboard",
+      "hide": "Ocultar",
+      "remove": "Eliminar o storyboard",
+      "removeText": "O storyboard será eliminado. Os seus clipes ficam no histórico.",
+      "limit": "O aspeto de uma continuação depende do último fotograma e a história do texto. Depois de quatro ou cinco continuações, a cor e os detalhes podem desviar-se.",
+      "willBe": "por criar",
+      "making": "a ser criado…",
+      "total": "Duração do clipe: {length} · excertos: {count}.",
+      "nextFrom": "O excerto a tracejado é o que será criado: continua o excerto {number}.",
+      "pick": "Escolha um excerto ou uma junção na linha de tempo para o alterar.",
+      "joint": "Junção {from} → {to}",
+      "transition": "Transição",
+      "fade": "Duração da transição",
+      "fadeHint": "A transição sobrepõe-se ao fim do excerto anterior, pelo que o clipe fica mais curto na sua duração. Aparece no clipe depois de juntar os excertos.",
+      "cutNote": "Os excertos seguem-se fotograma a fotograma. É o que fica melhor numa continuação que começa no último fotograma.",
+      "staleText": "O excerto {number} começava noutro fotograma: o excerto anterior mudou desde então. A junção pode notar-se.",
+      "keep": "Manter",
+      "startHere": "Início no fotograma mostrado",
+      "endHere": "Fim no fotograma mostrado",
+      "whole": "Clipe inteiro",
+      "cutHint": "Arraste as extremidades da barra ou pare o leitor num fotograma e faça dele o início ou o fim. O excerto seguinte continua o último fotograma mantido.",
+      "transitions": {
+        "cut": "Corte",
+        "fade": "Dissolução",
+        "black": "Por preto",
+        "slide": "Deslizar",
+        "wipe": "Cortina"
+      },
+      "wholeClip": "Clipe inteiro",
+      "pause": "Pausa",
+      "fresh": "Montado",
+      "changed": "Alterado desde a montagem — pré-visualização de rascunho",
+      "unbuilt": "Ainda não montado — pré-visualização de rascunho",
+      "draftHint": "A pré-visualização de rascunho reproduz os excertos um após o outro: as transições parecem cortes e pode haver uma pausa curta entre excertos. «Montar» mostra o clipe com exatidão.",
+      "fromHere": "Daqui até ao fim",
+      "wholeAt": "Clipe inteiro · excerto {number} de {count}"
+    },
+    "enhance": {
+      "open": "Melhorar",
+      "title": "Melhorar o clipe",
+      "sharp": "Nitidez ×2",
+      "smooth": "Fluidez ×2",
+      "sharpBuiltin": "Cada fotograma é ampliado pelo modelo Real-ESRGAN. Funciona sem o ComfyUI; um clipe longo demora muito e os detalhes finos podem cintilar um pouco.",
+      "sharpComfy": "O SeedVR2 no ComfyUI acrescenta detalhes e mantém os fotogramas coerentes entre si.",
+      "smoothHint": "O RIFE no ComfyUI desenha os fotogramas intermédios: a taxa de fotogramas duplica.",
+      "smoothNeedsKit": "A fluidez funciona através do ComfyUI. Instale o kit «Video Enhance» na página «Modelos e IA».",
+      "way": "Modelo",
+      "needs": "É preciso transferir: {names}.",
+      "download": "Transferir · {size}",
+      "remote": "O ComfyUI funciona noutro computador: o clipe será enviado para lá.",
+      "keeps": "O clipe melhorado é guardado como ficheiro novo no histórico e o original mantém-se. Primeiro a nitidez, depois a fluidez.",
+      "made": "Melhorado"
+    },
+    "nextPiece": {
+      "title": "Continuação: {name}",
+      "from": "O novo excerto começa neste fotograma, aquele com que o storyboard termina. Para começar noutro fotograma, mova o fim do último excerto na linha de tempo.",
+      "prompt": "O que acontece a seguir",
+      "promptHint": "Descreva o que acontece no novo excerto: a ação, o movimento da câmara. A cena do storyboard é acrescentada ao pedido automaticamente.",
+      "placeholder": "Por exemplo: a câmara afasta-se devagar, o herói vira-se e entra no nevoeiro",
+      "before": "Antes: {text}",
+      "useBefore": "Usar como base"
+    },
+    "recent": {
+      "label": "Criado desde a abertura do programa",
+      "making": "A criar…",
+      "board": "Faz parte de um storyboard",
+      "keys": "{next} — resultado seguinte, {previous} — anterior"
+    },
+    "providerChoose": "Escolha um gerador",
+    "moreActions": "Mais ações",
+    "improveMenu": "Melhorar",
+    "lack": {
+      "choose": "Escolha na lista acima com que criar as imagens. O ComfyUI e o Forge instalam-se na página «Modelos e IA».",
+      "engine": "O gerador embutido precisa do componente «{name}» ({size}). Instale-o ou escolha outro gerador.",
+      "model": "O gerador embutido precisa de um arquivo de modelo Stable Diffusion no formato GGUF ou safetensors. Escolha o arquivo ou outro gerador.",
+      "pickModel": "Escolher arquivo de modelo…",
+      "endpoint": "São precisos o endereço do serviço e um modelo. Definem-se na página «Modelos e IA», na secção «Geração de imagens».",
+      "key": "{name} precisa de uma chave de API. Introduza-a aqui ou escolha outro gerador.",
+      "run": "Prepare primeiro o gerador: o que lhe falta está indicado acima."
+    }
   },
   "vision": {
     "noModelTitle": "Nenhum modelo escolhido",
@@ -951,8 +1156,6 @@
     "local": "local",
     "checkpoint": "Modelo",
     "checkpointHint": "Nome do modelo no servidor. Vazio: o modelo escolhido no próprio servidor.",
-    "workflow": "Fluxo do ComfyUI",
-    "workflowHint": "Um arquivo de fluxo em formato API. Vazio: o fluxo embutido de texto para imagem.",
     "sdcppModelHint": "Um arquivo de modelo do Stable Diffusion em formato GGUF ou safetensors.",
     "sdcppArguments": "Parâmetros adicionais",
     "provider": {
@@ -960,14 +1163,16 @@
       "comfy": "ComfyUI",
       "forge": "Forge / AUTOMATIC1111",
       "sdCpp": "Gerador embutido",
-      "cloud": "Serviço externo"
+      "cloud": "Serviço externo",
+      "ideogram": "Ideogram 4.6"
     },
     "providerText": {
       "none": "A geração de imagens está desativada.",
       "comfy": "Um servidor ComfyUI neste computador ou na sua rede.",
       "forge": "Um servidor Forge ou AUTOMATIC1111 iniciado com a opção --api.",
       "sdCpp": "stable-diffusion.cpp dos componentes do PixelIt e o seu arquivo de modelo.",
-      "cloud": "Um serviço com API de imagens compatível com a OpenAI e a sua chave."
+      "cloud": "Um serviço com API de imagens compatível com a OpenAI e a sua chave.",
+      "ideogram": "O serviço na nuvem Ideogram com a sua chave. Aceita referências e edita por máscara."
     },
     "kind": {
       "runtime": "Ambiente de execução",
@@ -978,7 +1183,8 @@
       "inpaint": "Remoção de objetos",
       "faces": "Restauração de rostos",
       "detector": "Detecção de rostos",
-      "translate": "Tradução"
+      "translate": "Tradução",
+      "media": "Ficheiros de vídeo"
     },
     "kindText": {
       "runtime": "ONNX Runtime com DirectML: necessário para todos os modelos embutidos.",
@@ -989,7 +1195,8 @@
       "inpaint": "Preenche a área pintada a partir do entorno.",
       "faces": "Deixa os rostos das fotos mais nítidos.",
       "detector": "Encontra rostos para a restauração.",
-      "translate": "Traduz um prompt para inglês neste computador."
+      "translate": "Traduz um prompt para inglês neste computador.",
+      "media": "FFmpeg: junta clipes, extrai os seus fotogramas e grava ficheiros MP4."
     },
     "keyPaste": "Cole a chave: ela é guardada de imediato",
     "allowCloudTitle": "Permitir serviços externos?",
@@ -1056,7 +1263,11 @@
         "vaes": "VAE",
         "embeddings": "Embeddings",
         "controlNet": "ControlNet",
-        "upscale": "Upscalers"
+        "upscale": "Upscalers",
+        "clips": "Text encoders (CLIP)",
+        "diffusion": "Diffusion models",
+        "clipVision": "CLIP Vision",
+        "interpolation": "Frame interpolation"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1094,7 +1305,100 @@
       "saveTo": "Guarda em {path}",
       "showFile": "Mostrar ficheiro"
     },
-    "notSupportedYet": "Ainda não suportado"
+    "notSupportedYet": "Ainda não suportado",
+    "ideogramText": "Os pedidos e as imagens vão para api.ideogram.ai. A chave é criada nas definições de API no site da Ideogram.",
+    "ideogramQuality": "Qualidade",
+    "ideogramQualityHint": "Quanto maior a qualidade, mais demora e mais custa uma imagem.",
+    "ideogramQualities": {
+      "very_low": "A mais rápida",
+      "low": "Rápida",
+      "medium": "Padrão",
+      "high": "Alta"
+    },
+    "ideogramNeedsCloud": "A Ideogram é um serviço externo. Para usá-la, permita pedidos a serviços externos.",
+    "templates": {
+      "title": "Modelos de fluxo do ComfyUI",
+      "hint": "Um grafo salvo no ComfyUI com Workflow → Export (API). O PixelIt encontra nele os campos do pedido, da imagem, do tamanho e da semente.",
+      "add": "Adicionar um modelo de fluxo…",
+      "default": "Modelo de fluxo padrão",
+      "defaultHint": "É executado quando um pedido ou um passo não indica o seu. O grafo embutido desenha com o modelo e as definições do formulário.",
+      "reveal": "Mostrar o arquivo",
+      "forget": "Remover",
+      "noFieldsShort": "Sem campos",
+      "removeTitle": "Excluir o modelo de fluxo?",
+      "removeText": "O modelo de fluxo “{name}” será excluído da biblioteca. Os passos que o indicam deixarão de ser executados.",
+      "added": "Modelo de fluxo “{name}” adicionado",
+      "importTitle": "Novo modelo de fluxo",
+      "importAdd": "Adicionar",
+      "name": "Nome",
+      "makes": "Resultado",
+      "fieldsText": "O PixelIt preenche estes campos antes de executar. Confira os papéis: um campo sem papel fica como está no arquivo.",
+      "noFields": "Nenhum campo para preencher foi encontrado no arquivo. O modelo de fluxo pode ser adicionado: é executado como está.",
+      "mark": "Uma marca no texto do arquivo",
+      "roleNone": "Não preencher",
+      "role": {
+        "prompt": "Pedido",
+        "negative": "Pedido negativo",
+        "image": "Imagem",
+        "reference": "Referência",
+        "video": "Clipe",
+        "width": "Largura",
+        "height": "Altura",
+        "seed": "Semente",
+        "steps": "Passos",
+        "cfg": "CFG",
+        "model": "Modelo",
+        "length": "Quadros",
+        "fps": "Quadros por segundo"
+      },
+      "output": {
+        "image": "Imagem",
+        "video": "Vídeo"
+      },
+      "task": {
+        "create": "Imagem a partir de texto",
+        "edit": "Edição de imagem",
+        "textVideo": "Vídeo a partir de texto",
+        "imageVideo": "Vídeo a partir de uma imagem",
+        "clipVideo": "Vídeo a partir de um clipe",
+        "enhance": "Melhoria de um clipe"
+      },
+      "origin": {
+        "kit": "De um kit",
+        "file": "De um arquivo"
+      }
+    },
+    "kits": {
+      "title": "Kits de modelos",
+      "text": "Um kit reúne os ficheiros de modelos de um tipo de trabalho. O PixelIt executa por si os kits marcados como «Motor integrado». Os restantes trazem grafos do ComfyUI: os ficheiros vão para as pastas partilhadas de modelos e os grafos para a biblioteca.",
+      "textNoComfy": "Os kits marcados como «ComfyUI» funcionam no ComfyUI. Instale-o acima ou indique a sua pasta; os ficheiros e os grafos de um kit assim podem ser transferidos desde já.",
+      "ready": "Instalado",
+      "install": "Instalar · {size}",
+      "addTemplates": "Adicionar os grafos",
+      "licence": "Licença",
+      "gated": "O autor disponibiliza os ficheiros depois de aceites as condições. Abra a página do modelo, aceite as condições e guarde acima uma chave do Hugging Face.",
+      "outdated": "Os grafos deste kit precisam do ComfyUI {version} ou mais recente. Atualize o ComfyUI no seu cartão acima.",
+      "about": {
+        "ideogram46": "Imagens a partir de uma descrição e retoques por palavras, com letras sem erros. Versão int8 para uma placa gráfica de 24 GB. As condições de utilização estão no botão «Licença».",
+        "wan22": "Clipes a partir de um texto ou de uma imagem: até cinco segundos, 720p. Versão 5B para uma placa gráfica de 8 GB ou mais.",
+        "wan22-gguf": "Clipes a partir de um texto ou de uma imagem com o motor integrado: até cinco segundos, 720p, sem som. Placa gráfica a partir de 8 GB de memória. O vídeo local começa com este kit.",
+        "ltx23-gguf": "Clipes com som a partir de um texto ou de uma imagem com o motor integrado: até dez segundos, 1024×576. Placa gráfica a partir de 12 GB de memória, mais confortável com 16 GB.",
+        "minimax-h3-gguf": "Clipes com som a partir de um texto ou de uma imagem com o motor integrado: até quinze segundos, 1344×768. Os ficheiros ocupam cerca de 35 GB e é precisa uma placa gráfica com 24 GB de memória; numa menor um clipe demora muito ou falha.",
+        "video-enhance": "Melhoria de clipes prontos no ComfyUI: o SeedVR2 duplica a nitidez e o RIFE duplica a taxa de fotogramas. Inicia-se com o botão «Melhorar» de um clipe."
+      },
+      "engine": "Motor integrado",
+      "sound": "Com som",
+      "memory": "Memória de vídeo a partir de {count} GB",
+      "lowMemory": "A placa gráfica deste computador tem {have} GB de memória e o kit precisa de {need} GB ou mais: um clipe pode falhar ou demorar muito.",
+      "licenceNamed": "Licença: {name}",
+      "home": "Pasta dos kits",
+      "homeNone": "Pastas habituais",
+      "homeUsual": "Os modelos para o ComfyUI são transferidos para as pastas de modelos dele e os do motor integrado para a pasta de dados do PixelIt. Escolha uma pasta sua para guardar os kits noutro lugar.",
+      "homeChosen": "Os kits novos são transferidos para esta pasta. O PixelIt organiza os ficheiros em subpastas e liga-os sozinho ao ComfyUI e ao motor integrado. Os kits já transferidos ficam onde estão e continuam a funcionar.",
+      "folder": "Pasta: {path}",
+      "folderNext": "Será transferido para: {path}",
+      "noFolder": "Ainda não há pasta para os ficheiros do kit. Escolha uma pasta dos kits ou instale o ComfyUI."
+    }
   },
   "assistant": {
     "newChat": "Nova conversa",
@@ -1264,7 +1568,39 @@
     "refineNeedsGenerator": "O detalhe é adicionado com ComfyUI ou Forge. Escolha um deles como gerador.",
     "refineNoPrompt": "Esta imagem não tem um prompt guardado, por isso não é possível adicionar detalhe.",
     "refineTooLarge": "A imagem é demasiado grande para adicionar detalhe: {side} px no lado maior; são permitidos até {limit} px.",
-    "heicCodecMissingMac": "O sistema nao conseguiu ler o HEIC"
+    "heicCodecMissingMac": "O sistema nao conseguiu ler o HEIC",
+    "comfyNode": "O nó {node} do ComfyUI parou: {message}",
+    "comfyNoClip": "Este modelo não inclui um codificador de texto (CLIP). Escolha um na linha «CLIP» ao lado de VAE ou use um modelo com codificador incorporado.",
+    "comfyStopped": "O ComfyUI parou o fluxo sem indicar o motivo",
+    "comfyMissingFile": "O ComfyUI não tem o ficheiro «{value}». O nó {node} precisa dele; o seu lugar é a pasta {folder}.",
+    "comfyMissingValue": "O nó {node} não aceita «{value}» no campo {input}: o servidor ComfyUI não tem esse valor.",
+    "comfyMissingNode": "O servidor ComfyUI não tem o nó {node}. Instale a extensão que o traz ou atualize o ComfyUI.",
+    "comfyRefused": "O ComfyUI não aceitou o fluxo: {message}",
+    "workflowUiFormat": "Este arquivo foi salvo para a interface do ComfyUI. Salve o grafo com Workflow → Export (API) e adicione esse arquivo.",
+    "templateMissing": "O modelo de fluxo do ComfyUI “{name}” não está na biblioteca",
+    "templateNeedsImage": "O modelo de fluxo “{name}” precisa de uma imagem de origem",
+    "templateNeedsVideo": "O modelo de fluxo “{name}” precisa de um clipe de origem",
+    "templateTakesNoImage": "O modelo de fluxo “{name}” desenha apenas a partir de texto. Para editar uma imagem, escolha um modelo de edição ou o grafo embutido.",
+    "templateMakesVideo": "O modelo de fluxo “{name}” cria um vídeo. Execute-o no modo “Vídeo”.",
+    "templateMakesPicture": "O modelo de fluxo “{name}” cria uma imagem. Para um vídeo, escolha um modelo de vídeo.",
+    "kitGated": "O Hugging Face não disponibilizou os ficheiros do kit «{name}». Aceite as condições na página do modelo e guarde uma chave do Hugging Face.",
+    "trimFailed": "Não foi possível cortar o clipe",
+    "videoFailed": "Não foi possível criar o vídeo",
+    "videoNeedsClip": "Escolha o clipe a alterar",
+    "videoNeedsImage": "Escolha a imagem com que o clipe começa",
+    "videoNoSource": "Nenhuma origem de vídeo está pronta para esta tarefa. Prepare o vídeo local ou ligue um serviço externo no modo «Vídeo» do estúdio.",
+    "videoNoTemplate": "O ComfyUI não tem modelo de vídeo para esta tarefa. Instale o kit Wan 2.2 na página «Modelos e IA» ou adicione um modelo seu.",
+    "videoStalled": "O serviço não comunicou progresso durante {minutes} min, pelo que a espera foi interrompida. O clipe pode ter sido criado: verifique na sua conta do serviço.",
+    "videoTaskUnsupported": "{source} não executa esta tarefa. Escolha outra origem.",
+    "mediaMissing": "O FFmpeg não está instalado: é necessário para trabalhar com ficheiros de vídeo",
+    "mediaFailed": "O FFmpeg não conseguiu processar o clipe",
+    "enhanceNeedsComfy": "A fluidez funciona através do ComfyUI: instale o kit «Video Enhance» na página «Modelos e IA».",
+    "sequenceEmpty": "O storyboard não tem excertos",
+    "sequenceMissing": "O storyboard não foi encontrado",
+    "sequenceNoRequest": "Este excerto não tem pedido: foi cortado, unido, melhorado ou adicionado de um ficheiro. Substitua-o por um clipe novo.",
+    "videoNoEngine": "O motor de vídeo integrado não está instalado. Prepare o vídeo local no modo «Vídeo» do estúdio.",
+    "videoNoModel": "O motor de vídeo integrado não tem modelo. Instale o kit Wan 2.2 (5B) GGUF na página «Modelos e IA».",
+    "videoTooSlow": "O motor não terminou o clipe em {hours} h e foi parado. Escolha um clipe mais curto ou mais pequeno."
   },
   "native": {
     "tray": {
@@ -1306,6 +1642,9 @@
       "pictures": "Imagens",
       "allFiles": "Todos os arquivos",
       "openFolder": "Escolher uma pasta"
+    },
+    "job": {
+      "videoSetup": "Vídeo local"
     }
   },
   "english": {

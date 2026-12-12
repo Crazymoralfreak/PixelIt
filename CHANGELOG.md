@@ -2,6 +2,74 @@
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-12
+
+### Licence
+
+- PixelIt is distributed under the Apache 2.0 licence. The `LICENSE` and `NOTICE` files are in the repository, in the installer and in the portable build, and the About window names the licence.
+
+### Local video
+
+- A new Built-in source in the Video mode and in the AI video step makes a clip on this computer without ComfyUI. The engine is stable-diffusion.cpp: the CUDA build for NVIDIA cards with 6 GB of memory or more, Vulkan for other cards, and the processor build where there is no card.
+- The Prepare local video button shows the whole download size and installs the engine, FFmpeg and the Wan 2.2 (5B) GGUF kit as one job.
+- Kits for the built-in source in the Model kits section: Wan 2.2 (5B) GGUF (8 GB of video memory or more, Apache 2.0), LTX-2.3 Distilled GGUF (a clip with sound, 12 GB or more) and MiniMax H3 (FL2VA) (a clip with sound up to 15 seconds long, about 35 GB on the disk, for cards with 24 GB). The card of a kit shows the video memory it needs, warns when the video card has less, and leads to the licence of the model.
+- The Video form with the ComfyUI source and no template offers to install the Wan 2.2 kit with one button. The models are downloaded, the templates are added to the library and the form takes them at once.
+- The Kits folder, in the Model kits section and beside the install button of the video form, sets where the models of kits are downloaded. PixelIt sorts the files into subfolders named as ComfyUI names them and adds those subfolders to the model folders itself, so ComfyUI and the built-in engine find the files without more setup. Kits that are already downloaded stay where they are. The card of a kit shows its folder and a Show in Explorer button.
+- Before a clip is made through ComfyUI, PixelIt starts the installed ComfyUI itself and waits for its answer. A ComfyUI started from PixelIt is started again when the model folders changed after its start.
+- A new component, FFmpeg 6.1.1, continues, joins and enhances clips. It is a separate program under the GPL licence; PixelIt downloads it on request and runs it as an outside tool.
+
+### Continuation and storyboard
+
+- A Continue button on a clip in the studio, in the clip dialog and in the history. The storyboard of the clip opens at once as a timeline: the pieces that exist stand on it, and at the end, in a dashed frame, the piece that is about to be made. The form shows the frame the new piece starts from and asks What happens next in a field of its own; the text of the piece before stands under it and can be taken as a start. The source and the settings come from the piece before. After the generation the pieces are joined into a new clip of the history, and the pieces stay.
+- The storyboard under the player is a timeline: a piece is as wide as it lasts and carries its number and length, and the length of the whole clip stands under the timeline. The Scene text is added to the prompt of every new piece, and a piece has a text of its own. A piece picked on the timeline plays in the player; it can be regenerated from the same first frame, moved and removed. A clip from the history or from a file can be added, and Next piece continues the last one.
+- Frames: the kept part of a piece is set with a bar whose edges are dragged, and the player shows the frame under the edge. The start and the end are also set by the frame the player stands at, or in seconds. The next piece starts from the last frame that is kept, and the frame in the form follows the cut.
+- Transitions: a joint picked on the timeline takes a cut, a dissolve, a fade through black, a slide or a wipe, from 0.1 to 3 seconds long. A transition lies over the end of the piece before it and shows in the clip after Build.
+- When the piece before a joint has changed, the joint is highlighted on the timeline, and the next piece is marked as having a joint that is out of date and offers Regenerate from the new joint.
+- Build writes the final clip into the history. The join always starts from the original pieces, so the clip is encoded once. Storyboard clips in the history have a button that opens their strip.
+- Above the timeline, Whole clip plays the storyboard as one: when the joined clip is up to date it plays that clip, otherwise the pieces play one after another as a draft (transitions look like cuts). The row shows the position, Built or Changed since it was built — draft preview with a Build button beside it, and a playhead runs along the piece that is playing. From here to the end starts from the chosen piece; under the player stands Whole clip · piece 2 of 4 or Piece 2. Opening a storyboard starts in whole-clip mode; picking a piece edits it, and Whole clip returns in one press.
+- The look of a continuation is held by the last frame and the story by the text. After four or five continuations the colours and the detail may drift, and the strip says so.
+
+### Studio tray and actions
+
+- Beside the preview in Create, Edit and Video stands a tray of what was made since the program was opened. It runs under the preview as a horizontal strip. A click shows that result, the buttons work on it, and a fresh generation highlights all its pictures; the Making… tile returns to the progress. Clips that stand in a storyboard carry a mark. Ctrl+Tab and Ctrl+Shift+Tab switch while the generation tab is open. A file opened from the history with Edit, Continue or Storyboard stands in the tray as well.
+- When no generator is chosen yet, the Create and Edit forms stay on the screen: the generator is chosen in the list on the form, and what it still needs (engine, model, key, consent) is prepared there without leaving for Models & AI first. A generator set on that page reaches the form at once.
+- Actions on a result in the studio, in the history and in the viewer are compact icon buttons with tooltips; related ones (improve, enlarge, refine) sit behind one menu.
+
+### Enhancing clips
+
+- An Enhance button on a clip with two switches: Sharpness ×2 and Smoothness ×2. The better clip is saved as a new file, the source stays, and the sound is carried over.
+- The built-in sharpness enlarges every frame with the Real-ESRGAN model and works without ComfyUI.
+- A Video Enhance kit for ComfyUI: SeedVR2 3B for sharpness with the frames kept alike and RIFE 4.26 for smoothness. Smoothness works through this kit. With both switches on, sharpness comes first and smoothness after it.
+- The model search and the model folders now include Frame interpolation with the `frame_interpolation` folder, and ComfyUI templates have an Enhance task.
+
+### Studio
+
+- A third mode, Video, beside Create and Edit. The task is chosen in the form: From text, From a picture or From a clip. The list of sources holds the ones that do the chosen task: ComfyUI with a video template, Kling 4.0, Luma Ray 3.2 and Runway Gen-4.5. The form offers the lengths, shapes and resolutions the chosen source takes. The prompt starts with a text for the task, and you can replace it with your own.
+- The key of a video service is entered in the form and kept in the credential manager of the system. The same confirmation of an outside service applies as for pictures. The wait for a clip ends when the service reports no progress for 20 minutes.
+- From a clip changes a finished clip by a prompt: through Luma (a clip up to 18 seconds long) or through your own ComfyUI template with a video input.
+- Clips are kept in the same history and play in the studio and in the history. A clip has Show in Explorer, Save as…, Edit, Frame to the editor and delete. Repeat and More like this open the Video mode with the same task and source, and Edit opens the From a clip task with that file.
+- Trimming a clip needs no model: the clip dialog takes a start and an end, and the part is saved as a new MP4 by the system. The source clip stays.
+- Frame to the editor opens the frame the player stands at in the picture editor.
+- The References field takes up to four pictures. Ideogram and an outside OpenAI-compatible service receive them with the prompt, and ComfyUI does when the template has fields for them. The other generators draw as before and tell that the references were left out.
+- Under the ComfyUI generator you choose a template: the built-in graph or one from the library. A template sets its own sampler, VAE and LoRA, so that group is hidden with it.
+- A ComfyUI error is shown as a short sentence: which node stopped, which file is missing and which folder it belongs to. The full log stays in the details of the error and can be copied. A model without a text encoder gets its own message that suggests choosing a CLIP.
+
+### Editor
+
+- The editor keeps up to 12 pictures open. A strip to the left of the canvas shows each one: a thumbnail of its current look, the file name, a dot on a picture with steps that were not exported, and a close button. Each picture has its own steps, undo history, selected step and brush, and switching keeps them. Opening a file that is already in the strip switches to it.
+- The question about changes that were not exported is asked when a picture is closed in the strip. In a full strip the place is freed by the picture without such steps that was left longest. When every picture has steps that were not exported, the editor asks which one to close.
+- Ctrl+Tab and Ctrl+Shift+Tab, and also Ctrl+PageDown and Ctrl+PageUp, show the next and the previous picture of the strip.
+- A new AI video step makes a clip from the finished picture or from the text alone. The step is always the last one and runs once the picture is saved: on export, in recipes and in a batch. The clip goes to the history of the studio.
+- AI edit and AI detail steps have references and a choice of a ComfyUI template.
+- In the sampler group, beside the VAE, you can choose a separate text encoder (CLIP) and its family. An empty field takes the CLIP of the checkpoint, as before.
+
+### Models and AI
+
+- A library of ComfyUI templates. You add a file saved with Workflow → Export (API). PixelIt finds the prompt, the negative prompt, the picture, the references, the size, the seed, the steps, the CFG, the model, the length and the frame rate in it and shows what it found for you to confirm. Before a run the file names of the template are checked against the server. The earlier setting with a path to a workflow still works and is listed as a template from a file.
+- A new generator, Ideogram 4.6: a cloud service used with your key. It takes references and edits by a mask.
+- The Model kits section installs model files and the ComfyUI templates for them with one button: Ideogram 4.6 for local generation and editing (ComfyUI 0.48 or newer is needed) and Wan 2.2 (5B) for video from a text and from a picture. A kit whose files the author gives after you accept the terms leads to the model page.
+- The model search and the model folders now include text encoders (CLIP), diffusion models and CLIP Vision.
+
 ## [0.0.6] - 2026-12-02
 
 ### Editor

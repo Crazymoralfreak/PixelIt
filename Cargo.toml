@@ -13,9 +13,9 @@ members = [
 ]
 
 [workspace.package]
-version = "0.0.6"
+version = "0.0.7"
 authors = ["Mityy"]
-license = "MIT"
+license = "Apache-2.0"
 edition = "2021"
 rust-version = "1.98"
 repository = "https://github.com/Crazymoralfreak/PixelIt"

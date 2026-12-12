@@ -15,7 +15,12 @@ use tauri::Emitter;
 
 use pixelit_ai::generate::{self, save_generated, GenerateRequest, Outcome, Source};
 use pixelit_ai::parameters::{self, Parameters};
-use pixelit_ai::{history, styles, AppKind, Expand, GenerationProvider, Style};
+use pixelit_ai::templates::{self, Draft, Slot, Template};
+use pixelit_ai::video::setup::Setup;
+use pixelit_ai::video::{self, SourceChoice};
+use pixelit_ai::{
+    history, styles, AppKind, Expand, GenerationProvider, Style, VideoRequest, VideoSource,
+};
 use pixelit_core::ops::annotate::stroke_mask;
 use pixelit_core::pipeline::{Mask, Stroke};
 use pixelit_core::{Error, Image, Result};
@@ -24,8 +29,9 @@ use pixelit_engine::{JobContext, Lane};
 use super::neural::confirm_cloud;
 use super::{display, CoreState};
 use crate::app::Core;
+use crate::shell::text::text;
 
-fn changed(core: &Core) {
+pub(super) fn changed(core: &Core) {
     let _ = core.app().emit("generated:changed", ());
 }
 
@@ -128,6 +134,15 @@ fn remember(
             kind,
             pictures,
             tuning: outcome.tuning.clone(),
+            template: outcome.template.clone(),
+            references: start
+                .request
+                .references
+                .iter()
+                .map(|file| file.trim().to_owned())
+                .filter(|file| !file.is_empty())
+                .take(generate::MAX_REFERENCES)
+                .collect(),
             ..history::Record::default()
         },
     )?;
@@ -241,7 +256,7 @@ pub fn generate_start(core: CoreState<'_>, start: GenerateStart) -> Result<u64> 
                 })
                 .collect();
             // The note keeps the size that was generated, so a repeat asks for it again.
-            let mut notice = "";
+            let mut notice = outcome.notice;
             let kept = if enlarge > 0 {
                 let total = placed.len() as u64;
                 let label = format!("×{enlarge}");
@@ -322,7 +337,10 @@ pub fn generator_status(core: CoreState<'_>, provider: String) -> pixelit_ai::ap
     let (kind, url) = match provider {
         GenerationProvider::Comfy => (AppKind::Comfy, &settings.generation.comfy_url),
         GenerationProvider::Forge => (AppKind::Forge, &settings.generation.forge_url),
-        GenerationProvider::None | GenerationProvider::SdCpp | GenerationProvider::Cloud => {
+        GenerationProvider::None
+        | GenerationProvider::SdCpp
+        | GenerationProvider::Cloud
+        | GenerationProvider::Ideogram => {
             return pixelit_ai::apps::Service::remote();
         }
     };
@@ -558,13 +576,191 @@ pub fn upscalers_list(core: CoreState<'_>) -> Vec<pixelit_ai::upscale::Upscaler>
     pixelit_ai::upscale::list(core.ai.net(), core.paths(), &core.ai.settings())
 }
 
-fn with_notice(entry: &history::Record, notice: &str) -> Result<serde_json::Value> {
+pub(super) fn with_notice(entry: &history::Record, notice: &str) -> Result<serde_json::Value> {
     let mut value =
         serde_json::to_value(entry).map_err(|error| Error::new("internal").detail(error))?;
     if !notice.is_empty() {
         value["notice"] = json!(notice);
     }
     Ok(value)
+}
+
+// ---------------------------------------------------------------------- video
+
+/// A record with the full paths of its files, as the interface takes it.
+pub(super) fn shown(core: &Core, mut entry: history::Record) -> history::Record {
+    let folder = core.paths().generated();
+    for picture in &mut entry.pictures {
+        picture.file = display(&folder.join(&picture.file));
+    }
+    entry
+}
+
+/// The video sources with the tasks, lengths and shapes each one takes.
+#[tauri::command(async)]
+pub fn video_options(core: CoreState<'_>) -> Vec<SourceChoice> {
+    core.ai.video_options()
+}
+
+/// What local video still needs: the engine, FFmpeg, a kit of models and
+/// the size of their downloads.
+#[tauri::command(async)]
+pub fn video_setup(core: CoreState<'_>) -> Setup {
+    core.ai.video_setup()
+}
+
+/// Installs what local video still needs as one job.
+#[tauri::command(async)]
+pub fn video_prepare(core: CoreState<'_>) -> Result<u64> {
+    core.ensure_not_updating()?;
+    let title = text(&core.lang(), "native.job.videoSetup", &[]);
+    let core = Arc::clone(core.inner());
+    Ok(core.engine.jobs.spawn_once("install", &title, Lane::Io, {
+        let core = Arc::clone(&core);
+        move |job: &JobContext| {
+            let mut progress = |done: u64, total: u64, file: &str| job.progress(done, total, file);
+            let prepared = core.ai.video_prepare(&mut progress, &job.cancel);
+            // A part that arrived before a failure is already in its place.
+            let _ = core.app().emit("ai:changed", ());
+            prepared?;
+            Ok(json!({ "prepared": true }))
+        }
+    }))
+}
+
+/// The lane a clip from this source is made in. A service works on its own
+/// computers, so the video card stays free.
+pub(super) fn lane(source: VideoSource) -> Lane {
+    match source {
+        VideoSource::Builtin | VideoSource::Comfy => Lane::Gpu,
+        VideoSource::Kling | VideoSource::Luma | VideoSource::Runway => Lane::Io,
+    }
+}
+
+/// Makes a clip as a job. The result is the history entry with the path of
+/// the saved file. With `continues` the clip is the next piece of that one:
+/// the pieces are joined, and the result is the joined clip.
+#[tauri::command(async)]
+pub fn video_start(
+    core: CoreState<'_>,
+    request: VideoRequest,
+    confirmed: bool,
+    continues: Option<String>,
+) -> Result<u64> {
+    core.ensure_not_updating()?;
+    if request.prompt.trim().is_empty() {
+        return Err(Error::new("emptyPrompt"));
+    }
+    confirm_cloud(
+        &core,
+        core.ai.video_leaves_computer(request.source),
+        confirmed,
+    )?;
+    let continues = continues.filter(|file| !file.trim().is_empty());
+    let title: String = request.prompt.chars().take(60).collect();
+    let core = Arc::clone(core.inner());
+    Ok(core
+        .engine
+        .jobs
+        .spawn("video", &title, lane(request.source), {
+            let core = Arc::clone(&core);
+            move |job: &JobContext| {
+                let progress =
+                    |done: u32, whole: u32| job.progress(u64::from(done), u64::from(whole), "");
+                let entry = match &continues {
+                    Some(file) => {
+                        let joined = core.ai.video_extend(&request, file, &job.cancel, &progress);
+                        // The piece is in the history even when the join failed.
+                        let _ = core.app().emit("sequences:changed", ());
+                        changed(&core);
+                        joined?
+                    }
+                    None => core.ai.video(&request, None, "", &job.cancel, &progress)?,
+                };
+                changed(&core);
+                with_notice(&shown(&core, entry), "")
+            }
+        }))
+}
+
+/// Cuts the part between two moments out of a clip and keeps it as a new
+/// one. An end of zero keeps everything after the start.
+#[tauri::command(async)]
+pub fn video_trim(
+    core: CoreState<'_>,
+    file: String,
+    start_ms: u64,
+    end_ms: u64,
+) -> Result<history::Record> {
+    core.ensure_not_updating()?;
+    let source = Path::new(&file);
+    if !source.is_file() {
+        return Err(Error::new("notFound").with("path", &file));
+    }
+    if video::clip_extension(&file).is_none() {
+        return Err(Error::new("unsupportedFormat").with("path", &file));
+    }
+    let target = video::free_file(core.paths(), "mp4")?;
+    crate::trim::trim(source, &target, start_ms, end_ms)?;
+    let seconds = end_ms.saturating_sub(start_ms).div_ceil(1000) as u32;
+    let entry = video::remember_part(core.paths(), &file, &target, seconds)?;
+    changed(&core);
+    Ok(shown(&core, entry))
+}
+
+/// Keeps the frame of a clip the player shows, sent as a PNG in Base64, and
+/// returns the file for the editor.
+#[tauri::command(async)]
+pub fn video_frame(core: CoreState<'_>, file: String, data: String) -> Result<String> {
+    let bytes = STANDARD
+        .decode(data.trim())
+        .map_err(|_| Error::new("badImage"))?;
+    let path = video::keep_frame(core.paths(), &file, &bytes)?;
+    changed(&core);
+    Ok(display(&path))
+}
+
+/// Copies one generated file to the place the user chose.
+#[tauri::command(async)]
+pub fn generated_save_as(core: CoreState<'_>, file: String, target: String) -> Result<()> {
+    history::copy_to(core.paths(), &file, Path::new(&target))
+}
+
+// ------------------------------------------------------------------ templates
+
+fn templates_changed(core: &Core) {
+    let _ = core.app().emit("templates:changed", ());
+}
+
+/// The ComfyUI templates of the library, and the file of the old setting.
+#[tauri::command(async)]
+pub fn templates_list(core: CoreState<'_>) -> Vec<Template> {
+    templates::list(core.paths(), &core.ai.settings())
+}
+
+/// What a file would be added as, for the user to confirm.
+#[tauri::command(async)]
+pub fn template_inspect(path: String) -> Result<Draft> {
+    templates::inspect(Path::new(&path))
+}
+
+#[tauri::command(async)]
+pub fn template_import(
+    core: CoreState<'_>,
+    path: String,
+    name: String,
+    slots: Vec<Slot>,
+) -> Result<Template> {
+    let template = templates::import(core.paths(), Path::new(&path), &name, slots)?;
+    templates_changed(&core);
+    Ok(template)
+}
+
+#[tauri::command(async)]
+pub fn template_remove(core: CoreState<'_>, id: String) -> Result<bool> {
+    let removed = templates::remove(core.paths(), &id)?;
+    templates_changed(&core);
+    Ok(removed)
 }
 
 // --------------------------------------------------------------------- styles

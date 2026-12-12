@@ -9,6 +9,7 @@ use windows::Win32::Graphics::Dxgi::{
 #[cfg(windows)]
 use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 
+use crate::catalog;
 use crate::config::{AiSettings, DeviceChoice};
 
 /// Video memory from which generation on the video card is comfortable.
@@ -16,6 +17,9 @@ const GENERATION_VRAM_MB: u64 = 6 * 1024;
 
 /// Video memory below which local models run better on the processor.
 const MODEL_VRAM_MB: u64 = 1024;
+
+/// The vendor number of NVIDIA cards.
+const NVIDIA: u32 = 0x10de;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -174,6 +178,21 @@ impl Hardware {
                 generator: "sdcpp-cpu",
                 slow_generation: true,
             },
+        }
+    }
+
+    /// Catalogue id of the build of stable-diffusion.cpp that makes clips
+    /// fastest here: CUDA for a card of NVIDIA with enough memory, the
+    /// proposed build of pictures otherwise.
+    pub fn video_engine(&self) -> &'static str {
+        let cuda = cfg!(windows)
+            && self
+                .best_gpu()
+                .is_some_and(|gpu| gpu.vendor == NVIDIA && gpu.memory_mb >= GENERATION_VRAM_MB);
+        if cuda {
+            catalog::GENERATOR_CUDA
+        } else {
+            self.advice().generator
         }
     }
 

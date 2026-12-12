@@ -147,6 +147,11 @@ impl Paths {
         self.root.join("styles.json")
     }
 
+    /// ComfyUI templates the user added, each with its fields beside it.
+    pub fn workflows(&self) -> PathBuf {
+        self.root.join("workflows")
+    }
+
     /// Pictures downloaded from the web, unless the settings name a folder.
     pub fn downloads(&self) -> PathBuf {
         self.root.join("downloads")

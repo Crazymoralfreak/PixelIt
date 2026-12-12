@@ -128,3 +128,180 @@ export function LayersIcon() {
     </Glyph>
   );
 }
+
+/** A star; filled for a thing that is marked. */
+export function StarIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <Glyph fill={filled ? "currentColor" : "none"}>
+      <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z" />
+    </Glyph>
+  );
+}
+
+/** One folder up. */
+export function UpIcon() {
+  return (
+    <Glyph>
+      <path d="M12 19V6" />
+      <path d="m7 11 5-5 5 5" />
+    </Glyph>
+  );
+}
+
+export function PreviousIcon() {
+  return (
+    <Glyph>
+      <path d="m14.5 6-6 6 6 6" />
+    </Glyph>
+  );
+}
+
+export function NextIcon() {
+  return (
+    <Glyph>
+      <path d="m9.5 6 6 6-6 6" />
+    </Glyph>
+  );
+}
+
+/** A view that takes the window. */
+export function ExpandIcon() {
+  return (
+    <Glyph>
+      <path d="M4 9V4h5" />
+      <path d="M20 9V4h-5" />
+      <path d="M4 15v5h5" />
+      <path d="M20 15v5h-5" />
+    </Glyph>
+  );
+}
+
+/** One more of the same request. */
+export function VariantsIcon() {
+  return (
+    <Glyph>
+      <rect x="4" y="8" width="12" height="12" rx="1.5" />
+      <path d="M8 4.5h10.5A1.5 1.5 0 0 1 20 6v10.5" />
+      <path d="M10 11v6" />
+      <path d="M7 14h6" />
+    </Glyph>
+  );
+}
+
+/** A result close to this one. */
+export function SimilarIcon() {
+  return (
+    <Glyph>
+      <path d="M4 9.5c2.7-2.6 5.3-2.6 8 0s5.3 2.6 8 0" />
+      <path d="M4 15.5c2.7-2.6 5.3-2.6 8 0s5.3 2.6 8 0" />
+    </Glyph>
+  );
+}
+
+/** A change by a prompt. */
+export function WandIcon() {
+  return (
+    <Glyph>
+      <path d="m4 20 10.5-10.5" />
+      <path d="m13 8 3 3" />
+      <path d="M18 3v4" />
+      <path d="M16 5h4" />
+      <path d="M7 4v2.5" />
+      <path d="M5.75 5.25h2.5" />
+      <path d="M19 13v2.5" />
+      <path d="M17.75 14.25h2.5" />
+    </Glyph>
+  );
+}
+
+/** A better copy: sharper, larger, with more detail. */
+export function SparklesIcon() {
+  return (
+    <Glyph>
+      <path d="m10.5 4 1.8 4.7 4.7 1.8-4.7 1.8-1.8 4.7-1.8-4.7L4 10.5l4.7-1.8z" />
+      <path d="m18 15 .8 2.2 2.2.8-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z" />
+    </Glyph>
+  );
+}
+
+export function EnlargeIcon() {
+  return (
+    <Glyph>
+      <path d="M14 4h6v6" />
+      <path d="m20 4-7 7" />
+      <path d="M10 20H4v-6" />
+      <path d="m4 20 7-7" />
+    </Glyph>
+  );
+}
+
+export function SlidersIcon() {
+  return (
+    <Glyph>
+      <path d="M4 7h9" />
+      <path d="M17 7h3" />
+      <circle cx="15" cy="7" r="2" />
+      <path d="M4 17h3" />
+      <path d="M11 17h9" />
+      <circle cx="9" cy="17" r="2" />
+    </Glyph>
+  );
+}
+
+/** A number: the seed of a picture. */
+export function HashIcon() {
+  return (
+    <Glyph>
+      <path d="M9.5 4 7.5 20" />
+      <path d="m16.5 4-2 16" />
+      <path d="M4.5 9h16" />
+      <path d="M3.5 15h16" />
+    </Glyph>
+  );
+}
+
+/** A strip of film: a storyboard. */
+export function FilmIcon() {
+  return (
+    <Glyph>
+      <rect x="3" y="5" width="18" height="14" rx="1.5" />
+      <path d="M7.5 5v14" />
+      <path d="M16.5 5v14" />
+      <path d="M3 12h4.5" />
+      <path d="M16.5 12H21" />
+    </Glyph>
+  );
+}
+
+/** The next piece after the end of a clip. */
+export function ContinueIcon() {
+  return (
+    <Glyph>
+      <path d="M4 5v14" />
+      <path d="M8 12h12" />
+      <path d="m15 7 5 5-5 5" />
+    </Glyph>
+  );
+}
+
+/** One picture: a frame of a clip. */
+export function PictureIcon() {
+  return (
+    <Glyph>
+      <rect x="3.5" y="5" width="17" height="14" rx="1.5" />
+      <circle cx="9" cy="10" r="1.5" />
+      <path d="m4 17.5 5-4.5 3.5 3 3-2.5 4.5 4" />
+    </Glyph>
+  );
+}
+
+/** More things to do, behind one button. */
+export function DotsIcon() {
+  return (
+    <Glyph fill="currentColor" stroke="none">
+      <circle cx="6" cy="12" r="1.7" />
+      <circle cx="12" cy="12" r="1.7" />
+      <circle cx="18" cy="12" r="1.7" />
+    </Glyph>
+  );
+}

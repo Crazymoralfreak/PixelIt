@@ -29,3 +29,8 @@ export function editorBaseUrl(id: number): string {
 export function editorRenderUrl(id: number, version: number): string {
   return `${origin()}/editor/${id}/render?v=${version}`;
 }
+
+/** A clip the studio has made. The player asks for it in parts. */
+export function videoUrl(path: string): string {
+  return `${origin()}/video?path=${encodeURIComponent(path)}`;
+}

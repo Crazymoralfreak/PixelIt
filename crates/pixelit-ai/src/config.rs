@@ -63,6 +63,8 @@ pub enum GenerationProvider {
     Forge,
     SdCpp,
     Cloud,
+    /// Ideogram through its own API.
+    Ideogram,
 }
 
 impl GenerationProvider {
@@ -74,6 +76,7 @@ impl GenerationProvider {
             Self::Forge => "forge",
             Self::SdCpp => "sdCpp",
             Self::Cloud => "cloud",
+            Self::Ideogram => "ideogram",
         }
     }
 
@@ -84,6 +87,7 @@ impl GenerationProvider {
             "forge" => Self::Forge,
             "sdCpp" => Self::SdCpp,
             "cloud" => Self::Cloud,
+            "ideogram" => Self::Ideogram,
             _ => Self::None,
         }
     }
@@ -141,6 +145,10 @@ pub struct Generation {
     /// `%height%`, `%steps%`, `%cfg%` placeholders; empty uses the built-in
     /// text-to-image graph.
     pub comfy_workflow: String,
+    /// The ComfyUI template requests run when they name none: empty is the
+    /// built-in graph, or the file of `comfy_workflow` when one is saved;
+    /// `builtin` is the built-in graph even then.
+    pub comfy_template: String,
     pub forge_url: String,
     /// Checkpoint name as Forge lists it; empty keeps the model loaded there.
     pub forge_checkpoint: String,
@@ -150,6 +158,9 @@ pub struct Generation {
     pub sdcpp_arguments: String,
     /// Image API of a cloud service: base address and model.
     pub cloud: Endpoint,
+    /// Ideogram: the address, empty for the service itself, and the
+    /// rendering quality in place of a model.
+    pub ideogram: Endpoint,
     pub width: u32,
     pub height: u32,
     pub steps: u32,
@@ -256,9 +267,32 @@ pub enum ModelKind {
     Embeddings,
     ControlNet,
     Upscale,
+    /// Text encoders loaded apart from a checkpoint: ComfyUI's `text_encoders`.
+    Clips,
+    /// Models without a text encoder and a VAE: ComfyUI's `diffusion_models`.
+    Diffusion,
+    /// Picture encoders of video and reference graphs: ComfyUI's `clip_vision`.
+    ClipVision,
+    /// Models that draw the frames between frames: ComfyUI's
+    /// `frame_interpolation`.
+    Interpolation,
 }
 
 impl ModelKind {
+    /// Every kind, in the order the interface lists them.
+    pub const ALL: [Self; 10] = [
+        Self::Checkpoints,
+        Self::Loras,
+        Self::Vaes,
+        Self::Embeddings,
+        Self::ControlNet,
+        Self::Upscale,
+        Self::Clips,
+        Self::Diffusion,
+        Self::ClipVision,
+        Self::Interpolation,
+    ];
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::Checkpoints => "checkpoints",
@@ -267,6 +301,10 @@ impl ModelKind {
             Self::Embeddings => "embeddings",
             Self::ControlNet => "controlNet",
             Self::Upscale => "upscale",
+            Self::Clips => "clips",
+            Self::Diffusion => "diffusion",
+            Self::ClipVision => "clipVision",
+            Self::Interpolation => "interpolation",
         }
     }
 
@@ -278,6 +316,10 @@ impl ModelKind {
             "embeddings" => Some(Self::Embeddings),
             "controlNet" => Some(Self::ControlNet),
             "upscale" => Some(Self::Upscale),
+            "clips" => Some(Self::Clips),
+            "diffusion" => Some(Self::Diffusion),
+            "clipVision" => Some(Self::ClipVision),
+            "interpolation" => Some(Self::Interpolation),
             _ => None,
         }
     }
@@ -293,6 +335,10 @@ pub struct ModelLibrary {
     pub embeddings: Vec<String>,
     pub control_net: Vec<String>,
     pub upscale: Vec<String>,
+    pub clips: Vec<String>,
+    pub diffusion: Vec<String>,
+    pub clip_vision: Vec<String>,
+    pub interpolation: Vec<String>,
 }
 
 impl ModelLibrary {
@@ -304,6 +350,10 @@ impl ModelLibrary {
             ModelKind::Embeddings => &self.embeddings,
             ModelKind::ControlNet => &self.control_net,
             ModelKind::Upscale => &self.upscale,
+            ModelKind::Clips => &self.clips,
+            ModelKind::Diffusion => &self.diffusion,
+            ModelKind::ClipVision => &self.clip_vision,
+            ModelKind::Interpolation => &self.interpolation,
         }
     }
 
@@ -315,6 +365,10 @@ impl ModelLibrary {
             ModelKind::Embeddings => &mut self.embeddings,
             ModelKind::ControlNet => &mut self.control_net,
             ModelKind::Upscale => &mut self.upscale,
+            ModelKind::Clips => &mut self.clips,
+            ModelKind::Diffusion => &mut self.diffusion,
+            ModelKind::ClipVision => &mut self.clip_vision,
+            ModelKind::Interpolation => &mut self.interpolation,
         }
     }
 }
@@ -326,6 +380,10 @@ pub struct LocalApps {
     pub comfy: LocalApp,
     pub forge: LocalApp,
     pub models: ModelLibrary,
+    /// The folder the user chose for the model files of kits. Empty keeps
+    /// the usual places: the shared folders for a ComfyUI kit, the folder
+    /// of PixelIt for a kit of the built-in engine.
+    pub kits_home: String,
     /// Adult results stay hidden until this is switched on.
     pub show_nsfw: bool,
 }
@@ -342,6 +400,7 @@ impl Default for LocalApps {
                 ..LocalApp::default()
             },
             models: ModelLibrary::default(),
+            kits_home: String::new(),
             show_nsfw: false,
         }
     }
@@ -375,14 +434,12 @@ impl LocalApps {
         if self.forge.port == 0 {
             self.forge.port = forge_port();
         }
-        for folders in [
-            &mut self.models.checkpoints,
-            &mut self.models.loras,
-            &mut self.models.vaes,
-            &mut self.models.embeddings,
-            &mut self.models.control_net,
-            &mut self.models.upscale,
-        ] {
+        self.kits_home = match self.kits_home.trim() {
+            "" => String::new(),
+            home => native_path(Path::new(home)),
+        };
+        for kind in ModelKind::ALL {
+            let folders = self.models.of_mut(kind);
             for folder in folders.iter_mut() {
                 *folder = native_path(Path::new(folder.trim()));
             }
@@ -417,11 +474,13 @@ impl Default for Generation {
             comfy_url: String::from("http://127.0.0.1:8188"),
             comfy_checkpoint: String::new(),
             comfy_workflow: String::new(),
+            comfy_template: String::new(),
             forge_url: String::from("http://127.0.0.1:7860"),
             forge_checkpoint: String::new(),
             sdcpp_model: String::new(),
             sdcpp_arguments: String::new(),
             cloud: Endpoint::default(),
+            ideogram: Endpoint::default(),
             width: 1024,
             height: 1024,
             steps: 24,
@@ -538,6 +597,7 @@ impl AiSettings {
             &mut generation.comfy_url,
             &mut generation.forge_url,
             &mut generation.cloud.url,
+            &mut generation.ideogram.url,
             &mut self.vision.url,
             &mut self.assistant.url,
         ] {
@@ -587,6 +647,8 @@ mod tests {
                     sampler: String::from(" euler_ancestral "),
                     scheduler: String::new(),
                     vae: String::from("sdxl_vae.safetensors"),
+                    clip: String::from(" clip_l.safetensors "),
+                    clip_type: String::from(" sdxl "),
                     loras: vec![
                         Lora {
                             name: String::from(" detail.safetensors "),
@@ -616,6 +678,8 @@ mod tests {
         settings.normalize();
         let tuning = &settings.generation.model_defaults[&key].tuning;
         assert_eq!(tuning.sampler, "euler_ancestral");
+        assert_eq!(tuning.clip, "clip_l.safetensors");
+        assert_eq!(tuning.clip_type, "sdxl");
         assert_eq!(tuning.loras.len(), 2);
         assert_eq!(tuning.loras[0].name, "detail.safetensors");
         assert_eq!(tuning.loras[0].weight, 4.0);

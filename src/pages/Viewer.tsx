@@ -20,7 +20,9 @@ import { folderOf, formatBytes, formatTime } from "../lib/format";
 import { FORMAT_NAMES } from "../lib/pipeline";
 import { hasMod, isMac, isTrashKey, keyLabel } from "../lib/platform";
 import type { FileEntry, FileInfo } from "../types";
+import { ActionBar } from "../components/ActionBar";
 import { Button, cx, EmptyState, PageFrame, Select, TextInput } from "../ui";
+import { BrushIcon, ClearIcon, FolderIcon, LayersIcon, TrashIcon, UpIcon } from "../ui/icons";
 
 type Sort = "name" | "date" | "size";
 
@@ -103,18 +105,16 @@ function Lightbox({ files, index, onIndex, onClose, onEdit, onTrash }: LightboxP
         <span className="lightbox-name">
           {file.name} · {index + 1} / {files.length}
         </span>
-        <Button small onClick={() => onEdit(file)}>
-          {t("viewer.edit")}
-        </Button>
-        <Button small onClick={() => api.revealPath(file.path).catch(() => undefined)}>
-          {isMac() ? t("common.revealMac") : t("common.reveal")}
-        </Button>
-        <Button small onClick={() => onTrash(file)}>
-          {t("common.delete")}
-        </Button>
-        <Button small variant="primary" onClick={onClose}>
-          {t("common.close")}
-        </Button>
+        <ActionBar
+          groups={[
+            [
+              { id: "edit", label: t("viewer.edit"), icon: <BrushIcon />, lead: true, onClick: () => onEdit(file) },
+              { id: "reveal", label: isMac() ? t("common.revealMac") : t("common.reveal"), icon: <FolderIcon />, onClick: () => api.revealPath(file.path).catch(() => undefined) },
+              { id: "delete", label: t("common.delete"), icon: <TrashIcon />, danger: true, onClick: () => onTrash(file) },
+              { id: "close", label: t("common.close"), icon: <ClearIcon />, onClick: onClose },
+            ],
+          ]}
+        />
       </div>
       <div className={cx("lightbox-stage", actual && "lightbox-stage-actual")}>
         <img
@@ -473,9 +473,19 @@ export default function ViewerPage({ active }: { active: boolean }) {
         <div className="viewer">
           <div className="viewer-main">
             <div className="viewer-bar">
-              <Button small disabled={!parent} onClick={() => parent && void showFolder(parent)}>
-                {t("viewer.up")}
-              </Button>
+              <ActionBar
+                groups={[
+                  [
+                    {
+                      id: "up",
+                      label: t("viewer.up"),
+                      icon: <UpIcon />,
+                      disabled: !parent,
+                      onClick: () => parent && void showFolder(parent),
+                    },
+                  ],
+                ]}
+              />
               <span className="viewer-path" title={folder ?? ""}>
                 {folder ?? t("viewer.looseFiles", { count: files.length })}
               </span>
@@ -497,35 +507,50 @@ export default function ViewerPage({ active }: { active: boolean }) {
             {selected.length > 0 ? (
               <div className="viewer-bar viewer-selection">
                 <span>{t("viewer.selected", { count: selected.length })}</span>
-                <Button small disabled={selected.length !== 1} onClick={() => openInEditor(selected[0])}>
-                  {t("viewer.edit")}
-                </Button>
-                <Button small onClick={() => toBatch(selected)}>
-                  {t("viewer.toBatch")}
-                </Button>
-                <Button small onClick={() => api.revealPath(selected[0]).catch(showError)}>
-                  {isMac() ? t("common.revealMac") : t("common.reveal")}
-                </Button>
-                <Button small onClick={() => void trash(selected)}>
-                  {t("common.delete")}
-                </Button>
-                <Button small variant="ghost" onClick={() => setSelected([])}>
-                  {t("viewer.deselect")}
-                </Button>
+                <ActionBar
+                  groups={[
+                    [
+                      {
+                        id: "edit",
+                        label: t("viewer.edit"),
+                        icon: <BrushIcon />,
+                        lead: true,
+                        disabled: selected.length !== 1,
+                        onClick: () => openInEditor(selected[0]),
+                      },
+                      { id: "batch", label: t("viewer.toBatch"), icon: <LayersIcon />, onClick: () => toBatch(selected) },
+                      {
+                        id: "reveal",
+                        label: isMac() ? t("common.revealMac") : t("common.reveal"),
+                        icon: <FolderIcon />,
+                        onClick: () => api.revealPath(selected[0]).catch(showError),
+                      },
+                      { id: "delete", label: t("common.delete"), icon: <TrashIcon />, danger: true, onClick: () => void trash(selected) },
+                      { id: "deselect", label: t("viewer.deselect"), icon: <ClearIcon />, onClick: () => setSelected([]) },
+                    ],
+                  ]}
+                />
               </div>
             ) : folder ? (
               <div className="viewer-bar viewer-selection">
                 <span>{t("viewer.count", { count: shown.length })}</span>
-                <Button
-                  small
-                  disabled={files.length === 0}
-                  onClick={() => {
-                    toBatch([folder]);
-                    navigate("batch");
-                  }}
-                >
-                  {t("viewer.folderToBatch")}
-                </Button>
+                <ActionBar
+                  groups={[
+                    [
+                      {
+                        id: "folderBatch",
+                        label: t("viewer.folderToBatch"),
+                        icon: <LayersIcon />,
+                        lead: true,
+                        disabled: files.length === 0,
+                        onClick: () => {
+                          toBatch([folder]);
+                          navigate("batch");
+                        },
+                      },
+                    ],
+                  ]}
+                />
               </div>
             ) : null}
             <div className="viewer-scroll">

@@ -19,7 +19,9 @@
     "edit": "Düzenle",
     "add": "Ekle",
     "change": "Değiştir",
-    "reset": "Sıfırla"
+    "reset": "Sıfırla",
+    "copyLog": "Günlüğü kopyala",
+    "findModel": "Modeli bul"
   },
   "nav": {
     "viewer": "Görüntüleyici",
@@ -55,7 +57,8 @@
       "agent": "Asistan",
       "edit": "Düzenleyici",
       "upscale": "Büyütme",
-      "refine": "Ayrıntı ekleme"
+      "refine": "Ayrıntı ekleme",
+      "video": "Video oluşturma"
     },
     "state": {
       "queued": "Sırada",
@@ -91,7 +94,7 @@
   },
   "about": {
     "text": "Görüntüleri görüntüleme, düzenleme, toplu işleme ve üretme. Her şey bilgisayarınızda çalışır; program ağa yalnızca siz istediğinizde bağlanır.",
-    "license": "MIT Lisansı",
+    "license": "Apache Lisansı 2.0",
     "whatsNew": "Yenilikler",
     "whatsNewIn": "{version} sürümündeki yenilikler",
     "noNews": "Değişiklik listesi boş",
@@ -236,7 +239,8 @@
     "restoreFaces": "Yüzleri onarma",
     "inpaint": "Nesne kaldırma",
     "aiEdit": "Yapay zekâ ile düzenleme",
-    "aiDetail": "Yapay zekâ ile ayrıntı"
+    "aiDetail": "Yapay zekâ ile ayrıntı",
+    "aiVideo": "Yapay zekâ ile video"
   },
   "op": {
     "mode": "Kip",
@@ -367,7 +371,24 @@
     "promptFromFileNone": "Dosyada kayıtlı bir istek yok.",
     "detailStrengthHint": "Üreticinin görüntüden ne kadar uzaklaşabileceği. Ayrıntı için çoğunlukla 25–45 yeter.",
     "asInStudio": "Stüdyodaki gibi",
-    "asInStudioHint": "Stüdyonun bu model için hatırladığı adımlar, isteğe bağlılık, örnekleyici, VAE, LoRA ve embedding’ler."
+    "asInStudioHint": "Stüdyonun bu model için hatırladığı adımlar, isteğe bağlılık, örnekleyici, VAE, LoRA ve embedding’ler.",
+    "videoTask": "Görev",
+    "videoImageHint": "Klip, yukarıdaki adımların verdiği resimle başlar.",
+    "videoTextHint": "Resim gönderilmez: klip yalnızca metinden oluşturulur.",
+    "videoSource": "Kaynak",
+    "videoSourceAuto": "Hazır olan ilk kaynak",
+    "videoSourceFirst": "Şu anda bu: {name}.",
+    "videoMissing": {
+      "kit": "ComfyUI’de bu görev için video şablonu yok. Wan 2.2 setini kurun.",
+      "cloudOff": "Bu bir dış hizmettir ve dış hizmetler kapalı. Stüdyonun “Video” modunda açın.",
+      "key": "Hizmetin anahtarı yok. Anahtarı stüdyonun “Video” modunda girin.",
+      "none": "Bu görev için kaynak yok. ComfyUI için bir video seti kurun veya bir dış hizmet bağlayın.",
+      "engine": "Yerel video henüz hazır değil: motor, FFmpeg ve bir model gerekir. Stüdyonun “Video” modunda tek düğmeyle hazırlayın."
+    },
+    "videoOpenStudio": "Stüdyoyu aç",
+    "videoPromptHint": "Metin olmadan adım klip oluşturmaz.",
+    "videoAuto": "Kaynağın ayarı",
+    "videoNote": "Adım her zaman sondadır. Klip, resim kaydedildikten sonra — dışa aktarmada ve toplu işlemde — oluşturulur ve stüdyo geçmişine eklenir. Önizlemede klip oluşturulmaz."
   },
   "steps": {
     "empty": "Henüz adım yok",
@@ -417,7 +438,15 @@
     "done": "Tamam",
     "anotherVariant": "Başka bir seçenek",
     "retry": "Yeniden dene",
-    "stepFailed": "{step}: {error}"
+    "stepFailed": "{step}: {error}",
+    "tray": {
+      "label": "Açık resimler",
+      "close": "“{name}” resmini kapat",
+      "unsaved": "Dışa aktarılmamış adımlar var",
+      "keys": "{next}: sonraki resim, {previous}: önceki resim",
+      "fullTitle": "{count} resim açık; düzenleyici daha fazlasını tutmaz",
+      "fullText": "Hepsinde dışa aktarılmamış adımlar var. Yenisini açmak için kapatılacak resmi seçin. Adımları kaybolur."
+    }
   },
   "batch": {
     "addFiles": "Dosya ekle",
@@ -651,8 +680,6 @@
   "studio": {
     "tabGenerate": "Üretim",
     "tabVision": "Açıklama ve metin",
-    "noProviderTitle": "Üretici seçilmedi",
-    "noProviderText": "“Modeller ve YZ” sayfasında ComfyUI, Forge, yerleşik üretici veya bir bulut hizmeti bağlayın.",
     "setUp": "Ayarla",
     "prompt": "İstek",
     "promptHint": "Görüntüde ne olması gerektiğini anlatın.",
@@ -676,8 +703,8 @@
     "provider": "Üreteç",
     "model": "Model",
     "modelCurrent": "Ayarlardan",
-    "modelLocked": "Akış belirler",
-    "modelLockedHint": "Bu akışta %checkpoint% yer tutucusu yok, bu yüzden model listesi kapalı.",
+    "modelLocked": "Şablon belirler",
+    "modelLockedHint": "Bu şablonda model alanı yok, bu yüzden model listesi kapalı.",
     "refreshModels": "Yenile",
     "improve": "İsteği iyileştir",
     "improveUndo": "Geri al",
@@ -754,7 +781,8 @@
       "edit": "Düzeltme",
       "outpaint": "Genişletme",
       "upscale": "Büyütme",
-      "refine": "Ayrıntı"
+      "refine": "Ayrıntı",
+      "video": "Video"
     },
     "builtin": {
       "photo": "Fotoğraf",
@@ -791,7 +819,7 @@
     "noticeNoPrompt": "Bu resimde kayıtlı bir istem yok, bu yüzden yalnızca büyütüldü.",
     "noticeRefineFailed": "Üretici yanıt vermedi, bu yüzden resim yalnızca büyütüldü.",
     "noticeUpscaleFailed": "Büyütücü yanıt vermedi, bu yüzden üretilen resim olduğu gibi kaldı.",
-    "tuning": "Örnekleyici, VAE, LoRA ve embedding’ler",
+    "tuning": "Örnekleyici, VAE, CLIP, LoRA ve embedding’ler",
     "tuningSilent": "Üretici yanıt vermiyor, bu yüzden listeler boş. Onu başlatın ve “Yenile”ye basın.",
     "tuningUsual": "Üreticinin seçimi",
     "tuningUsualNamed": "Olağan ({name})",
@@ -827,7 +855,184 @@
     "embeddingHint": "Bir embedding, isteğin bir sözcüğü gibi çalışır. Seçilenler isteğe ya da kaçınılacaklara kendiliğinden eklenir.",
     "embeddingPrompt": "İsteğe",
     "embeddingNegative": "Kaçınılacaklara",
-    "embeddingNone": "Embedding dosyası yok"
+    "embeddingNone": "Embedding dosyası yok",
+    "clip": "CLIP",
+    "clipHint": "Modelin içinde metin kodlayıcı yoksa ayrı bir kodlayıcı gerekir. İkinci liste onun ailesini belirler.",
+    "clipType": "Kodlayıcı ailesi",
+    "template": "Şablon",
+    "templateHint": "Şablon örnekleyiciyi, VAE’yi ve LoRA’ları kendisi belirler.",
+    "templateDefault": "Ayarlardaki gibi",
+    "templateBuiltin": "Yerleşik grafik",
+    "templateFile": "Dosyadan: {name}",
+    "templateGone": "{name} (kaldırıldı)",
+    "references": "Referanslar",
+    "referencesHint": "Sonucun nasıl görünmesi gerektiğini gösteren en çok {count} resim.",
+    "referenceAdd": "Ekle",
+    "referenceRemove": "Referansı kaldır",
+    "referencesSkipped": "Bu üretici referans almaz: resim onlar olmadan oluşturulur.",
+    "noticeReferencesSkipped": "Üretici referans almaz. Resim onlar olmadan oluşturuldu.",
+    "noticeReferencesRefused": "Hizmet referansları kabul etmedi. Resim onlar olmadan oluşturuldu.",
+    "modeVideo": "Video",
+    "video": {
+      "taskLabel": "Görev",
+      "task": {
+        "text": "Metinden",
+        "image": "Resimden",
+        "clip": "Klipten"
+      },
+      "source": "Kaynak",
+      "template": "Şablon",
+      "image": "Resim",
+      "imageHint": "Klip bu resimle başlar.",
+      "clip": "Klip",
+      "clipHint": "Değiştirilecek klip: MP4, WebM, MOV veya MKV.",
+      "clipLongest": "Değiştirilecek klip, en fazla {count} sn uzunluğunda.",
+      "clipFiles": "Klipler",
+      "changePrompt": "Ne değişecek",
+      "duration": "Süre",
+      "seconds": "{count} sn",
+      "secondsUnit": "sn",
+      "resolution": "Çözünürlük",
+      "shapeOfImage": "Klip, resmin en boy oranını alır.",
+      "shapeOfClip": "En boy oranı ve süre kaynak klipten alınır.",
+      "run": "Videoyu oluştur",
+      "slow": "Bu bilgisayarda bir klip uzun sürer: ekran kartına göre birkaç dakikadan bir saate kadar.",
+      "pending": "Klip oluşturuluyor…",
+      "emptyTitle": "Video burada görünecek",
+      "emptyText": "Bir görev ve kaynak seçin, klibi tarif edin ve “Videoyu oluştur” düğmesine basın.",
+      "animated": "Şablon hareketli bir resim kaydetti. İzlemek için dosyayı gösterin.",
+      "needKit": "ComfyUI’de bu görev için henüz video şablonu yok. Set modelleri indirir ve şablonları ekler; indirme bitince PixelIt bunları kendisi bağlar. Kendi şablonunuzu “Modeller ve YZ” sayfasında ekleyebilirsiniz.",
+      "openKits": "Setleri aç",
+      "needCloud": "{name} bir dış hizmettir: istem, resim veya klip bu bilgisayardan çıkar. Dış hizmetler şu anda kapalı.",
+      "noSource": "Bu görev için kaynak yok. ComfyUI için bir video seti kurun veya “Modeller ve YZ” sayfasında bir dış hizmet bağlayın.",
+      "frame": "Kareyi düzenleyiciye",
+      "frameFailed": "Kare henüz alınamıyor: klip yüklenene kadar bekleyip yeniden deneyin.",
+      "saveAs": "Farklı kaydet…",
+      "part": "Parça",
+      "trimmed": "Parça yeni bir klip olarak kaydedildi",
+      "trimStart": "Başlangıç",
+      "trimEnd": "Bitiş",
+      "trimToEnd": "0: klibin sonuna kadar.",
+      "trimEmpty": "Bitiş, başlangıçtan sonra olmalıdır.",
+      "trim": "Kırp",
+      "trimRange": "Kırp: {from} – {to}",
+      "toEnd": "son",
+      "trimHint": "Kırpma model gerektirmez: parça yeni bir MP4 klip olarak kaydedilir, kaynak yerinde kalır.",
+      "fromPlayer": "Oynatıcıdan",
+      "builtin": "Yerleşik",
+      "model": "Model",
+      "continue": "Devam ettir",
+      "setup": "Yerel videoyu hazırla · {size}",
+      "setupNoSize": "Yerel videoyu hazırla",
+      "setupHint": "Yerleşik kaynak için motor, FFmpeg ve bir model gerekir. PixelIt bunları tek bir işte indirip kurar.",
+      "setupParts": "Kurulacaklar: {parts}.",
+      "setupSlow": "Bu bilgisayarda yeterli belleğe sahip bir ekran kartı yok: klip çok uzun sürecek.",
+      "mediaTitle": "FFmpeg gerekli",
+      "mediaText": "Klipleri devam ettirme ve birleştirme FFmpeg ile çalışır. İndirilsin mi ({size})?",
+      "mediaInstall": "İndir",
+      "kitSetup": "{name} setini kur · {size}"
+    },
+    "board": {
+      "title": "Storyboard",
+      "open": "Bu klibin storyboard’unu aç",
+      "name": "Ad",
+      "scene": "Sahne",
+      "sceneHint": "Kahramanlar, mekân ve tarz. Her yeni parçanın isteğine eklenir.",
+      "piece": "Parça {number}",
+      "piecePrompt": "Bu parçada ne oluyor",
+      "stale": "Geçiş eskidi",
+      "missing": "Dosya bulunamadı",
+      "again": "Yeniden üret",
+      "againHint": "Parçanın aynı başlangıçla yeni bir çeşidi",
+      "rejoin": "Yeni geçişten yeniden üret",
+      "earlier": "Öne al",
+      "later": "Sona al",
+      "drop": "Çıkar",
+      "next": "Sonraki parça",
+      "addFromHistory": "Geçmişten ekle…",
+      "addFile": "Dosya ekle…",
+      "build": "Birleştir",
+      "built": "Storyboard yeni bir klipte birleştirildi",
+      "joined": "Storyboard’dan birleştirildi",
+      "hide": "Gizle",
+      "remove": "Storyboard’u sil",
+      "removeText": "Storyboard silinecek. Klipleri geçmişte kalır.",
+      "limit": "Devamın görünümü son kareye, hikâyesi metne dayanır. Dört beş devamdan sonra renk ve ayrıntılar kayabilir.",
+      "willBe": "oluşturulacak",
+      "making": "oluşturuluyor…",
+      "total": "Klip uzunluğu: {length} · parça: {count}.",
+      "nextFrom": "Kesik çizgili parça oluşturulacak olandır: {number}. parçayı sürdürür.",
+      "pick": "Değiştirmek için zaman çizelgesinde bir parça veya bir geçiş seçin.",
+      "joint": "Geçiş {from} → {to}",
+      "transition": "Geçiş efekti",
+      "fade": "Efekt süresi",
+      "fadeHint": "Efekt önceki parçanın sonunun üzerine biner, klip efektin süresi kadar kısalır. Parçalar birleştirildikten sonra klipte görünür.",
+      "cutNote": "Parçalar kare kare birbirini izler. Son kareden başlayan bir devam en iyi böyle görünür.",
+      "staleText": "{number}. parça başka bir kareden başlamıştı: önceki parça o zamandan beri değişti. Geçiş fark edilebilir.",
+      "keep": "Tut",
+      "startHere": "Başlangıç: gösterilen kare",
+      "endHere": "Bitiş: gösterilen kare",
+      "whole": "Tüm klip",
+      "cutHint": "Çubuğun kenarlarını sürükleyin veya oynatıcıyı bir karede durdurup o kareyi başlangıç ya da bitiş yapın. Sonraki parça tutulan son kareyi sürdürür.",
+      "transitions": {
+        "cut": "Kesme",
+        "fade": "Çözülme",
+        "black": "Siyahtan geçiş",
+        "slide": "Kaydırma",
+        "wipe": "Silme"
+      },
+      "wholeClip": "Tüm klip",
+      "pause": "Duraklat",
+      "fresh": "Birleştirildi",
+      "changed": "Birleştirmeden sonra değişti — taslak önizleme",
+      "unbuilt": "Henüz birleştirilmedi — taslak önizleme",
+      "draftHint": "Taslak önizleme parçaları art arda oynatır: geçiş efektleri kesme gibi görünür, parçalar arasında kısa bir duraklama olabilir. “Birleştir” klibi tam olarak gösterir.",
+      "fromHere": "Buradan sona kadar",
+      "wholeAt": "Tüm klip · parça {number} / {count}"
+    },
+    "enhance": {
+      "open": "İyileştir",
+      "title": "Klibi iyileştir",
+      "sharp": "Netlik ×2",
+      "smooth": "Akıcılık ×2",
+      "sharpBuiltin": "Her kare Real-ESRGAN modeliyle büyütülür. ComfyUI olmadan çalışır; uzun bir klip çok zaman alır, ince ayrıntılar hafifçe titreyebilir.",
+      "sharpComfy": "ComfyUI içindeki SeedVR2 ayrıntıları kareler arasında tutarlı biçimde ekler.",
+      "smoothHint": "ComfyUI içindeki RIFE ara kareleri çizer: kare hızı ikiye katlanır.",
+      "smoothNeedsKit": "Akıcılık ComfyUI ile çalışır. “Modeller ve YZ” sayfasında “Video Enhance” setini kurun.",
+      "way": "Model",
+      "needs": "İndirilmesi gerekenler: {names}.",
+      "download": "İndir · {size}",
+      "remote": "ComfyUI başka bir bilgisayarda çalışıyor: klip oraya gönderilir.",
+      "keeps": "İyileştirilen klip geçmişte yeni bir dosya olarak saklanır, kaynak yerinde kalır. Önce netlik, sonra akıcılık uygulanır.",
+      "made": "İyileştirilmiş"
+    },
+    "nextPiece": {
+      "title": "Devamı: {name}",
+      "from": "Yeni parça bu kareden, storyboard'un bittiği kareden başlar. Başka bir kareden başlamak için zaman çizelgesinde son parçanın sonunu kaydırın.",
+      "prompt": "Sonra ne olur",
+      "promptHint": "Yeni parçada ne olduğunu anlatın: eylem, kamera hareketi. Storyboard'un sahnesi isteğe kendiliğinden eklenir.",
+      "placeholder": "Örneğin: kamera yavaşça geri çekilir, kahraman dönüp sisin içine yürür",
+      "before": "Öncesi: {text}",
+      "useBefore": "Temel al"
+    },
+    "recent": {
+      "label": "Program açıldığından beri oluşturulanlar",
+      "making": "Oluşturuluyor…",
+      "board": "Bir storyboard’un parçası",
+      "keys": "{next} — sonraki sonuç, {previous} — önceki"
+    },
+    "providerChoose": "Üretici seçin",
+    "moreActions": "Diğer işlemler",
+    "improveMenu": "İyileştir",
+    "lack": {
+      "choose": "Görüntülerin neyle oluşturulacağını yukarıdaki listeden seçin. ComfyUI ve Forge, Modeller ve YZ sayfasından kurulur.",
+      "engine": "Yerleşik üretici için “{name}” bileşeni ({size}) gerekir. Bileşeni kurun veya başka bir üretici seçin.",
+      "model": "Yerleşik üretici için GGUF veya safetensors biçiminde bir Stable Diffusion model dosyası gerekir. Dosyayı veya başka bir üretici seçin.",
+      "pickModel": "Model dosyası seç…",
+      "endpoint": "Hizmetin adresi ve bir model gerekir. Bunlar Modeller ve YZ sayfasının Görüntü üretimi bölümünde ayarlanır.",
+      "key": "{name} için bir API anahtarı gerekir. Anahtarı buraya girin veya başka bir üretici seçin.",
+      "run": "Önce üreticiyi hazırlayın: neye ihtiyacı olduğu yukarıda yazıyor."
+    }
   },
   "vision": {
     "noModelTitle": "Model seçilmedi",
@@ -951,8 +1156,6 @@
     "local": "yerel",
     "checkpoint": "Model",
     "checkpointHint": "Sunucudaki modelin adı. Boş: sunucunun kendisinde seçili olan model.",
-    "workflow": "ComfyUI iş akışı",
-    "workflowHint": "API biçiminde bir iş akışı dosyası. Boş: yerleşik metinden görüntüye iş akışı.",
     "sdcppModelHint": "GGUF veya safetensors biçiminde bir Stable Diffusion model dosyası.",
     "sdcppArguments": "Ek parametreler",
     "provider": {
@@ -960,14 +1163,16 @@
       "comfy": "ComfyUI",
       "forge": "Forge / AUTOMATIC1111",
       "sdCpp": "Yerleşik üretici",
-      "cloud": "Dış hizmet"
+      "cloud": "Dış hizmet",
+      "ideogram": "Ideogram 4.6"
     },
     "providerText": {
       "none": "Görüntü üretimi kapalı.",
       "comfy": "Bu bilgisayarda veya ağınızda çalışan bir ComfyUI sunucusu.",
       "forge": "--api seçeneğiyle başlatılmış bir Forge veya AUTOMATIC1111 sunucusu.",
       "sdCpp": "PixelIt bileşenlerindeki stable-diffusion.cpp ve sizin model dosyanız.",
-      "cloud": "OpenAI uyumlu görüntü API’si olan bir hizmet ve sizin anahtarınız."
+      "cloud": "OpenAI uyumlu görüntü API’si olan bir hizmet ve sizin anahtarınız.",
+      "ideogram": "Anahtarınızla Ideogram bulut hizmeti. Referans alır ve maskeye göre düzenler."
     },
     "kind": {
       "runtime": "Çalışma ortamı",
@@ -978,7 +1183,8 @@
       "inpaint": "Nesne kaldırma",
       "faces": "Yüzleri onarma",
       "detector": "Yüz bulma",
-      "translate": "Çeviri"
+      "translate": "Çeviri",
+      "media": "Video dosyaları"
     },
     "kindText": {
       "runtime": "DirectML’li ONNX Runtime: tüm yerleşik modeller için gereklidir.",
@@ -989,7 +1195,8 @@
       "inpaint": "Boyanan alanı çevresine göre doldurur.",
       "faces": "Fotoğraflardaki yüzleri netleştirir.",
       "detector": "Onarılacak yüzleri bulur.",
-      "translate": "Bir istemi bu bilgisayarda İngilizceye çevirir."
+      "translate": "Bir istemi bu bilgisayarda İngilizceye çevirir.",
+      "media": "FFmpeg: klipleri birleştirir, karelerini çıkarır ve MP4 dosyaları yazar."
     },
     "keyPaste": "Anahtarı yapıştırın: hemen kaydedilir",
     "allowCloudTitle": "Dış hizmetlere izin verilsin mi?",
@@ -1056,7 +1263,11 @@
         "vaes": "VAE",
         "embeddings": "Embeddings",
         "controlNet": "ControlNet",
-        "upscale": "Upscalers"
+        "upscale": "Upscalers",
+        "clips": "Text encoders (CLIP)",
+        "diffusion": "Diffusion models",
+        "clipVision": "CLIP Vision",
+        "interpolation": "Frame interpolation"
       },
       "sources": {
         "civitai": "CivitAI",
@@ -1094,7 +1305,100 @@
       "saveTo": "Şuraya kaydedilir: {path}",
       "showFile": "Dosyayı göster"
     },
-    "notSupportedYet": "Henüz desteklenmiyor"
+    "notSupportedYet": "Henüz desteklenmiyor",
+    "ideogramText": "İstekler ve resimler api.ideogram.ai adresine gider. Anahtar, Ideogram sitesindeki API ayarlarında oluşturulur.",
+    "ideogramQuality": "Kalite",
+    "ideogramQualityHint": "Kalite yükseldikçe bir resim daha uzun sürer ve daha pahalı olur.",
+    "ideogramQualities": {
+      "very_low": "En hızlı",
+      "low": "Hızlı",
+      "medium": "Standart",
+      "high": "Yüksek"
+    },
+    "ideogramNeedsCloud": "Ideogram bir dış hizmettir. Kullanmak için dış hizmetlere isteklere izin verin.",
+    "templates": {
+      "title": "ComfyUI şablonları",
+      "hint": "ComfyUI’de Workflow → Export (API) ile kaydedilmiş bir grafik. PixelIt içinde istek, resim, boyut ve tohum alanlarını bulur.",
+      "add": "Şablon ekle…",
+      "default": "Varsayılan şablon",
+      "defaultHint": "Bir istek veya adım kendi şablonunu belirtmediğinde çalışır. Yerleşik grafik, formdaki model ve ayarlarla çizer.",
+      "reveal": "Dosyayı göster",
+      "forget": "Kaldır",
+      "noFieldsShort": "Alan yok",
+      "removeTitle": "Şablon silinsin mi?",
+      "removeText": "“{name}” şablonu kitaplıktan silinecek. Onu belirten adımlar artık çalışmaz.",
+      "added": "“{name}” şablonu eklendi",
+      "importTitle": "Yeni şablon",
+      "importAdd": "Ekle",
+      "name": "Ad",
+      "makes": "Sonuç",
+      "fieldsText": "PixelIt bu alanları çalıştırmadan önce doldurur. Rolleri denetleyin: rolü olmayan alan dosyadaki gibi kalır.",
+      "noFields": "Dosyada doldurulacak alan bulunamadı. Şablon eklenebilir: olduğu gibi çalışır.",
+      "mark": "Dosya metnindeki bir işaret",
+      "roleNone": "Doldurma",
+      "role": {
+        "prompt": "İstek",
+        "negative": "Olumsuz istek",
+        "image": "Resim",
+        "reference": "Referans",
+        "video": "Klip",
+        "width": "Genişlik",
+        "height": "Yükseklik",
+        "seed": "Tohum",
+        "steps": "Adımlar",
+        "cfg": "CFG",
+        "model": "Model",
+        "length": "Kareler",
+        "fps": "Saniyedeki kare"
+      },
+      "output": {
+        "image": "Resim",
+        "video": "Video"
+      },
+      "task": {
+        "create": "Metinden resim",
+        "edit": "Resim düzenleme",
+        "textVideo": "Metinden video",
+        "imageVideo": "Resimden video",
+        "clipVideo": "Klipten video",
+        "enhance": "Klip iyileştirme"
+      },
+      "origin": {
+        "kit": "Bir setten",
+        "file": "Dosyadan"
+      }
+    },
+    "kits": {
+      "title": "Model setleri",
+      "text": "Bir set, tek bir iş türü için gereken model dosyalarını içerir. “Yerleşik motor” işaretli setleri PixelIt kendisi çalıştırır. Diğerleri ComfyUI şablonlarıyla gelir: dosyalar ortak model klasörlerine, şablonlar şablon kitaplığına eklenir.",
+      "textNoComfy": "“ComfyUI” işaretli setler ComfyUI içinde çalışır. Yukarıdan kurun veya klasörünü gösterin; böyle bir setin dosyaları ve şablonları şimdiden indirilebilir.",
+      "ready": "Kurulu",
+      "install": "Kur · {size}",
+      "addTemplates": "Şablonları ekle",
+      "licence": "Lisans",
+      "gated": "Yazar dosyaları koşullar kabul edildikten sonra verir. Model sayfasını açın, koşulları kabul edin ve yukarıya bir Hugging Face anahtarı kaydedin.",
+      "outdated": "Bu setin şablonları ComfyUI {version} veya daha yenisini ister. ComfyUI’yi yukarıdaki kartından güncelleyin.",
+      "about": {
+        "ideogram46": "Açıklamadan resim ve sözle düzenleme, hatasız yazılarla. 24 GB belleği olan ekran kartı için int8 sürümü. Kullanım koşulları “Lisans” düğmesinin ardında.",
+        "wan22": "Metinden ve resimden klipler: beş saniyeye kadar, 720p. 8 GB ve üzeri ekran kartı için 5B sürümü.",
+        "wan22-gguf": "Yerleşik motorla metinden ve resimden klipler: en çok beş saniye, 720p, sessiz. En az 8 GB bellekli ekran kartı. Yerel video bu setle başlar.",
+        "ltx23-gguf": "Yerleşik motorla metinden ve resimden sesli klipler: en çok on saniye, 1024×576. En az 12 GB bellekli ekran kartı; 16 GB ile daha rahat.",
+        "minimax-h3-gguf": "Yerleşik motorla metinden ve resimden sesli klipler: en çok on beş saniye, 1344×768. Dosyalar yaklaşık 35 GB yer tutar ve 24 GB bellekli bir ekran kartı gerekir; daha küçüğünde klip çok uzun sürer veya başarısız olur.",
+        "video-enhance": "Hazır klipleri ComfyUI içinde iyileştirir: SeedVR2 netliği iki katına çıkarır, RIFE kare hızını ikiye katlar. Klibin “İyileştir” düğmesiyle başlatılır."
+      },
+      "engine": "Yerleşik motor",
+      "sound": "Sesli",
+      "memory": "Görüntü belleği en az {count} GB",
+      "lowMemory": "Bu bilgisayarın ekran kartında {have} GB bellek var, set en az {need} GB ister: klip başarısız olabilir veya çok uzun sürebilir.",
+      "licenceNamed": "Lisans: {name}",
+      "home": "Set klasörü",
+      "homeNone": "Standart klasörler",
+      "homeUsual": "ComfyUI modelleri onun model klasörlerine, yerleşik motorun modelleri PixelIt’in veri klasörüne indirilir. Setleri başka bir yerde tutmak için kendi klasörünüzü seçin.",
+      "homeChosen": "Yeni setler bu klasöre indirilir. PixelIt dosyaları alt klasörlere yerleştirir ve bunları ComfyUI’ye ve yerleşik motora kendisi bağlar. Daha önce indirilen setler yerinde kalır ve çalışmaya devam eder.",
+      "folder": "Klasör: {path}",
+      "folderNext": "Şuraya indirilecek: {path}",
+      "noFolder": "Set dosyaları için henüz klasör yok. Bir set klasörü seçin veya ComfyUI’yi kurun."
+    }
   },
   "assistant": {
     "newChat": "Yeni sohbet",
@@ -1264,7 +1568,39 @@
     "refineNeedsGenerator": "Ayrıntı, ComfyUI veya Forge ile eklenir. Üretici olarak bunlardan birini seçin.",
     "refineNoPrompt": "Bu resimde kayıtlı bir istem yok, bu yüzden ayrıntı eklenemiyor.",
     "refineTooLarge": "Resim ayrıntı eklemek için çok büyük: uzun kenarı {side} px, en fazla {limit} px olabilir.",
-    "heicCodecMissingMac": "Sistem HEIC dosyasini okuyamadi"
+    "heicCodecMissingMac": "Sistem HEIC dosyasini okuyamadi",
+    "comfyNode": "ComfyUI’nin {node} düğümü durdu: {message}",
+    "comfyNoClip": "Bu modelde metin kodlayıcı (CLIP) yok. VAE’nin yanındaki “CLIP” satırından birini seçin veya kodlayıcısı içinde olan bir model alın.",
+    "comfyStopped": "ComfyUI iş akışını durdurdu ve neden belirtmedi",
+    "comfyMissingFile": "ComfyUI’de “{value}” dosyası yok. {node} düğümü ona ihtiyaç duyuyor; yeri {folder} klasörü.",
+    "comfyMissingValue": "{node} düğümü {input} alanında “{value}” değerini kabul etmiyor: ComfyUI sunucusunda böyle bir değer yok.",
+    "comfyMissingNode": "ComfyUI sunucusunda {node} düğümü yok. Bu düğümü getiren eklentiyi kurun veya ComfyUI’yi güncelleyin.",
+    "comfyRefused": "ComfyUI iş akışını kabul etmedi: {message}",
+    "workflowUiFormat": "Bu dosya ComfyUI arayüzü için kaydedilmiş. Grafiği Workflow → Export (API) ile kaydedin ve o dosyayı ekleyin.",
+    "templateMissing": "“{name}” ComfyUI şablonu kitaplıkta yok",
+    "templateNeedsImage": "“{name}” şablonu bir kaynak resim ister",
+    "templateNeedsVideo": "“{name}” şablonu bir kaynak klip ister",
+    "templateTakesNoImage": "“{name}” şablonu yalnızca metinden çizer. Bir resmi düzenlemek için düzenleme şablonunu veya yerleşik grafiği seçin.",
+    "templateMakesVideo": "“{name}” şablonu video oluşturur. Onu “Video” modunda çalıştırın.",
+    "templateMakesPicture": "“{name}” şablonu resim oluşturur. Video için bir video şablonu seçin.",
+    "kitGated": "Hugging Face “{name}” setinin dosyalarını vermedi. Model sayfasında koşulları kabul edin ve bir Hugging Face anahtarı kaydedin.",
+    "trimFailed": "Klip kırpılamadı",
+    "videoFailed": "Video oluşturulamadı",
+    "videoNeedsClip": "Değiştirilecek klibi seçin",
+    "videoNeedsImage": "Klibin başlayacağı resmi seçin",
+    "videoNoSource": "Bu görev için hazır bir video kaynağı yok. Stüdyonun “Video” modunda yerel videoyu hazırlayın veya bir dış hizmet bağlayın.",
+    "videoNoTemplate": "ComfyUI’de bu görev için video şablonu yok. “Modeller ve YZ” sayfasında Wan 2.2 setini kurun veya kendi şablonunuzu ekleyin.",
+    "videoStalled": "Hizmet {minutes} dk boyunca ilerleme bildirmedi, bekleme durduruldu. Klip yine de oluşturulmuş olabilir: hizmetteki hesabınıza bakın.",
+    "videoTaskUnsupported": "{source} bu görevi yapmıyor. Başka bir kaynak seçin.",
+    "mediaMissing": "FFmpeg kurulu değil: video dosyalarıyla çalışmak için gerekli",
+    "mediaFailed": "FFmpeg klibi işleyemedi",
+    "enhanceNeedsComfy": "Akıcılık ComfyUI ile çalışır: “Modeller ve YZ” sayfasında “Video Enhance” setini kurun.",
+    "sequenceEmpty": "Storyboard’da parça yok",
+    "sequenceMissing": "Storyboard bulunamadı",
+    "sequenceNoRequest": "Bu parçanın isteği yok: kırpılmış, birleştirilmiş, iyileştirilmiş veya dosyadan eklenmiş. Yerine yeni bir klip koyun.",
+    "videoNoEngine": "Yerleşik video motoru kurulu değil. Stüdyonun “Video” modunda yerel videoyu hazırlayın.",
+    "videoNoModel": "Yerleşik video motorunun modeli yok. “Modeller ve YZ” sayfasında Wan 2.2 (5B) GGUF setini kurun.",
+    "videoTooSlow": "Motor klibi {hours} saatte bitiremedi ve durduruldu. Daha kısa veya daha küçük bir klip seçin."
   },
   "native": {
     "tray": {
@@ -1306,6 +1642,9 @@
       "pictures": "Görüntüler",
       "allFiles": "Tüm dosyalar",
       "openFolder": "Klasör seç"
+    },
+    "job": {
+      "videoSetup": "Yerel video"
     }
   },
   "english": {

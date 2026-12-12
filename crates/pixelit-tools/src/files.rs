@@ -37,7 +37,10 @@ the prompt describes the picture, an empty one sends 'highly detailed, sharp foc
 the strength is near 35, omitted fields come from the settings; \
 factor 1 runs upscaler and fits the picture back to the same size, 2 or 4 enlarges, \
 builtin or an empty upscaler with a factor is Real-ESRGAN, factor 0 runs no upscaler; \
-refine asks the generator after the upscaler). \
+refine asks the generator after the upscaler); \
+aiVideo{task:image|text,prompt,source:comfy|kling|luma|runway,duration,aspect,resolution} (makes a clip once the picture is written and keeps it \
+with the generated files of the studio; image starts the clip from the picture, text sends the prompt alone; \
+an empty source is the first one that is ready). \
 Output fields: format (same|auto|jpeg|png|webp|avif|jxl|tiff|gif|bmp), quality 1..100, lossless, \
 target {kind:'bytes',bytes} or {kind:'quality',score}, metadata {mode:keep|strip}, \
 naming (template such as '{name}-{width}'), conflict (rename|skip). Omitted fields take defaults.";

@@ -6,6 +6,7 @@ pub mod agents;
 pub mod apps;
 pub mod files;
 pub mod neural;
+pub mod storyboard;
 pub mod studio;
 pub mod web;
 pub mod work;

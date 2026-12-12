@@ -14,12 +14,14 @@ import {
   type Incoming,
   type IncomingFile,
   type IncomingLink,
+  type ModelSearch,
   type Page,
 } from "./app/context";
 import { parseChangelog, ReleaseNotes, type Release } from "./components/Changelog";
 import { activeJobs, JobsDialog } from "./components/JobsPanel";
 import { I18nProvider, useT } from "./i18n";
-import { blobToBase64, isTextTarget, pastedLink, pastedPicture } from "./lib/clipboard";
+import { blobToBase64, copyText, isTextTarget, pastedLink, pastedPicture } from "./lib/clipboard";
+import { errorCopy, errorLog, missingModel, type MissingModel } from "./lib/errors";
 import { newPipeline } from "./lib/pipeline";
 import { setPlatform } from "./lib/platform";
 import AboutPage from "./pages/About";
@@ -34,13 +36,17 @@ import StudioPage from "./pages/Studio";
 import ToolsPage from "./pages/Tools";
 import ViewerPage from "./pages/Viewer";
 import WebPage from "./pages/Web";
-import type { AiStatus, AppError, AppInfo, JobInfo, Pipeline, Recipe, Settings, UpdateStatus } from "./types";
+import type { AiStatus, AppError, AppInfo, JobInfo, ModelKind, Pipeline, Recipe, Settings, UpdateStatus } from "./types";
 import { Button, cx, Modal, TextInput } from "./ui";
 
 interface Toast {
   id: number;
   text: string;
   error: boolean;
+  /** The text with the whole answer of the server, offered for copying. */
+  copy?: string;
+  /** A model file the error names, offered to the search. */
+  model?: MissingModel;
 }
 
 interface Boot {
@@ -53,6 +59,8 @@ interface Boot {
 }
 
 const TOAST_MS = 6000;
+/** A toast with a button stays long enough to reach it. */
+const TOAST_ACTION_MS = 20000;
 
 function isFinished(job: JobInfo): boolean {
   return job.state === "done" || job.state === "failed" || job.state === "cancelled";
@@ -204,6 +212,7 @@ function Shell({ boot, onInfo }: { boot: Boot; onInfo: (info: AppInfo) => void }
   const [editorPath, setEditorPath] = useState<string | null>(null);
   const [webLink, setWebLink] = useState<IncomingLink | null>(null);
   const [studioDrop, setStudioDrop] = useState<IncomingFile | null>(null);
+  const [modelSearch, setModelSearch] = useState<ModelSearch | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [confirming, setConfirming] = useState<{ options: ConfirmOptions; done: (ok: boolean) => void } | null>(
     null,
@@ -246,20 +255,32 @@ function Shell({ boot, onInfo }: { boot: Boot; onInfo: (info: AppInfo) => void }
     }
   }, [settings.theme]);
 
-  const pushToast = useCallback((text: string, error: boolean) => {
+  const pushToast = useCallback((toast: Omit<Toast, "id">) => {
     const id = nextToast.current++;
-    setToasts((current) => [...current.slice(-3), { id, text, error }]);
-    window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), TOAST_MS);
+    setToasts((current) => [...current.slice(-3), { ...toast, id }]);
+    const stays = toast.copy !== undefined || toast.model !== undefined ? TOAST_ACTION_MS : TOAST_MS;
+    window.setTimeout(() => setToasts((current) => current.filter((item) => item.id !== id)), stays);
   }, []);
 
-  const notify = useCallback((text: string) => pushToast(text, false), [pushToast]);
+  const dropToast = useCallback((id: number) => {
+    setToasts((current) => current.filter((item) => item.id !== id));
+  }, []);
+
+  const notify = useCallback((text: string) => pushToast({ text, error: false }), [pushToast]);
 
   const showError = useCallback(
     (error: unknown) => {
       const appError = toAppError(error);
-      if (appError.code !== "cancelled") {
-        pushToast(errorText(appError), true);
+      if (appError.code === "cancelled") {
+        return;
       }
+      const text = errorText(appError);
+      pushToast({
+        text,
+        error: true,
+        copy: errorLog(appError) === "" ? undefined : errorCopy(text, appError),
+        model: missingModel(appError) ?? undefined,
+      });
     },
     [errorText, pushToast],
   );
@@ -401,10 +422,20 @@ function Shell({ boot, onInfo }: { boot: Boot; onInfo: (info: AppInfo) => void }
     [navigate],
   );
 
+  const leaveEditor = useCallback(() => setEditorPath(null), []);
+
   const openLink = useCallback(
     (url: string) => {
       setWebLink({ url, token: nextIncoming.current++ });
       navigate("web");
+    },
+    [navigate],
+  );
+
+  const findModel = useCallback(
+    (kind: ModelKind, text: string) => {
+      setModelSearch({ kind, text, token: nextIncoming.current++ });
+      navigate("ai");
     },
     [navigate],
   );
@@ -535,9 +566,12 @@ function Shell({ boot, onInfo }: { boot: Boot; onInfo: (info: AppInfo) => void }
       openPaths,
       editorPath,
       openInEditor,
+      leaveEditor,
       webLink,
       openLink,
       studioDrop,
+      modelSearch,
+      findModel,
       confirm,
       askName,
       notify,
@@ -565,9 +599,12 @@ function Shell({ boot, onInfo }: { boot: Boot; onInfo: (info: AppInfo) => void }
       openPaths,
       editorPath,
       openInEditor,
+      leaveEditor,
       webLink,
       openLink,
       studioDrop,
+      modelSearch,
+      findModel,
       confirm,
       askName,
       notify,
@@ -682,7 +719,34 @@ function Shell({ boot, onInfo }: { boot: Boot; onInfo: (info: AppInfo) => void }
       <div className="toasts">
         {toasts.map((toast) => (
           <div key={toast.id} className={cx("toast", toast.error && "toast-error")}>
-            {toast.text}
+            <div className="toast-text">{toast.text}</div>
+            {toast.copy !== undefined || toast.model ? (
+              <div className="toast-actions">
+                {toast.model ? (
+                  <Button
+                    small
+                    onClick={() => {
+                      if (toast.model) {
+                        findModel(toast.model.kind, toast.model.name);
+                      }
+                      dropToast(toast.id);
+                    }}
+                  >
+                    {t("common.findModel")}
+                  </Button>
+                ) : null}
+                {toast.copy !== undefined ? (
+                  <Button
+                    small
+                    onClick={() => {
+                      void copyText(toast.copy ?? "").then((copied) => copied && notify(t("common.copied")));
+                    }}
+                  >
+                    {t("common.copyLog")}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ))}
       </div>

@@ -5,7 +5,6 @@
 //! when outside services are allowed; otherwise the saved model name is shown
 //! and nothing is sent.
 
-use std::fs;
 use std::time::Duration;
 
 use pixelit_core::Result;
@@ -14,8 +13,10 @@ use serde::Serialize;
 
 use crate::config::{AiSettings, GenerationProvider};
 use crate::generate;
+use crate::ideogram;
 use crate::llm;
 use crate::net::Net;
+use crate::templates::{self, Role};
 
 /// One model the interface can offer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -26,8 +27,8 @@ pub struct GenerationModel {
 }
 
 /// Models of a generator, and whether the user can pick one.
-/// A custom ComfyUI workflow that has no `%checkpoint%` placeholder decides
-/// the model itself, so the list is not selectable.
+/// A ComfyUI template without a field for the model decides the model
+/// itself, so with such a template in the settings the list is not selectable.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelList {
@@ -51,22 +52,35 @@ pub fn list(
             models: Vec::new(),
             selectable: false,
         }),
-        GenerationProvider::Comfy => comfy(net, settings),
+        GenerationProvider::Comfy => comfy(net, paths, settings),
         GenerationProvider::Forge => forge(net, settings),
         GenerationProvider::SdCpp => Ok(sdcpp(paths, settings)),
         GenerationProvider::Cloud => cloud(net, settings),
+        GenerationProvider::Ideogram => Ok(ideogram_qualities()),
     }
 }
 
-fn comfy(net: &Net, settings: &AiSettings) -> Result<ModelList> {
-    let workflow = settings.generation.comfy_workflow.trim();
-    let selectable = workflow.is_empty() || workflow_takes_checkpoint(workflow);
-    if !selectable {
-        return Ok(ModelList {
-            models: Vec::new(),
-            selectable: false,
-        });
+/// The rendering qualities of Ideogram stand where other generators list models.
+fn ideogram_qualities() -> ModelList {
+    ModelList {
+        models: ideogram::QUALITIES
+            .into_iter()
+            .map(|name| GenerationModel {
+                id: name.to_owned(),
+                name: format!("Ideogram 4.6 · {name}"),
+            })
+            .collect(),
+        selectable: true,
     }
+}
+
+fn comfy(net: &Net, paths: &Paths, settings: &AiSettings) -> Result<ModelList> {
+    // The list is read for every template: a request may ask for another
+    // one than the settings name.
+    let selectable = match templates::chosen(paths, settings, "") {
+        Ok(Some(loaded)) => loaded.template.has(Role::Model),
+        Ok(None) | Err(_) => true,
+    };
     let base = settings.generation.comfy_url.as_str();
     let key = crate::generate::access(settings, base)?;
     let answer = net.get_json(
@@ -81,14 +95,7 @@ fn comfy(net: &Net, settings: &AiSettings) -> Result<ModelList> {
             name,
         })
         .collect();
-    Ok(ModelList {
-        models,
-        selectable: true,
-    })
-}
-
-fn workflow_takes_checkpoint(path: &str) -> bool {
-    fs::read_to_string(path).map_or(true, |text| text.contains("%checkpoint%"))
+    Ok(ModelList { models, selectable })
 }
 
 fn forge(net: &Net, settings: &AiSettings) -> Result<ModelList> {
@@ -180,12 +187,18 @@ pub struct Options {
     pub samplers: Vec<String>,
     pub schedulers: Vec<String>,
     pub vaes: Vec<String>,
+    /// Text encoders that load apart from a checkpoint, and the families the
+    /// generator knows. Empty for a generator that loads none.
+    pub clips: Vec<String>,
+    pub clip_types: Vec<String>,
     pub loras: Vec<String>,
     pub embeddings: Vec<String>,
     /// The sampler and the schedule used when none is chosen; empty when the
     /// generator decides that itself.
     pub sampler: String,
     pub scheduler: String,
+    /// The family of a text encoder used when none is chosen.
+    pub clip_type: String,
 }
 
 /// Asks `provider` for its samplers, schedules, VAE and LoRA files.
@@ -201,9 +214,10 @@ pub fn options(net: &Net, settings: &AiSettings, provider: GenerationProvider) -
     match provider {
         GenerationProvider::Comfy => comfy_options(net, settings),
         GenerationProvider::Forge => forge_options(net, settings),
-        GenerationProvider::None | GenerationProvider::SdCpp | GenerationProvider::Cloud => {
-            Ok(Options::default())
-        }
+        GenerationProvider::None
+        | GenerationProvider::SdCpp
+        | GenerationProvider::Cloud
+        | GenerationProvider::Ideogram => Ok(Options::default()),
     }
 }
 
@@ -224,15 +238,19 @@ fn comfy_options(net: &Net, settings: &AiSettings) -> Result<Options> {
     let choices = |node: &str, input: &str| {
         ask(node).map_or_default(|answer| generate::comfy_choices(&answer, node, input))
     };
+    let clips = ask("CLIPLoader").unwrap_or_default();
     Ok(Options {
         supported: true,
         samplers: generate::comfy_choices(&sampler, "KSampler", "sampler_name"),
         schedulers: generate::comfy_choices(&sampler, "KSampler", "scheduler"),
         vaes: choices("VAELoader", "vae_name"),
+        clips: generate::comfy_choices(&clips, "CLIPLoader", "clip_name"),
+        clip_types: generate::comfy_choices(&clips, "CLIPLoader", "type"),
         loras: choices("LoraLoader", "lora_name"),
         embeddings: generate::comfy_embeddings(net, base, key.as_deref()),
         sampler: generate::COMFY_SAMPLER.to_owned(),
         scheduler: generate::COMFY_SCHEDULER.to_owned(),
+        clip_type: generate::COMFY_CLIP_TYPE.to_owned(),
     })
 }
 
@@ -258,8 +276,7 @@ fn forge_options(net: &Net, settings: &AiSettings) -> Result<Options> {
         vaes: Vec::new(),
         loras: list("loras", &["name"]),
         embeddings: ask("embeddings").map_or_default(|answer| forge_embeddings(&answer)),
-        sampler: String::new(),
-        scheduler: String::new(),
+        ..Options::default()
     })
 }
 
@@ -304,11 +321,14 @@ pub fn chosen_model<'a>(
         GenerationProvider::Forge => settings.generation.forge_checkpoint.as_str(),
         GenerationProvider::SdCpp => settings.generation.sdcpp_model.as_str(),
         GenerationProvider::Cloud => settings.generation.cloud.model.as_str(),
+        GenerationProvider::Ideogram => settings.generation.ideogram.model.as_str(),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -372,14 +392,38 @@ mod tests {
     }
 
     #[test]
-    fn a_workflow_without_the_placeholder_is_not_selectable() {
+    fn a_workflow_without_the_placeholder_has_its_own_model() {
         let folder = tempfile::tempdir().unwrap();
+        let paths = Paths::at(folder.path());
         let path = folder.path().join("flow.json");
-        fs::write(&path, r#"{"text":"%prompt%"}"#).unwrap();
-        assert!(!workflow_takes_checkpoint(&path.display().to_string()));
-        fs::write(&path, r#"{"ckpt":"%checkpoint%"}"#).unwrap();
-        assert!(workflow_takes_checkpoint(&path.display().to_string()));
-        assert!(workflow_takes_checkpoint("missing-workflow.json"));
+        let mut settings = AiSettings::default();
+        settings.generation.comfy_workflow = path.display().to_string();
+        let takes_model = |settings: &AiSettings| {
+            templates::chosen(&paths, settings, "")
+                .unwrap()
+                .unwrap()
+                .template
+                .has(Role::Model)
+        };
+        fs::write(
+            &path,
+            r#"{"1":{"class_type":"X","inputs":{"text":"%prompt%"}}}"#,
+        )
+        .unwrap();
+        assert!(!takes_model(&settings));
+        fs::write(
+            &path,
+            r#"{"1":{"class_type":"X","inputs":{"ckpt":"%checkpoint%"}}}"#,
+        )
+        .unwrap();
+        assert!(takes_model(&settings));
+    }
+
+    #[test]
+    fn the_qualities_of_ideogram_stand_for_models() {
+        let list = ideogram_qualities();
+        assert!(list.selectable);
+        assert_eq!(list.models.len(), ideogram::QUALITIES.len());
     }
 
     #[test]

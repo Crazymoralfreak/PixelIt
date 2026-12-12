@@ -12,6 +12,7 @@ pub mod console;
 pub mod integration;
 pub mod protocol;
 pub mod shell;
+pub mod trim;
 pub mod update;
 
 use std::sync::Arc;
@@ -185,6 +186,8 @@ fn run_window() -> i32 {
             commands::apps::apps_search,
             commands::apps::apps_preview,
             commands::apps::apps_download,
+            commands::apps::kits_list,
+            commands::apps::kit_install,
             commands::neural::ai_models,
             commands::studio::generate_start,
             commands::studio::generation_models,
@@ -197,9 +200,29 @@ fn run_window() -> i32 {
             commands::studio::generated_export,
             commands::studio::generated_upscale,
             commands::studio::generated_refine,
+            commands::studio::generated_save_as,
+            commands::studio::video_options,
+            commands::studio::video_setup,
+            commands::studio::video_prepare,
+            commands::studio::video_start,
+            commands::studio::video_trim,
+            commands::studio::video_frame,
+            commands::storyboard::video_continue,
+            commands::storyboard::video_enhance_options,
+            commands::storyboard::video_enhance,
+            commands::storyboard::sequences_list,
+            commands::storyboard::sequence_save,
+            commands::storyboard::sequence_open,
+            commands::storyboard::sequence_remove,
+            commands::storyboard::sequence_regenerate,
+            commands::storyboard::sequence_build,
             commands::studio::generation_options,
             commands::studio::generator_status,
             commands::studio::upscalers_list,
+            commands::studio::templates_list,
+            commands::studio::template_inspect,
+            commands::studio::template_import,
+            commands::studio::template_remove,
             commands::studio::styles_list,
             commands::studio::style_save,
             commands::studio::style_remove,

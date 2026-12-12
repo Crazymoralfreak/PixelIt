@@ -14,8 +14,11 @@ import type {
   Chat,
   ChatSummary,
   CollageSpec,
+  ComfyTemplate,
   Comparison,
   EditorInfo,
+  EnhanceChoice,
+  EnhanceRequest,
   Estimate,
   FileEntry,
   FileInfo,
@@ -35,17 +38,21 @@ import type {
   PictureParameters,
   Stroke,
   Style,
+  TemplateDraft,
+  TemplateSlot,
   Generated,
   IconRequest,
   ImageFormat,
   JobInfo,
   JournalEntry,
+  Kit,
   PdfSpec,
   Permission,
   Pipeline,
   Recipe,
   RenderInfo,
   SearchSource,
+  Sequence,
   ServerConfig,
   ServerStatus,
   Settings,
@@ -54,6 +61,10 @@ import type {
   UndoReport,
   UpdateInfo,
   UpdateStatus,
+  VideoContinuation,
+  VideoRequest,
+  VideoSetup,
+  VideoSourceChoice,
   VisionTask,
   WatchRule,
   WebImage,
@@ -208,6 +219,8 @@ export const api = {
     }),
   appsDownload: (hit: ModelHit) => invoke<number>("apps_download", { hit }),
   appsPreview: (url: string) => invoke<PreviewImage>("apps_preview", { url }),
+  kitsList: () => invoke<Kit[]>("kits_list"),
+  kitInstall: (id: string) => invoke<number>("kit_install", { id }),
   aiModels: (url: string) => invoke<string[]>("ai_models", { url }),
   /** The history entry is the result of the returned job. */
   generateStart: (
@@ -219,6 +232,12 @@ export const api = {
     /** 1 keeps the size and runs the upscaler. 2 or 4 enlarges. 0 keeps the generated size. */
     upscale: number,
   ) => invoke<number>("generate_start", { start: { request, source, strokes, expand, confirmed, upscale } }),
+  templatesList: () => invoke<ComfyTemplate[]>("templates_list"),
+  /** What a file would be added as. Rejects for a graph saved in the interface format. */
+  templateInspect: (path: string) => invoke<TemplateDraft>("template_inspect", { path }),
+  templateImport: (path: string, name: string, slots: TemplateSlot[]) =>
+    invoke<ComfyTemplate>("template_import", { path, name, slots }),
+  templateRemove: (id: string) => invoke<boolean>("template_remove", { id }),
   generationModels: (provider: string) => invoke<ModelList>("generation_models", { provider }),
   /** Samplers, schedules, VAE and LoRA files. Rejects when the generator does not answer. */
   generationOptions: (provider: string) => invoke<GenerationOptions>("generation_options", { provider }),
@@ -235,6 +254,44 @@ export const api = {
   generatedUpscale: (file: string, factor: number) => invoke<number>("generated_upscale", { file, factor }),
   /** Detail painted in at the same size. The history entry is the result of the returned job. */
   generatedRefine: (file: string, confirmed: boolean) => invoke<number>("generated_refine", { file, confirmed }),
+  /** Copies one generated file to the place the user chose. */
+  generatedSaveAs: (file: string, target: string) => invoke<void>("generated_save_as", { file, target }),
+  /** The video sources with the tasks, lengths and shapes each one takes. */
+  videoOptions: () => invoke<VideoSourceChoice[]>("video_options"),
+  /** What local video still needs: the engine, FFmpeg, a kit of models and the size of their downloads. */
+  videoSetup: () => invoke<VideoSetup>("video_setup"),
+  /** Installs what local video still needs as one job. */
+  videoPrepare: () => invoke<number>("video_prepare"),
+  /**
+   * The history entry is the result of the returned job. With `continues`
+   * the clip is the next piece of that one, and the result is the clip
+   * joined from all the pieces.
+   */
+  videoStart: (request: VideoRequest, confirmed: boolean, continues = "") =>
+    invoke<number>("video_start", { request, confirmed, continues }),
+  /** Takes the last frame of a clip for its next piece and tells the request the clip was made with. */
+  videoContinue: (file: string) => invoke<VideoContinuation>("video_continue", { file }),
+  /** What is in place for making clips sharper and smoother. */
+  videoEnhanceOptions: () => invoke<EnhanceChoice>("video_enhance_options"),
+  /** The history entry of the better clip is the result of the returned job. */
+  videoEnhance: (request: EnhanceRequest, confirmed: boolean) => invoke<number>("video_enhance", { request, confirmed }),
+  sequencesList: () => invoke<Sequence[]>("sequences_list"),
+  /** Keeps the order, the kept parts and the texts of a storyboard. */
+  sequenceSave: (sequence: Sequence) => invoke<Sequence>("sequence_save", { sequence }),
+  /** The storyboard a clip belongs to; a clip without one starts its own. */
+  sequenceOpen: (file: string) => invoke<Sequence>("sequence_open", { file }),
+  /** Forgets a storyboard; its clips stay in the history. */
+  sequenceRemove: (id: string) => invoke<boolean>("sequence_remove", { id }),
+  /** Makes a piece again; `joint` starts it from the frame the piece before ends with now. The storyboard is the result of the job. */
+  sequenceRegenerate: (id: string, index: number, joint: boolean, confirmed: boolean) =>
+    invoke<number>("sequence_regenerate", { remake: { id, index, joint }, confirmed }),
+  /** Joins the pieces into a new clip; its history entry is the result of the job. */
+  sequenceBuild: (id: string) => invoke<number>("sequence_build", { id }),
+  /** Cuts the part between two moments out of a clip; an end of 0 keeps the rest. */
+  videoTrim: (file: string, startMs: number, endMs: number) =>
+    invoke<GeneratedRecord>("video_trim", { file, startMs, endMs }),
+  /** Keeps a frame of a clip, sent as a PNG in Base64, and returns its file. */
+  videoFrame: (file: string, data: string) => invoke<string>("video_frame", { file, data }),
   upscalersList: () => invoke<Upscaler[]>("upscalers_list"),
   stylesList: () => invoke<Style[]>("styles_list"),
   styleSave: (style: Style) => invoke<Style>("style_save", { style }),

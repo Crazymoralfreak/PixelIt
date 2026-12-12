@@ -26,12 +26,17 @@ pub enum Kind {
     Detector,
     /// M2M100 model that translates a prompt into English.
     Translate,
+    /// FFmpeg: joins clips, takes frames out of them and writes MP4 files.
+    Media,
 }
 
 impl Kind {
     /// Components live in `components`, models in `models`.
     pub fn is_component(self) -> bool {
-        matches!(self, Self::Runtime | Self::Pdf | Self::Generator)
+        matches!(
+            self,
+            Self::Runtime | Self::Pdf | Self::Generator | Self::Media
+        )
     }
 }
 
@@ -130,6 +135,7 @@ impl Entry {
             }
             Kind::Runtime
             | Kind::Pdf
+            | Kind::Media
             | Kind::Background
             | Kind::Upscale
             | Kind::Inpaint
@@ -147,6 +153,9 @@ impl Entry {
 pub const RUNTIME: &str = "onnxruntime";
 pub const PDFIUM: &str = "pdfium";
 pub const DETECTOR: &str = "yunet";
+pub const FFMPEG: &str = "ffmpeg";
+/// The build of stable-diffusion.cpp for NVIDIA cards.
+pub const GENERATOR_CUDA: &str = "sdcpp-cuda";
 
 const IMAGENET_MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const IMAGENET_STD: [f32; 3] = [0.229, 0.224, 0.225];
@@ -262,6 +271,25 @@ const SDCPP_CPU_DOWNLOADS: &[Download] = &[Download {
 #[cfg(not(windows))]
 const SDCPP_CPU_DOWNLOADS: &[Download] = &[];
 
+/// The CUDA build and the CUDA libraries it loads, unpacked side by side.
+#[cfg(windows)]
+const SDCPP_CUDA_DOWNLOADS: &[Download] = &[
+    Download {
+        url: "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1122-3b12781/sd-master-3b12781-bin-win-cuda12-x64.zip",
+        bytes: 413_082_709,
+        checksum: Checksum::Sha256("34169b12181ae75e520d662bdccefd89095ba02d79c3ccb9568531afea1c3dd1"),
+        unpack: Unpack::All,
+    },
+    Download {
+        url: "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1122-3b12781/cudart-sd-bin-win-cu12-x64.zip",
+        bytes: 563_452_046,
+        checksum: Checksum::Sha256("fe20366827d357c00797eebb58244dddab7fd9a348d70090c3871004c320f38d"),
+        unpack: Unpack::All,
+    },
+];
+#[cfg(not(windows))]
+const SDCPP_CUDA_DOWNLOADS: &[Download] = &[];
+
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 const SDCPP_METAL_DOWNLOADS: &[Download] = &[Download {
     url: "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1122-3b12781/sd-master-3b12781-bin-Darwin-macOS-26.7.2-arm64.zip",
@@ -271,6 +299,32 @@ const SDCPP_METAL_DOWNLOADS: &[Download] = &[Download {
 }];
 #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
 const SDCPP_METAL_DOWNLOADS: &[Download] = &[];
+
+/// One program without libraries of its own, from the builds the
+/// `ffmpeg-static` project republishes with their hashes.
+#[cfg(windows)]
+const FFMPEG_DOWNLOADS: &[Download] = &[Download {
+    url: "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64",
+    bytes: 82_797_568,
+    checksum: Checksum::Sha256("04e1307997530f9cf2fe35cba2ca7e8875ca91da02f89d6c7243df819c94ad00"),
+    unpack: Unpack::File("ffmpeg.exe"),
+}];
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const FFMPEG_DOWNLOADS: &[Download] = &[Download {
+    url: "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-arm64",
+    bytes: 45_568_216,
+    checksum: Checksum::Sha256("a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584"),
+    unpack: Unpack::File("ffmpeg"),
+}];
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+const FFMPEG_DOWNLOADS: &[Download] = &[Download {
+    url: "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-x64",
+    bytes: 78_862_176,
+    checksum: Checksum::Sha256("ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894"),
+    unpack: Unpack::File("ffmpeg"),
+}];
+#[cfg(not(any(windows, target_os = "macos")))]
+const FFMPEG_DOWNLOADS: &[Download] = &[];
 
 pub const ENTRIES: &[Entry] = &[
     Entry {
@@ -290,6 +344,18 @@ pub const ENTRIES: &[Entry] = &[
         license: "Apache-2.0",
         source: "https://github.com/bblanchon/pdfium-binaries",
         downloads: PDFIUM_DOWNLOADS,
+        requires: &[],
+        spec: Spec::None,
+    },
+    // The builds of the generator, the fastest first: the first installed
+    // one runs.
+    Entry {
+        id: GENERATOR_CUDA,
+        kind: Kind::Generator,
+        name: "stable-diffusion.cpp (CUDA)",
+        license: "MIT; NVIDIA CUDA redistributable licence",
+        source: "https://github.com/leejet/stable-diffusion.cpp",
+        downloads: SDCPP_CUDA_DOWNLOADS,
         requires: &[],
         spec: Spec::None,
     },
@@ -320,6 +386,16 @@ pub const ENTRIES: &[Entry] = &[
         license: "MIT",
         source: "https://github.com/leejet/stable-diffusion.cpp",
         downloads: SDCPP_METAL_DOWNLOADS,
+        requires: &[],
+        spec: Spec::None,
+    },
+    Entry {
+        id: FFMPEG,
+        kind: Kind::Media,
+        name: "FFmpeg 6.1.1",
+        license: "GPL-3.0-or-later",
+        source: "https://ffmpeg.org",
+        downloads: FFMPEG_DOWNLOADS,
         requires: &[],
         spec: Spec::None,
     },

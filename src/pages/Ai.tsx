@@ -8,6 +8,7 @@ import { JobRow } from "../components/JobsPanel";
 import { PathField } from "../components/PathField";
 import { useT } from "../i18n";
 import { formatBytes } from "../lib/format";
+import { IDEOGRAM_URL, hostOf } from "../lib/generation";
 import { isMac } from "../lib/platform";
 import type {
   AiSettings,
@@ -36,6 +37,7 @@ import {
 } from "../ui";
 import { AppsTab } from "./ai/Apps";
 import { McpTab } from "./ai/Mcp";
+import { TemplatesField } from "./ai/Templates";
 
 /** OpenAI-compatible hosts. Choosing one fills the address; the field stays editable. */
 const ENDPOINT_PRESETS = [
@@ -68,11 +70,15 @@ const KINDS: readonly ComponentKind[] = [
   "detector",
   "translate",
   "generator",
+  "media",
   "pdf",
 ];
 /** Tasks the one-click setup covers with one model each. */
 const STARTER_KINDS: readonly ComponentKind[] = ["background", "upscale", "inpaint", "faces"];
-const PROVIDERS: readonly GenerationProvider[] = ["none", "comfy", "forge", "sdCpp", "cloud"];
+const PROVIDERS: readonly GenerationProvider[] = ["none", "comfy", "forge", "sdCpp", "cloud", "ideogram"];
+
+/** The rendering qualities of Ideogram, the cheapest first. */
+const IDEOGRAM_QUALITIES = ["very_low", "low", "medium", "high"] as const;
 /** Answers of a server that mean "the key is missing or wrong". */
 const KEY_STATUSES: readonly string[] = ["401", "403"];
 const SERVER_NAMES: Record<FoundServer["kind"], string> = {
@@ -125,13 +131,6 @@ function ServerAction({
   }
 }
 
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-}
 
 /** The key of a server: whether one is stored, and the text typed for a new one. */
 interface ServerKey {
@@ -346,6 +345,44 @@ function EndpointFields({ value, onChange, onAllowCloud }: EndpointFieldsProps) 
         ) : null}
       </Field>
       <KeyField serverKey={serverKey} />
+    </>
+  );
+}
+
+/** Ideogram: the quality of its pictures and the key of the service. */
+function IdeogramFields({
+  value,
+  allowed,
+  onChange,
+  onAllowCloud,
+}: {
+  value: Endpoint;
+  /** The outside services are switched on. */
+  allowed: boolean;
+  onChange: (value: Endpoint) => void;
+  onAllowCloud: (host: string) => Promise<boolean>;
+}) {
+  const { t, td } = useT();
+  const serverKey = useServerKey(value.url.trim() === "" ? IDEOGRAM_URL : value.url);
+  const quality = IDEOGRAM_QUALITIES.find((name) => name === value.model) ?? "medium";
+  return (
+    <>
+      <p className="tool-text">{t("ai.ideogramText")}</p>
+      <Field label={t("ai.ideogramQuality")} hint={t("ai.ideogramQualityHint")}>
+        <Select
+          value={quality}
+          options={IDEOGRAM_QUALITIES.map((name) => ({ value: name, label: td(`ai.ideogramQualities.${name}`) }))}
+          onChange={(model) => onChange({ ...value, model })}
+        />
+      </Field>
+      <KeyField serverKey={serverKey} />
+      {allowed ? null : (
+        <Field label="" hint={t("ai.ideogramNeedsCloud")}>
+          <Button small onClick={() => void onAllowCloud(serverKey.host)}>
+            {t("ai.allowCloudYes")}
+          </Button>
+        </Field>
+      )}
     </>
   );
 }
@@ -702,14 +739,7 @@ function ProvidersTab({
                 wide
               />
             </Field>
-            <Field label={t("ai.workflow")} hint={t("ai.workflowHint")}>
-              <PathField
-                kind="file"
-                filter={{ name: "JSON", extensions: ["json"] }}
-                value={generation.comfyWorkflow}
-                onChange={(comfyWorkflow) => setGeneration({ comfyWorkflow })}
-              />
-            </Field>
+            <TemplatesField generation={generation} onGeneration={setGeneration} />
           </>
         ) : null}
         {generation.provider === "forge" ? (
@@ -752,6 +782,14 @@ function ProvidersTab({
             onAllowCloud={allowCloud}
           />
         ) : null}
+        {generation.provider === "ideogram" ? (
+          <IdeogramFields
+            value={generation.ideogram}
+            allowed={draft.allowCloud}
+            onChange={(ideogram) => setGeneration({ ideogram })}
+            onAllowCloud={allowCloud}
+          />
+        ) : null}
         {generation.provider === "none" ? null : (
           <>
             <Field label={t("op.size")}>
@@ -785,8 +823,15 @@ function ProvidersTab({
 
 export default function AiPage({ active }: { active: boolean }) {
   const { t } = useT();
-  const { ai, refreshAi, showError } = useApp();
+  const { ai, refreshAi, showError, modelSearch } = useApp();
   const [tab, setTab] = useState<"components" | "apps" | "providers" | "mcp">("components");
+
+  // A model the search is asked for lives on the applications tab.
+  useEffect(() => {
+    if (modelSearch) {
+      setTab("apps");
+    }
+  }, [modelSearch]);
 
   useEffect(() => {
     if (active) {

@@ -148,12 +148,15 @@ fn enc(text: &str) -> String {
 
 fn civitai_type(kind: ModelKind) -> &'static str {
     match kind {
-        ModelKind::Checkpoints => "Checkpoint",
+        // A model without its text encoder is listed among the checkpoints.
+        ModelKind::Checkpoints | ModelKind::Diffusion => "Checkpoint",
         ModelKind::Loras => "LORA",
         ModelKind::Vaes => "VAE",
         ModelKind::Embeddings => "TextualInversion",
         ModelKind::ControlNet => "Controlnet",
         ModelKind::Upscale => "Upscaler",
+        // CivitAI has no type for encoders; the few it has are filed as "Other".
+        ModelKind::Clips | ModelKind::ClipVision | ModelKind::Interpolation => "Other",
     }
 }
 

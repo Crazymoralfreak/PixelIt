@@ -3,27 +3,29 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, toAppError } from "../../api";
 import { useApp } from "../../app/context";
-import { JobRow, jobAmount } from "../../components/JobsPanel";
+import { JobRow } from "../../components/JobsPanel";
 import { PathField } from "../../components/PathField";
 import { useT } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
-import { formatDuration } from "../../lib/format";
 import { isMac } from "../../lib/platform";
-import type {
-  AiSettings,
-  AiStatus,
-  AppCard,
-  AppKind,
-  AppLog,
-  AppsStatus,
-  JobInfo,
-  ModelHit,
-  ModelKind,
-  SearchSource,
-  UpdateInfo,
+import {
+  MODEL_KINDS,
+  type AiSettings,
+  type AiStatus,
+  type AppCard,
+  type AppKind,
+  type AppLog,
+  type AppsStatus,
+  type JobInfo,
+  type ModelHit,
+  type ModelKind,
+  type SearchSource,
+  type UpdateInfo,
 } from "../../types";
-import { Button, Checkbox, Field, IconButton, Modal, Progress, Section, Segmented, Select, Tag, TextInput, cx } from "../../ui";
+import { Button, Checkbox, Field, IconButton, Modal, Section, Segmented, Select, Tag, TextInput, cx } from "../../ui";
 import { ClearIcon, CopyIcon, DownloadIcon, FileIcon, LayersIcon, OpenIcon, PlayIcon, RefreshIcon, StopIcon, TrashIcon } from "../../ui/icons";
+import { KitsSection } from "./Kits";
+import { HUGGING_FACE, HostKey, LoadState, installJob } from "./Loads";
 
 type ResultView = "list" | "grid";
 type SortId = "downloads" | "rating" | "newest";
@@ -134,7 +136,6 @@ function ModelPicture({ url, frame }: { url: string; frame: "card" | "stage" | "
 }
 
 const PROGRAMS: readonly AppKind[] = ["comfy", "forge"];
-const KINDS: readonly ModelKind[] = ["checkpoints", "loras", "vaes", "embeddings", "controlNet", "upscale"];
 const SOURCES: readonly SearchSource[] = ["civitai", "civarchive", "huggingface", "openmodeldb"];
 
 function knownProgram(kind: AppKind): AppKind {
@@ -201,6 +202,10 @@ function knownKind(kind: ModelKind): ModelKind {
     case "embeddings":
     case "controlNet":
     case "upscale":
+    case "clips":
+    case "diffusion":
+    case "clipVision":
+    case "interpolation":
       return kind;
     default: {
       const unreachable: never = kind;
@@ -221,34 +226,6 @@ function knownSource(source: SearchSource): SearchSource {
       return unreachable;
     }
   }
-}
-
-function jobFor(jobs: JobInfo[], title: string) {
-  return jobs.find(
-    (item) =>
-      item.kind === "install" &&
-      item.title === title &&
-      (item.state === "queued" || item.state === "running" || item.state === "paused"),
-  );
-}
-
-/** A download as a card or a row can hold it: the bar, the share, the amount and the time left. */
-function LoadState({ job }: { job: JobInfo }) {
-  const { t, td } = useT();
-  const share = job.total > 0 ? `${Math.min(100, Math.floor((job.done / job.total) * 100))}%` : td(`jobs.state.${job.state}`);
-  const amount = jobAmount(job);
-  return (
-    <div className="model-load">
-      <Progress done={job.done} total={job.state === "queued" ? 1 : job.total} />
-      <div className="model-load-text">
-        <span>{share}</span>
-        {amount ? <span>{amount}</span> : null}
-      </div>
-      {job.etaSeconds !== null && job.state === "running" ? (
-        <div className="model-load-text">{t("jobs.eta", { time: formatDuration(job.etaSeconds) })}</div>
-      ) : null}
-    </div>
-  );
 }
 
 /** "Download", or "Cancel" while the file of this model is on its way. */
@@ -432,7 +409,7 @@ function ProgramCard({
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [logOpen, setLogOpen] = useState(card.state === "running");
   const [warnRemove, setWarnRemove] = useState(false);
-  const job = jobFor(jobs, card.kind);
+  const job = installJob(jobs, card.kind);
   const stabilityHome = card.kind === "comfy" ? status.stabilityComfy : status.stabilityForge;
 
   const run = (action: () => Promise<unknown>) => {
@@ -658,7 +635,7 @@ function Folders({
           {t("ai.apps.fillModels")}
         </Button>
       ) : null}
-      {KINDS.map((kind) => (
+      {MODEL_KINDS.map((kind) => (
         <Field key={kind} label={td(`ai.apps.kind.${knownKind(kind)}`)}>
           <div className="model-folders">
             {models[kind].length === 0 ? (
@@ -759,80 +736,31 @@ function ModelState({
   );
 }
 
-/** A CivitAI key, stored for that host and sent with a download from the site. */
-function CivitaiKey() {
-  const { t } = useT();
-  const { notify, showError } = useApp();
-  const host = "civitai.com";
-  const [stored, setStored] = useState(false);
-  const [typed, setTyped] = useState("");
-
-  useEffect(() => {
-    let alive = true;
-    api
-      .aiKeyHas(host)
-      .then((has) => alive && setStored(has))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const save = (text: string) => {
-    const key = text.trim();
-    if (key === "") {
-      return;
+/** The catalogue that has files of a kind: encoders and bare models live on Hugging Face. */
+function sourceFor(kind: ModelKind, current: SearchSource): SearchSource {
+  switch (kind) {
+    case "clips":
+    case "diffusion":
+    case "clipVision":
+    case "interpolation":
+      return "huggingface";
+    case "checkpoints":
+    case "loras":
+    case "vaes":
+    case "embeddings":
+    case "controlNet":
+    case "upscale":
+      return current;
+    default: {
+      const unreachable: never = kind;
+      return unreachable;
     }
-    api
-      .aiKeySet(host, key)
-      .then(() => {
-        setStored(true);
-        setTyped("");
-        notify(t("ai.keySaved"));
-      })
-      .catch(showError);
-  };
-
-  return (
-    <Field label={t("ai.key")} hint={isMac() ? t("ai.keyHintMac", { host }) : t("ai.keyHint", { host })}>
-      {stored ? (
-        <>
-          <Tag tone="ok">{t("ai.keyStored")}</Tag>
-          <Button
-            small
-            onClick={() => {
-              api
-                .aiKeyDelete(host)
-                .then(() => setStored(false))
-                .catch(showError);
-            }}
-          >
-            {t("common.delete")}
-          </Button>
-        </>
-      ) : (
-        <TextInput
-          value={typed}
-          onChange={setTyped}
-          type="password"
-          autoComplete="off"
-          placeholder={t("ai.keyPaste")}
-          onBlur={() => save(typed)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              save(typed);
-            }
-          }}
-          wide
-        />
-      )}
-    </Field>
-  );
+  }
 }
 
 function Search({ ai, onSettings }: { ai: AiStatus; onSettings: (settings: AiSettings) => Promise<boolean> }) {
   const { t, td } = useT();
-  const { jobs, showError, notify } = useApp();
+  const { jobs, showError, notify, modelSearch } = useApp();
   const [source, setSource] = useState<SearchSource>("civitai");
   const [text, setText] = useState("");
   const [kind, setKind] = useState<ModelKind>("checkpoints");
@@ -855,7 +783,7 @@ function Search({ ai, onSettings }: { ai: AiStatus; onSettings: (settings: AiSet
   const told = useRef(new Set<number>());
   cursorRef.current = cursor;
   const chosen = opened ? withFile(opened, fileIndex) : null;
-  const openedJob = chosen ? jobFor(jobs, chosen.fileName) : undefined;
+  const openedJob = chosen ? installJob(jobs, chosen.fileName) : undefined;
   const shots = opened?.previews ?? [];
   const shownShot = shots[Math.min(shot, Math.max(shots.length - 1, 0))] ?? "";
 
@@ -911,14 +839,15 @@ function Search({ ai, onSettings }: { ai: AiStatus; onSettings: (settings: AiSet
     setFileIndex(0);
   };
 
-  const ask = (nextCursor: string, append: boolean) => {
+  const ask = (nextCursor: string, append: boolean, wanted?: { source: SearchSource; text: string; kind: ModelKind }) => {
     if (loadingRef.current) {
       return;
     }
     loadingRef.current = true;
     setLoading(true);
+    const query = wanted ?? { source, text, kind };
     api
-      .appsSearch(source, text, kind, sort, period, baseModel, hideInstalled, nextCursor)
+      .appsSearch(query.source, query.text, query.kind, sort, period, baseModel, hideInstalled, nextCursor)
       .then((page) => {
         setHits((current) => {
           if (!append) {
@@ -940,6 +869,25 @@ function Search({ ai, onSettings }: { ai: AiStatus; onSettings: (settings: AiSet
       });
   };
 
+  // A model named by an error or a form: the fields are filled and the catalogue is asked at once.
+  const askedToken = useRef(0);
+  useEffect(() => {
+    if (!modelSearch || modelSearch.token === askedToken.current) {
+      return;
+    }
+    askedToken.current = modelSearch.token;
+    const wanted = { source: sourceFor(modelSearch.kind, source), text: modelSearch.text, kind: modelSearch.kind };
+    setSource(wanted.source);
+    setText(wanted.text);
+    setKind(wanted.kind);
+    setHideInstalled(false);
+    if (wanted.text !== "") {
+      ask("", false, wanted);
+    }
+    // Runs once for every hand-over; the fields it reads are the ones it sets.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelSearch]);
+
   useEffect(() => {
     const node = sentinel.current;
     if (!node || !cursor) {
@@ -955,7 +903,7 @@ function Search({ ai, onSettings }: { ai: AiStatus; onSettings: (settings: AiSet
   }, [cursor, source, text, kind, sort, period, baseModel, hideInstalled, showNsfw]);
 
   return (
-    <Section title={t("ai.apps.search")} collapsible defaultOpen={false}>
+    <Section title={t("ai.apps.search")} collapsible defaultOpen={modelSearch !== null} openToken={modelSearch?.token}>
       <p className="tool-text">{t("ai.apps.searchText")}</p>
       <Field label={t("ai.apps.source")}>
         <Select
@@ -964,14 +912,15 @@ function Search({ ai, onSettings }: { ai: AiStatus; onSettings: (settings: AiSet
           onChange={setSource}
         />
       </Field>
-      {source === "civitai" || source === "civarchive" ? <CivitaiKey /> : null}
+      {source === "civitai" || source === "civarchive" ? <HostKey host="civitai.com" /> : null}
+      {source === "huggingface" ? <HostKey host={HUGGING_FACE} /> : null}
       <Field label={t("ai.apps.query")}>
         <TextInput value={text} onChange={setText} wide />
       </Field>
       <Field label={t("ai.apps.modelKind")}>
         <Select
           value={kind}
-          options={KINDS.map((item) => ({ value: item, label: td(`ai.apps.kind.${knownKind(item)}`) }))}
+          options={MODEL_KINDS.map((item) => ({ value: item, label: td(`ai.apps.kind.${knownKind(item)}`) }))}
           onChange={setKind}
         />
       </Field>
@@ -1024,7 +973,7 @@ function Search({ ai, onSettings }: { ai: AiStatus; onSettings: (settings: AiSet
       {view === "list"
         ? visible.map((hit) => {
             const place = placeOf(hit);
-            const job = jobFor(jobs, hit.fileName);
+            const job = installJob(jobs, hit.fileName);
             const failed = jobs.find((item) => item.kind === "install" && item.title === hit.fileName && item.state === "failed")?.error;
             return (
               <div key={`${hit.source}-${hit.url}`} className="component model-row" onClick={() => openHit(hit)}>
@@ -1045,7 +994,7 @@ function Search({ ai, onSettings }: { ai: AiStatus; onSettings: (settings: AiSet
         <div className="model-grid">
           {visible.map((hit) => {
             const place = placeOf(hit);
-            const job = jobFor(jobs, hit.fileName);
+            const job = installJob(jobs, hit.fileName);
             const failed = jobs.find((item) => item.kind === "install" && item.title === hit.fileName && item.state === "failed")?.error;
             return (
               <div key={`${hit.source}-${hit.url}`} className="model-card" onClick={() => openHit(hit)}>
@@ -1179,6 +1128,7 @@ export function AppsTab({
           : null}
       </Section>
       {status ? <Folders ai={ai} status={status} onSettings={onSettings} onChanged={refresh} /> : null}
+      <KitsSection ai={ai} />
       <Search ai={ai} onSettings={onSettings} />
     </>
   );

@@ -1,16 +1,22 @@
-// Every picture the studio has kept, newest first: grouped by the request,
-// as a plain grid, or as a list with the request beside each picture.
+// Every picture and clip the studio has kept, newest first: grouped by the
+// request, as a plain grid, or as a list with the request beside each one.
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { thumbUrl } from "../../api/urls";
 import { useAppEvent } from "../../api/events";
 import { useApp } from "../../app/context";
+import { ActionBar, type Act } from "../../components/ActionBar";
 import { useT } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
 import { hasMod, isMac } from "../../lib/platform";
+import { isClip } from "../../lib/video";
 import type { GeneratedPicture, GeneratedRecord, HistoryView, Style } from "../../types";
 import { Button, Checkbox, EmptyState, Field, Segmented, TextInput } from "../../ui";
+import { CopyIcon, ExpandIcon, FilmIcon, RefreshIcon, StarIcon } from "../../ui/icons";
+import { ClipDialog } from "./ClipDialog";
+import { ClipPlayer } from "./ClipPlayer";
+import { EnhanceDialog } from "./Enhance";
 import { PictureDialog, type PictureItem } from "./PictureDialog";
 import { useUpscale } from "./upscale";
 
@@ -44,6 +50,8 @@ export function History({
   onVariants,
   onSimilar,
   onEdit,
+  onContinue,
+  onStoryboard,
 }: {
   styles: Style[];
   onRepeat: (record: GeneratedRecord) => void;
@@ -51,6 +59,10 @@ export function History({
   onVariants: (record: GeneratedRecord) => void;
   onSimilar: (record: GeneratedRecord, file: string) => void;
   onEdit: (file: string) => void;
+  /** Starts the next piece of a clip. */
+  onContinue: (file: string) => void;
+  /** Opens the storyboard of a clip. */
+  onStoryboard: (file: string) => void;
 }) {
   const { t, td } = useT();
   const { ai, refreshAi, addToQueue, notify, showError, openInEditor, confirm } = useApp();
@@ -61,6 +73,9 @@ export function History({
   const [picked, setPicked] = useState<string[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const [refining, setRefining] = useState(false);
+  const [enhancing, setEnhancing] = useState<string | null>(null);
+  // The clips that are pieces of a storyboard or were joined from one.
+  const [boarded, setBoarded] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | null>(null);
   const saved: HistoryView = ai?.settings.generation.historyView ?? "groups";
   const [view, setView] = useState<HistoryView>(saved);
@@ -78,6 +93,15 @@ export function History({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useAppEvent("generated:changed", reload);
+
+  const reloadBoards = () => {
+    api
+      .sequencesList()
+      .then((found) => setBoarded(new Set(found.flatMap((item) => [item.built, ...item.pieces.map((piece) => piece.file)]))))
+      .catch(() => setBoarded(new Set()));
+  };
+  useEffect(reloadBoards, []);
+  useAppEvent("sequences:changed", reloadBoards);
 
   const needle = query.trim().toLowerCase();
   const shown = records
@@ -182,41 +206,60 @@ export function History({
       .filter((part) => part !== "")
       .join(" · ");
 
-  const copyButton = (record: GeneratedRecord) => (
-    <Button small disabled={promptOf(record) === ""} onClick={() => copy(promptOf(record))}>
-      {t("studio.copyPrompt")}
-    </Button>
-  );
+  const copyAct = (record: GeneratedRecord): Act => ({
+    id: "copy",
+    label: t("studio.copyPrompt"),
+    icon: <CopyIcon />,
+    disabled: promptOf(record) === "",
+    onClick: () => copy(promptOf(record)),
+  });
 
-  const favoriteButton = (picture: GeneratedPicture) => (
-    <Button small onClick={() => void favorite(picture.file, !picture.favorite)}>
-      {picture.favorite ? t("studio.unfavorite") : t("studio.favorite")}
-    </Button>
-  );
+  const favoriteAct = (picture: GeneratedPicture): Act => ({
+    id: "favorite",
+    label: picture.favorite ? t("studio.unfavorite") : t("studio.favorite"),
+    icon: <StarIcon filled={picture.favorite} />,
+    on: picture.favorite,
+    onClick: () => void favorite(picture.file, !picture.favorite),
+  });
+
+  const openAct = (index: number): Act => ({ id: "open", label: t("studio.open"), icon: <ExpandIcon />, onClick: () => setOpen(index) });
+
+  /** The mark of a clip that belongs to a storyboard; it opens the strip. */
+  const boardActs = (picture: GeneratedPicture): Act[] =>
+    boarded.has(picture.file)
+      ? [{ id: "board", label: t("studio.board.title"), hint: t("studio.board.open"), icon: <FilmIcon />, onClick: () => onStoryboard(picture.file) }]
+      : [];
 
   const check = (picture: GeneratedPicture) => (
     <Checkbox checked={picked.includes(picture.file)} onChange={() => toggle(picture.file, addKeys())} label="" />
   );
+
+  /** The picture of a tile or a row: a thumbnail, or the first frame of a clip. */
+  const face = (picture: GeneratedPicture, index: number, side: number) =>
+    isClip(picture.file) ? (
+      <ClipPlayer file={picture.file} tile onClick={(event) => toggle(picture.file, event)} onDoubleClick={() => setOpen(index)} />
+    ) : (
+      <img
+        src={thumbUrl({ path: picture.file, modified: 0 }, side)}
+        alt=""
+        draggable={false}
+        onClick={(event) => toggle(picture.file, event)}
+        onDoubleClick={() => setOpen(index)}
+      />
+    );
+
+  /** Clips stay out of the batch: it works on pictures. */
+  const pickedPictures = picked.filter((file) => !isClip(file));
 
   /** A picture with its buttons; `record` adds the button that copies the request. */
   const tile = (picture: GeneratedPicture, record?: GeneratedRecord) => {
     const index = flat.findIndex((item) => item.picture.file === picture.file);
     return (
       <div key={picture.file} className="gallery-item" title={record ? promptOf(record) : undefined}>
-        <img
-          src={thumbUrl({ path: picture.file, modified: 0 }, TILE)}
-          alt=""
-          draggable={false}
-          onClick={(event) => toggle(picture.file, event)}
-          onDoubleClick={() => setOpen(index)}
-        />
+        {face(picture, index, TILE)}
         <div className="gallery-actions">
           {check(picture)}
-          {favoriteButton(picture)}
-          <Button small onClick={() => setOpen(index)}>
-            {t("studio.open")}
-          </Button>
-          {record ? copyButton(record) : null}
+          <ActionBar groups={[[favoriteAct(picture), openAct(index), ...boardActs(picture), ...(record ? [copyAct(record)] : [])]]} />
         </div>
       </div>
     );
@@ -231,7 +274,7 @@ export function History({
               <strong>{record.prompt || t("studio.noPrompt")}</strong>
               <span className="studio-group-side">
                 <span className="tool-text">{about(record)}</span>
-                {copyButton(record)}
+                <ActionBar groups={[[copyAct(record)]]} />
               </span>
             </header>
             <div className="studio-grid">{record.pictures.map((picture) => tile(picture))}</div>
@@ -245,13 +288,7 @@ export function History({
             {flat.map((item, index) => (
               <div key={item.picture.file} className="studio-row">
                 {check(item.picture)}
-                <img
-                  src={thumbUrl({ path: item.picture.file, modified: 0 }, ROW)}
-                  alt=""
-                  draggable={false}
-                  onClick={(event) => toggle(item.picture.file, event)}
-                  onDoubleClick={() => setOpen(index)}
-                />
+                {face(item.picture, index, ROW)}
                 <div className="studio-row-text">
                   <strong title={promptOf(item.record)}>{promptOf(item.record) || t("studio.noPrompt")}</strong>
                   <span>
@@ -261,14 +298,23 @@ export function History({
                   </span>
                 </div>
                 <div className="studio-row-actions">
-                  {copyButton(item.record)}
-                  <Button small disabled={promptOf(item.record) === ""} onClick={() => onRepeat(item.record)}>
-                    {t("studio.repeat")}
-                  </Button>
-                  {favoriteButton(item.picture)}
-                  <Button small onClick={() => setOpen(index)}>
-                    {t("studio.open")}
-                  </Button>
+                  <ActionBar
+                    groups={[
+                      [
+                        favoriteAct(item.picture),
+                        openAct(index),
+                        ...boardActs(item.picture),
+                        copyAct(item.record),
+                        {
+                          id: "repeat",
+                          label: t("studio.repeat"),
+                          icon: <RefreshIcon />,
+                          disabled: promptOf(item.record) === "",
+                          onClick: () => onRepeat(item.record),
+                        },
+                      ],
+                    ]}
+                  />
                 </div>
               </div>
             ))}
@@ -295,9 +341,10 @@ export function History({
           </Button>
           <Button
             small
+            disabled={pickedPictures.length === 0}
             onClick={() => {
-              addToQueue(picked);
-              notify(t("viewer.addedToBatch", { count: picked.length }));
+              addToQueue(pickedPictures);
+              notify(t("viewer.addedToBatch", { count: pickedPictures.length }));
             }}
           >
             {t("viewer.toBatch")}
@@ -308,7 +355,33 @@ export function History({
         </div>
       ) : null}
       {shown.length === 0 ? <EmptyState title={t("studio.historyEmptyTitle")} text={t("studio.historyEmptyText")} /> : body()}
-      {open !== null ? (
+      {open !== null && flat[open] && isClip(flat[open].picture.file) ? (
+        <ClipDialog
+          items={flat}
+          index={open}
+          onIndex={setOpen}
+          onClose={() => setOpen(null)}
+          onRepeat={onRepeat}
+          onVariants={onVariants}
+          onEdit={onEdit}
+          onContinue={(file) => {
+            setOpen(null);
+            onContinue(file);
+          }}
+          onEnhance={(file) => {
+            setOpen(null);
+            setEnhancing(file);
+          }}
+          onStoryboard={(file) => {
+            setOpen(null);
+            onStoryboard(file);
+          }}
+          onCopy={copy}
+          onDelete={(files) => void remove(files)}
+          onFavorite={(file, on) => void favorite(file, on)}
+          onTrimmed={showNewest}
+        />
+      ) : open !== null ? (
         <PictureDialog
           items={flat}
           index={open}
@@ -344,6 +417,7 @@ export function History({
           onFavorite={(file, on) => void favorite(file, on)}
         />
       ) : null}
+      {enhancing === null ? null : <EnhanceDialog file={enhancing} onClose={() => setEnhancing(null)} onDone={() => setEnhancing(null)} />}
     </div>
   );
 }
