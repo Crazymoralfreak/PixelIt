@@ -49,6 +49,18 @@ export function isOutside(provider: GenerationProvider): boolean {
   return provider === "cloud" || provider === "ideogram";
 }
 
+/** The address of Ideogram when the settings name none. */
+export const IDEOGRAM_URL = "https://api.ideogram.ai";
+
+/** The host of an address, in lower case; empty for text that is no address. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
 /** The file of a model without its folder and extension. */
 export function modelTitle(name: string): string {
   const file = name.split(/[\\/]/).pop() ?? name;

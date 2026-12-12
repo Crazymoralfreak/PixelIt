@@ -45,7 +45,7 @@ export function GeneratorPicker({
   const selectable = listed && !lockModel;
 
   const load = (next: GenerationProvider | "") => {
-    if (next === "") {
+    if (next === "" || next === "none") {
       setModels([]);
       setListed(true);
       return;
@@ -70,6 +70,8 @@ export function GeneratorPicker({
 
   const providerOptions = [
     ...(allowDefault ? [{ value: "" as const, label: t("op.editModelDefault") }] : []),
+    // No generator is chosen yet: the list says so until one is.
+    ...(provider === "none" ? [{ value: "none" as const, label: t("studio.providerChoose") }] : []),
     ...PROVIDERS.filter((value) => value !== "forge" || !isMac()).map((value) => ({
       value,
       label: td(`ai.provider.${value}`),
@@ -99,10 +101,10 @@ export function GeneratorPicker({
         <Select
           value={models.some((item) => item.id === model) ? model : ""}
           options={modelOptions}
-          disabled={provider === "" || !selectable || busy}
+          disabled={provider === "" || provider === "none" || !selectable || busy}
           onChange={(next) => onChange(provider, next)}
         />
-        <Button small disabled={provider === "" || busy} onClick={() => load(provider)}>
+        <Button small disabled={provider === "" || provider === "none" || busy} onClick={() => load(provider)}>
           {t("studio.refreshModels")}
         </Button>
       </Field>

@@ -2,13 +2,14 @@
 // while it is still running.
 
 import { previewUrl } from "../../api/urls";
+import { ActionBar, type ActMenu } from "../../components/ActionBar";
 import { useT } from "../../i18n";
 import { isMac } from "../../lib/platform";
 import type { GeneratePreview, GeneratedPicture, GeneratedRecord } from "../../types";
-import { Button } from "../../ui";
+import { BrushIcon, ExpandIcon, FolderIcon, LayersIcon, SimilarIcon, VariantsIcon, WandIcon } from "../../ui/icons";
+import { useImprove } from "./acts";
 import { madeFrom } from "./format";
 import { PictureStage } from "./PictureStage";
-import { UpscaleMenu } from "./UpscaleOptions";
 
 /**
  * The longest side asked for a picture that fills the column, and for one of
@@ -49,12 +50,14 @@ export function Results({
   onBatch: (files: string[]) => void;
   onReveal: (file: string) => void;
 }) {
+  const improve = useImprove({ refining, onUpscale, onRefine });
   if (!busy && (!record || record.pictures.length === 0)) {
     return null;
   }
   const tiles = busy ? Math.max(count, 1) : (record?.pictures.length ?? 0);
   return (
     <div className={tiles > 1 ? "studio-grid" : "studio-grid studio-grid-one"}>
+      {improve.dialog}
       {Array.from({ length: tiles }, (_, index) => {
         const picture = record?.pictures[index];
         const preview = previews.find((item) => item.index === index);
@@ -70,9 +73,7 @@ export function Results({
             onVariants={() => record && onVariants(record)}
             onSimilar={() => record && picture && onSimilar(record, picture.file)}
             onEdit={() => picture && onEdit(picture.file)}
-            onUpscale={(factor) => picture && onUpscale(picture.file, factor)}
-            refining={refining}
-            onRefine={() => picture && onRefine(picture.file)}
+            improve={picture ? improve.menu(picture.file) : undefined}
             onEditor={() => picture && onEditor(picture.file)}
             onBatch={() => picture && onBatch([picture.file])}
             onReveal={() => picture && onReveal(picture.file)}
@@ -93,9 +94,7 @@ function ResultTile({
   onVariants,
   onSimilar,
   onEdit,
-  onUpscale,
-  refining,
-  onRefine,
+  improve,
   onEditor,
   onBatch,
   onReveal,
@@ -111,9 +110,8 @@ function ResultTile({
   onVariants: () => void;
   onSimilar: () => void;
   onEdit: () => void;
-  onUpscale: (factor: number) => void;
-  refining: boolean;
-  onRefine: () => void;
+  /** The ways to make the picture better. */
+  improve: ActMenu | undefined;
   onEditor: () => void;
   onBatch: () => void;
   onReveal: () => void;
@@ -140,40 +138,22 @@ function ResultTile({
       )}
       {picture ? (
         <div className="gallery-actions">
-          <Button small onClick={onOpen}>
-            {t("studio.open")}
-          </Button>
-          <Button small onClick={onVariants}>
-            {t("studio.more")}
-          </Button>
-          <Button small onClick={onSimilar}>
-            {t("studio.similar")}
-          </Button>
-          <Button small onClick={onEdit}>
-            {t("studio.editThis")}
-          </Button>
-          <Button small onClick={() => onUpscale(1)}>
-            {t("studio.quality")}
-          </Button>
-          <Button small onClick={() => onUpscale(2)}>
-            {t("studio.upscale2")}
-          </Button>
-          <Button small onClick={() => onUpscale(4)}>
-            {t("studio.upscale4")}
-          </Button>
-          <UpscaleMenu />
-          <Button small disabled={refining} title={t("studio.refineHint")} onClick={onRefine}>
-            {refining ? t("common.working") : t("studio.refine")}
-          </Button>
-          <Button small onClick={onEditor}>
-            {t("viewer.edit")}
-          </Button>
-          <Button small onClick={onBatch}>
-            {t("viewer.toBatch")}
-          </Button>
-          <Button small onClick={onReveal}>
-            {isMac() ? t("common.revealMac") : t("common.reveal")}
-          </Button>
+          <ActionBar
+            groups={[
+              [{ id: "open", label: t("studio.open"), icon: <ExpandIcon />, onClick: onOpen }],
+              [
+                { id: "more", label: t("studio.more"), icon: <VariantsIcon />, onClick: onVariants },
+                { id: "similar", label: t("studio.similar"), icon: <SimilarIcon />, onClick: onSimilar },
+                { id: "change", label: t("studio.editThis"), icon: <WandIcon />, onClick: onEdit },
+              ],
+              improve ? [improve] : [],
+              [
+                { id: "editor", label: t("viewer.edit"), icon: <BrushIcon />, onClick: onEditor },
+                { id: "batch", label: t("viewer.toBatch"), icon: <LayersIcon />, onClick: onBatch },
+                { id: "reveal", label: isMac() ? t("common.revealMac") : t("common.reveal"), icon: <FolderIcon />, onClick: onReveal },
+              ],
+            ]}
+          />
         </div>
       ) : null}
     </div>

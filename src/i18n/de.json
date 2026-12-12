@@ -680,8 +680,6 @@
   "studio": {
     "tabGenerate": "Generierung",
     "tabVision": "Beschreibung und Text",
-    "noProviderTitle": "Kein Generator gewählt",
-    "noProviderText": "Verbinden Sie ComfyUI, Forge, den eingebauten Generator oder einen Cloud-Dienst auf der Seite „Modelle und KI“.",
     "setUp": "Einrichten",
     "prompt": "Anfrage",
     "promptHint": "Beschreiben Sie, was das Bild zeigen soll.",
@@ -1022,6 +1020,18 @@
       "making": "Wird erstellt…",
       "board": "Teil eines Storyboards",
       "keys": "{next} — nächstes Ergebnis, {previous} — vorheriges"
+    },
+    "providerChoose": "Generator wählen",
+    "moreActions": "Weitere Aktionen",
+    "improveMenu": "Verbessern",
+    "lack": {
+      "choose": "Wählen Sie in der Liste oben, womit Bilder erstellt werden. ComfyUI und Forge werden auf der Seite „Modelle und KI“ installiert.",
+      "engine": "Der eingebaute Generator braucht die Komponente „{name}“ ({size}). Installieren Sie sie oder wählen Sie einen anderen Generator.",
+      "model": "Der eingebaute Generator braucht eine Stable-Diffusion-Modelldatei im Format GGUF oder safetensors. Wählen Sie die Datei oder einen anderen Generator.",
+      "pickModel": "Modelldatei wählen…",
+      "endpoint": "Es fehlen die Adresse des Dienstes und das Modell. Sie werden auf der Seite „Modelle und KI“ im Abschnitt „Bildgenerierung“ angegeben.",
+      "key": "{name} braucht einen API-Schlüssel. Geben Sie ihn hier ein oder wählen Sie einen anderen Generator.",
+      "run": "Richten Sie zuerst den Generator ein: Was er braucht, steht oben."
     }
   },
   "vision": {

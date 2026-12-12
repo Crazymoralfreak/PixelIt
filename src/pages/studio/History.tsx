@@ -6,12 +6,14 @@ import { api } from "../../api";
 import { thumbUrl } from "../../api/urls";
 import { useAppEvent } from "../../api/events";
 import { useApp } from "../../app/context";
+import { ActionBar, type Act } from "../../components/ActionBar";
 import { useT } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
 import { hasMod, isMac } from "../../lib/platform";
 import { isClip } from "../../lib/video";
 import type { GeneratedPicture, GeneratedRecord, HistoryView, Style } from "../../types";
 import { Button, Checkbox, EmptyState, Field, Segmented, TextInput } from "../../ui";
+import { CopyIcon, ExpandIcon, FilmIcon, RefreshIcon, StarIcon } from "../../ui/icons";
 import { ClipDialog } from "./ClipDialog";
 import { ClipPlayer } from "./ClipPlayer";
 import { EnhanceDialog } from "./Enhance";
@@ -204,25 +206,29 @@ export function History({
       .filter((part) => part !== "")
       .join(" · ");
 
-  const copyButton = (record: GeneratedRecord) => (
-    <Button small disabled={promptOf(record) === ""} onClick={() => copy(promptOf(record))}>
-      {t("studio.copyPrompt")}
-    </Button>
-  );
+  const copyAct = (record: GeneratedRecord): Act => ({
+    id: "copy",
+    label: t("studio.copyPrompt"),
+    icon: <CopyIcon />,
+    disabled: promptOf(record) === "",
+    onClick: () => copy(promptOf(record)),
+  });
 
-  const favoriteButton = (picture: GeneratedPicture) => (
-    <Button small onClick={() => void favorite(picture.file, !picture.favorite)}>
-      {picture.favorite ? t("studio.unfavorite") : t("studio.favorite")}
-    </Button>
-  );
+  const favoriteAct = (picture: GeneratedPicture): Act => ({
+    id: "favorite",
+    label: picture.favorite ? t("studio.unfavorite") : t("studio.favorite"),
+    icon: <StarIcon filled={picture.favorite} />,
+    on: picture.favorite,
+    onClick: () => void favorite(picture.file, !picture.favorite),
+  });
+
+  const openAct = (index: number): Act => ({ id: "open", label: t("studio.open"), icon: <ExpandIcon />, onClick: () => setOpen(index) });
 
   /** The mark of a clip that belongs to a storyboard; it opens the strip. */
-  const boardButton = (picture: GeneratedPicture) =>
-    boarded.has(picture.file) ? (
-      <Button small title={t("studio.board.open")} onClick={() => onStoryboard(picture.file)}>
-        {t("studio.board.title")}
-      </Button>
-    ) : null;
+  const boardActs = (picture: GeneratedPicture): Act[] =>
+    boarded.has(picture.file)
+      ? [{ id: "board", label: t("studio.board.title"), hint: t("studio.board.open"), icon: <FilmIcon />, onClick: () => onStoryboard(picture.file) }]
+      : [];
 
   const check = (picture: GeneratedPicture) => (
     <Checkbox checked={picked.includes(picture.file)} onChange={() => toggle(picture.file, addKeys())} label="" />
@@ -253,12 +259,7 @@ export function History({
         {face(picture, index, TILE)}
         <div className="gallery-actions">
           {check(picture)}
-          {favoriteButton(picture)}
-          <Button small onClick={() => setOpen(index)}>
-            {t("studio.open")}
-          </Button>
-          {boardButton(picture)}
-          {record ? copyButton(record) : null}
+          <ActionBar groups={[[favoriteAct(picture), openAct(index), ...boardActs(picture), ...(record ? [copyAct(record)] : [])]]} />
         </div>
       </div>
     );
@@ -273,7 +274,7 @@ export function History({
               <strong>{record.prompt || t("studio.noPrompt")}</strong>
               <span className="studio-group-side">
                 <span className="tool-text">{about(record)}</span>
-                {copyButton(record)}
+                <ActionBar groups={[[copyAct(record)]]} />
               </span>
             </header>
             <div className="studio-grid">{record.pictures.map((picture) => tile(picture))}</div>
@@ -297,15 +298,23 @@ export function History({
                   </span>
                 </div>
                 <div className="studio-row-actions">
-                  {copyButton(item.record)}
-                  <Button small disabled={promptOf(item.record) === ""} onClick={() => onRepeat(item.record)}>
-                    {t("studio.repeat")}
-                  </Button>
-                  {favoriteButton(item.picture)}
-                  {boardButton(item.picture)}
-                  <Button small onClick={() => setOpen(index)}>
-                    {t("studio.open")}
-                  </Button>
+                  <ActionBar
+                    groups={[
+                      [
+                        favoriteAct(item.picture),
+                        openAct(index),
+                        ...boardActs(item.picture),
+                        copyAct(item.record),
+                        {
+                          id: "repeat",
+                          label: t("studio.repeat"),
+                          icon: <RefreshIcon />,
+                          disabled: promptOf(item.record) === "",
+                          onClick: () => onRepeat(item.record),
+                        },
+                      ],
+                    ]}
+                  />
                 </div>
               </div>
             ))}

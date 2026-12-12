@@ -680,8 +680,6 @@
   "studio": {
     "tabGenerate": "Üretim",
     "tabVision": "Açıklama ve metin",
-    "noProviderTitle": "Üretici seçilmedi",
-    "noProviderText": "“Modeller ve YZ” sayfasında ComfyUI, Forge, yerleşik üretici veya bir bulut hizmeti bağlayın.",
     "setUp": "Ayarla",
     "prompt": "İstek",
     "promptHint": "Görüntüde ne olması gerektiğini anlatın.",
@@ -1022,6 +1020,18 @@
       "making": "Oluşturuluyor…",
       "board": "Bir storyboard’un parçası",
       "keys": "{next} — sonraki sonuç, {previous} — önceki"
+    },
+    "providerChoose": "Üretici seçin",
+    "moreActions": "Diğer işlemler",
+    "improveMenu": "İyileştir",
+    "lack": {
+      "choose": "Görüntülerin neyle oluşturulacağını yukarıdaki listeden seçin. ComfyUI ve Forge, Modeller ve YZ sayfasından kurulur.",
+      "engine": "Yerleşik üretici için “{name}” bileşeni ({size}) gerekir. Bileşeni kurun veya başka bir üretici seçin.",
+      "model": "Yerleşik üretici için GGUF veya safetensors biçiminde bir Stable Diffusion model dosyası gerekir. Dosyayı veya başka bir üretici seçin.",
+      "pickModel": "Model dosyası seç…",
+      "endpoint": "Hizmetin adresi ve bir model gerekir. Bunlar Modeller ve YZ sayfasının Görüntü üretimi bölümünde ayarlanır.",
+      "key": "{name} için bir API anahtarı gerekir. Anahtarı buraya girin veya başka bir üretici seçin.",
+      "run": "Önce üreticiyi hazırlayın: neye ihtiyacı olduğu yukarıda yazıyor."
     }
   },
   "vision": {

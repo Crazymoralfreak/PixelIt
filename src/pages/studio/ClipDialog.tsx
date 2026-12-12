@@ -5,12 +5,30 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { useApp } from "../../app/context";
+import { ActionBar } from "../../components/ActionBar";
 import { useT } from "../../i18n";
 import { fileName } from "../../lib/format";
 import { isMac } from "../../lib/platform";
 import { clipTime } from "../../lib/video";
 import type { GeneratedRecord } from "../../types";
 import { Button, Field, Modal, NumberInput } from "../../ui";
+import {
+  ContinueIcon,
+  CopyIcon,
+  DotsIcon,
+  DownloadIcon,
+  FilmIcon,
+  FolderIcon,
+  NextIcon,
+  PictureIcon,
+  PreviousIcon,
+  RefreshIcon,
+  SparklesIcon,
+  StarIcon,
+  TrashIcon,
+  VariantsIcon,
+  WandIcon,
+} from "../../ui/icons";
 import { ClipPlayer, type ClipHandle } from "./ClipPlayer";
 import { useClipActions } from "./clips";
 import type { PictureItem } from "./PictureDialog";
@@ -71,6 +89,10 @@ export function ClipDialog({
     const onKey = (event: KeyboardEvent) => {
       // The arrows move the player while it is in use.
       if (event.target instanceof HTMLVideoElement || event.target instanceof HTMLInputElement) {
+        return;
+      }
+      // They move through a list that is open as well.
+      if (event.target instanceof Element && event.target.closest(".act-list")) {
         return;
       }
       if (event.key === "ArrowLeft") {
@@ -149,50 +171,77 @@ export function ClipDialog({
         <div className="studio-view-side">
           <p>{prompt || t("studio.noPrompt")}</p>
           <p className="tool-text">{about}</p>
-          <div className="studio-view-actions">
-            <Button small disabled={items.length < 2} onClick={() => onIndex((index + items.length - 1) % items.length)}>
-              {t("studio.previous")}
-            </Button>
-            <Button small disabled={items.length < 2} onClick={() => onIndex((index + 1) % items.length)}>
-              {t("studio.next")}
-            </Button>
-            <Button small onClick={() => onFavorite(picture.file, !picture.favorite)}>
-              {picture.favorite ? t("studio.unfavorite") : t("studio.favorite")}
-            </Button>
-            <Button small disabled={prompt === ""} onClick={() => onRepeat(record)}>
-              {t("studio.repeat")}
-            </Button>
-            <Button small disabled={prompt === ""} onClick={() => onVariants(record)}>
-              {t("studio.more")}
-            </Button>
-            <Button small variant="primary" onClick={() => onContinue(picture.file)}>
-              {t("studio.video.continue")}
-            </Button>
-            <Button small onClick={() => onEnhance(picture.file)}>
-              {t("studio.enhance.open")}
-            </Button>
-            <Button small onClick={() => onStoryboard(picture.file)}>
-              {t("studio.board.title")}
-            </Button>
-            <Button small onClick={() => onEdit(picture.file)}>
-              {t("studio.editThis")}
-            </Button>
-            <Button small onClick={() => void frameToEditor(picture.file, player.current)}>
-              {t("studio.video.frame")}
-            </Button>
-            <Button small onClick={() => reveal(picture.file)}>
-              {isMac() ? t("common.revealMac") : t("common.reveal")}
-            </Button>
-            <Button small onClick={() => void saveAs(picture.file)}>
-              {t("studio.video.saveAs")}
-            </Button>
-            <Button small disabled={prompt === ""} onClick={() => onCopy(prompt)}>
-              {t("studio.copyPrompt")}
-            </Button>
-            <Button small onClick={() => onDelete([picture.file])}>
-              {t("studio.delete")}
-            </Button>
-          </div>
+          <ActionBar
+            groups={[
+              [
+                {
+                  id: "previous",
+                  label: t("studio.previous"),
+                  icon: <PreviousIcon />,
+                  disabled: items.length < 2,
+                  onClick: () => onIndex((index + items.length - 1) % items.length),
+                },
+                {
+                  id: "next",
+                  label: t("studio.next"),
+                  icon: <NextIcon />,
+                  disabled: items.length < 2,
+                  onClick: () => onIndex((index + 1) % items.length),
+                },
+              ],
+              [
+                {
+                  id: "favorite",
+                  label: picture.favorite ? t("studio.unfavorite") : t("studio.favorite"),
+                  icon: <StarIcon filled={picture.favorite} />,
+                  on: picture.favorite,
+                  onClick: () => onFavorite(picture.file, !picture.favorite),
+                },
+              ],
+              [
+                {
+                  id: "continue",
+                  label: t("studio.video.continue"),
+                  icon: <ContinueIcon />,
+                  lead: true,
+                  onClick: () => onContinue(picture.file),
+                },
+              ],
+              [
+                { id: "repeat", label: t("studio.repeat"), icon: <RefreshIcon />, disabled: prompt === "", onClick: () => onRepeat(record) },
+                { id: "more", label: t("studio.more"), icon: <VariantsIcon />, disabled: prompt === "", onClick: () => onVariants(record) },
+                { id: "change", label: t("studio.editThis"), icon: <WandIcon />, onClick: () => onEdit(picture.file) },
+              ],
+              [
+                { id: "enhance", label: t("studio.enhance.open"), icon: <SparklesIcon />, onClick: () => onEnhance(picture.file) },
+                { id: "board", label: t("studio.board.title"), icon: <FilmIcon />, onClick: () => onStoryboard(picture.file) },
+                {
+                  id: "frame",
+                  label: t("studio.video.frame"),
+                  icon: <PictureIcon />,
+                  onClick: () => void frameToEditor(picture.file, player.current),
+                },
+              ],
+              [
+                {
+                  id: "rest",
+                  label: t("studio.moreActions"),
+                  icon: <DotsIcon />,
+                  items: [
+                    { id: "copy", label: t("studio.copyPrompt"), icon: <CopyIcon />, disabled: prompt === "", onClick: () => onCopy(prompt) },
+                    {
+                      id: "reveal",
+                      label: isMac() ? t("common.revealMac") : t("common.reveal"),
+                      icon: <FolderIcon />,
+                      onClick: () => reveal(picture.file),
+                    },
+                    { id: "save", label: t("studio.video.saveAs"), icon: <DownloadIcon />, onClick: () => void saveAs(picture.file) },
+                  ],
+                },
+                { id: "delete", label: t("studio.delete"), icon: <TrashIcon />, danger: true, onClick: () => onDelete([picture.file]) },
+              ],
+            ]}
+          />
           <Field label={t("studio.video.trimStart")}>
             <NumberInput value={start} onChange={(value) => setStart(round(value))} min={0} step={0.1} suffix={t("studio.video.secondsUnit")} wide />
             <Button small onClick={() => setStart(round(player.current?.time() ?? 0))}>

@@ -120,11 +120,10 @@ export function UpscaleFields({
   );
 }
 
-/** The same fields, opened from a result instead of the generate form. */
-export function UpscaleMenu() {
+/** The same fields in a dialog, opened from a result instead of the generate form. */
+export function UpscaleDialog({ onClose }: { onClose: () => void }) {
   const { t } = useT();
   const { ai, refreshAi, showError } = useApp();
-  const [open, setOpen] = useState(false);
   if (!ai) {
     return null;
   }
@@ -136,16 +135,9 @@ export function UpscaleMenu() {
       .catch(showError);
   };
   return (
-    <>
-      <Button small onClick={() => setOpen(true)}>
-        {t("studio.upscaleOptions")}
-      </Button>
-      {open ? (
-        <Modal title={t("studio.upscaleOptions")} onClose={() => setOpen(false)}>
-          <UpscaleFields generation={generation} onChange={save} />
-        </Modal>
-      ) : null}
-    </>
+    <Modal title={t("studio.upscaleOptions")} onClose={onClose} closeLabel={t("common.close")}>
+      <UpscaleFields generation={generation} onChange={save} />
+    </Modal>
   );
 }
 

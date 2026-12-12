@@ -680,8 +680,6 @@
   "studio": {
     "tabGenerate": "生成",
     "tabVision": "描述与文字",
-    "noProviderTitle": "尚未选择生成器",
-    "noProviderText": "请在“模型与 AI”页面连接 ComfyUI、Forge、内置生成器或云服务。",
     "setUp": "去设置",
     "prompt": "提示词",
     "promptHint": "描述图像中应该出现的内容。",
@@ -1022,6 +1020,18 @@
       "making": "生成中…",
       "board": "属于某个分镜",
       "keys": "{next} — 下一个结果，{previous} — 上一个"
+    },
+    "providerChoose": "请选择生成器",
+    "moreActions": "更多操作",
+    "improveMenu": "改善",
+    "lack": {
+      "choose": "请在上方列表中选择用什么生成图像。ComfyUI 和 Forge 可在「模型与 AI」页安装。",
+      "engine": "内置生成器需要组件「{name}」（{size}）。请安装该组件，或选择其他生成器。",
+      "model": "内置生成器需要 GGUF 或 safetensors 格式的 Stable Diffusion 模型文件。请选择文件，或选择其他生成器。",
+      "pickModel": "选择模型文件…",
+      "endpoint": "需要服务地址和模型。它们在「模型与 AI」页的「图像生成」部分设置。",
+      "key": "{name} 需要 API 密钥。请在此输入，或选择其他生成器。",
+      "run": "请先准备好生成器：它需要什么，上方已说明。"
     }
   },
   "vision": {

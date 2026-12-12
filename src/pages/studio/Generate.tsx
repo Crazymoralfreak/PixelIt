@@ -32,6 +32,7 @@ import { Advanced } from "./Advanced";
 import { AutoRun } from "./AutoRun";
 import { EditSource } from "./EditSource";
 import { ASPECTS, NO_EXPAND, applyStyles, expandEmpty, fitRatio, withModel } from "./format";
+import { GeneratorSetup, useGeneratorLack } from "./GeneratorSetup";
 import type { StudioHandoff } from "./handoff";
 import { PictureDialog } from "./PictureDialog";
 import { RecentTray, stepped, useRecent, useTraySwitch, withResult } from "./Recent";
@@ -139,7 +140,7 @@ function Pictures({
   modes: ReactNode;
 }) {
   const { t, td } = useT();
-  const { ai, jobs, jobResult, navigate, openInEditor, addToQueue, notify, showError, withCloud, refreshAi } = useApp();
+  const { ai, jobs, jobResult, openInEditor, addToQueue, notify, showError, withCloud, refreshAi } = useApp();
   const { styles, reload } = useStyles();
   const templates = useTemplates();
   const { ensure: ensureUpscale, upscale, refine } = useUpscale();
@@ -198,6 +199,38 @@ function Pictures({
       references: [],
     });
   }, [generation, request]);
+
+  // A generator chosen on the page of models reaches the form. One the form
+  // chose itself is in the request before the settings tell it back.
+  const settled = generation?.provider;
+  const known = useRef(settled);
+  useEffect(() => {
+    if (!generation || known.current === generation.provider) {
+      return;
+    }
+    const first = known.current === undefined;
+    known.current = generation.provider;
+    if (first) {
+      return;
+    }
+    setRequest((current) => {
+      if (!current || current.provider === generation.provider) {
+        return current;
+      }
+      const model = modelOf(generation);
+      return {
+        ...current,
+        provider: generation.provider,
+        model,
+        width: generation.width,
+        height: generation.height,
+        steps: generation.steps,
+        cfg: generation.cfg,
+        tuning: tuningOf(generation, generation.provider, model) ?? NO_TUNING,
+        template: "",
+      };
+    });
+  }, [generation]);
 
   // A template is for one kind of request: the other kind goes back to the one of the settings.
   useEffect(() => {
@@ -354,26 +387,16 @@ function Pictures({
       setChosen(next.picture.file);
     }
   });
+  // What the generator of the form still needs. The form stays whole either
+  // way: another generator is one choice away, and so is what this one lacks.
+  const lack = useGeneratorLack(
+    ai,
+    !request || request.provider === "none" ? (generation?.provider ?? "none") : request.provider,
+    request?.model ?? "",
+  );
 
   if (!ai || !generation || !request) {
     return null;
-  }
-  if (!ai.capabilities.generation || generation.provider === "none") {
-    return (
-      <div className="column">
-        {/* A clip may need no picture generator, so the switch stays in reach. */}
-        <div className="studio-form-head">{modes}</div>
-        <EmptyState
-          title={t("studio.noProviderTitle")}
-          text={t("studio.noProviderText")}
-          action={
-            <Button variant="primary" onClick={() => navigate("ai")}>
-              {t("studio.setUp")}
-            </Button>
-          }
-        />
-      </div>
-    );
   }
 
   const provider: GenerationProvider = request.provider === "none" ? generation.provider : request.provider;
@@ -434,10 +457,11 @@ function Pictures({
         height: recalled?.height ?? height,
         steps: recalled?.steps ?? steps,
         cfg: recalled?.cfg ?? cfg,
-        modelDefaults: {
-          ...generation.modelDefaults,
-          [currentKey]: { width, height, steps, cfg, tuning: request.tuning },
-        },
+        // The numbers of the form are remembered for the model they were set for.
+        modelDefaults:
+          provider === "none"
+            ? generation.modelDefaults
+            : { ...generation.modelDefaults, [currentKey]: { width, height, steps, cfg, tuning: request.tuning } },
       },
       nextProvider,
       kept,
@@ -466,7 +490,7 @@ function Pictures({
     const negative = await applyNegative.current(drafted.negative);
     const next = { ...drafted, prompt, negative };
     const usedSource = sourceOverride === undefined ? (mode === "edit" ? source : "") : sourceOverride;
-    if (next.prompt.trim() === "") {
+    if (next.prompt.trim() === "" || lack !== "") {
       return;
     }
     if (enlarge !== 0) {
@@ -577,12 +601,13 @@ function Pictures({
             refresh={started}
             lockModel={template !== undefined && !template.roles.includes("model")}
             onChange={(nextProvider, nextModel) => {
-              if (nextProvider === "") {
+              if (nextProvider === "" || nextProvider === "none") {
                 return;
               }
               void rememberModel(nextProvider, nextModel);
             }}
           />
+          <GeneratorSetup lack={lack} provider={provider} onModel={(path) => void rememberModel("sdCpp", path)} />
           {provider === "comfy" && templates.some((item) => item.task === mode) ? (
             <TemplatePicker value={template?.id ?? BUILTIN_TEMPLATE} templates={templates} tasks={[mode]} onChange={chooseTemplate} />
           ) : null}
@@ -716,10 +741,17 @@ function Pictures({
             }}
           />
           <div className="tool-run">
-            <Tag tone={outside ? "warning" : "ok"}>
-              {td(`ai.provider.${provider}`)} · {outside ? t("ai.remote") : t("ai.local")}
-            </Tag>
-            <Button variant="primary" disabled={busy || refining || request.prompt.trim() === "" || (mode === "edit" && source === "")} onClick={() => void run()}>
+            {provider === "none" ? null : (
+              <Tag tone={outside ? "warning" : "ok"}>
+                {td(`ai.provider.${provider}`)} · {outside ? t("ai.remote") : t("ai.local")}
+              </Tag>
+            )}
+            <Button
+              variant="primary"
+              disabled={busy || refining || lack !== "" || request.prompt.trim() === "" || (mode === "edit" && source === "")}
+              title={lack === "" ? undefined : t("studio.lack.run")}
+              onClick={() => void run()}
+            >
               {busy ? t("common.working") : mode === "edit" ? t("studio.editRun") : t("studio.generate")}
             </Button>
           </div>
@@ -727,60 +759,56 @@ function Pictures({
           {ai.advice.slowGeneration && !outside ? <p className="tool-text">{t("studio.slow")}</p> : null}
         </Section>
       </div>
-      <div className="column">
-        <div className="session" ref={root}>
-          <RecentTray
-            items={tray}
-            shown={lone ? [lone.picture.file] : busy ? [] : (fresh?.pictures.map((picture) => picture.file) ?? [])}
-            making={busy}
-            makingShown={making}
-            onPick={(item) => {
-              const file = item.picture.file;
-              // A second press on a picture of the result shows all its pictures again.
-              const again = file === chosen && fresh !== null && fresh.pictures.length > 1 && fresh.pictures.some((picture) => picture.file === file);
-              setChosen(again ? null : file);
+      <div className="column" ref={root}>
+        {shown || making ? (
+          <Results
+            record={making ? null : shown}
+            previews={making ? previews : []}
+            busy={making}
+            count={request.count}
+            onOpen={(index) => setOpen(shown?.pictures[index]?.file ?? null)}
+            onVariants={(item) => void run({ prompt: item.prompt, negative: item.negative, seed: null, count: 1, styles: item.styles }, null)}
+            onSimilar={(item, file) => {
+              setMode("edit");
+              setSource(file);
+              void run({ prompt: item.prompt, strength: 0.35, seed: null, count: 1 }, file);
             }}
-            onMaking={() => setChosen(null)}
+            onEdit={(path) => {
+              setMode("edit");
+              setSource(path);
+              setStrokes([]);
+              setExpand(NO_EXPAND);
+            }}
+            onUpscale={(file, factor) => {
+              void upscale(file, factor)
+                .then((enlarged) => enlarged && show(enlarged))
+                .catch(showError);
+            }}
+            refining={refining}
+            onRefine={paintDetail}
+            onEditor={openInEditor}
+            onBatch={(files) => {
+              addToQueue(files);
+              notify(t("viewer.addedToBatch", { count: files.length }));
+            }}
+            onReveal={(file) => void api.revealPath(file).catch(showError)}
           />
-          <div className="session-view">
-            {shown || making ? (
-              <Results
-                record={making ? null : shown}
-                previews={making ? previews : []}
-                busy={making}
-                count={request.count}
-                onOpen={(index) => setOpen(shown?.pictures[index]?.file ?? null)}
-                onVariants={(item) => void run({ prompt: item.prompt, negative: item.negative, seed: null, count: 1, styles: item.styles }, null)}
-                onSimilar={(item, file) => {
-                  setMode("edit");
-                  setSource(file);
-                  void run({ prompt: item.prompt, strength: 0.35, seed: null, count: 1 }, file);
-                }}
-                onEdit={(path) => {
-                  setMode("edit");
-                  setSource(path);
-                  setStrokes([]);
-                  setExpand(NO_EXPAND);
-                }}
-                onUpscale={(file, factor) => {
-                  void upscale(file, factor)
-                    .then((enlarged) => enlarged && show(enlarged))
-                    .catch(showError);
-                }}
-                refining={refining}
-                onRefine={paintDetail}
-                onEditor={openInEditor}
-                onBatch={(files) => {
-                  addToQueue(files);
-                  notify(t("viewer.addedToBatch", { count: files.length }));
-                }}
-                onReveal={(file) => void api.revealPath(file).catch(showError)}
-              />
-            ) : (
-              <EmptyState title={t("studio.emptyTitle")} text={t("studio.emptyText")} />
-            )}
-          </div>
-        </div>
+        ) : tray.length === 0 ? (
+          <EmptyState title={t("studio.emptyTitle")} text={t("studio.emptyText")} />
+        ) : null}
+        <RecentTray
+          items={tray}
+          shown={lone ? [lone.picture.file] : busy ? [] : (fresh?.pictures.map((picture) => picture.file) ?? [])}
+          making={busy}
+          makingShown={making}
+          onPick={(item) => {
+            const file = item.picture.file;
+            // A second press on a picture of the result shows all its pictures again.
+            const again = file === chosen && fresh !== null && fresh.pictures.length > 1 && fresh.pictures.some((picture) => picture.file === file);
+            setChosen(again ? null : file);
+          }}
+          onMaking={() => setChosen(null)}
+        />
       </div>
       {opened >= 0 ? (
         <PictureDialog

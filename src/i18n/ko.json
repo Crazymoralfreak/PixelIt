@@ -680,8 +680,6 @@
   "studio": {
     "tabGenerate": "생성",
     "tabVision": "설명 및 텍스트",
-    "noProviderTitle": "생성기를 선택하지 않았습니다",
-    "noProviderText": "“모델 및 AI” 페이지에서 ComfyUI, Forge, 내장 생성기 또는 클라우드 서비스를 연결하세요.",
     "setUp": "설정하기",
     "prompt": "프롬프트",
     "promptHint": "이미지에 담길 내용을 설명하세요.",
@@ -1022,6 +1020,18 @@
       "making": "만드는 중…",
       "board": "스토리보드에 들어 있음",
       "keys": "{next} — 다음 결과, {previous} — 이전 결과"
+    },
+    "providerChoose": "생성기를 고르세요",
+    "moreActions": "다른 작업",
+    "improveMenu": "개선",
+    "lack": {
+      "choose": "위 목록에서 이미지를 무엇으로 만들지 고르세요. ComfyUI와 Forge는 「모델과 AI」 페이지에서 설치합니다.",
+      "engine": "내장 생성기에는 「{name}」 구성 요소({size})가 필요합니다. 설치하거나 다른 생성기를 고르세요.",
+      "model": "내장 생성기에는 GGUF 또는 safetensors 형식의 Stable Diffusion 모델 파일이 필요합니다. 파일을 고르거나 다른 생성기를 고르세요.",
+      "pickModel": "모델 파일 고르기…",
+      "endpoint": "서비스 주소와 모델이 필요합니다. 「모델과 AI」 페이지의 「이미지 생성」에서 설정합니다.",
+      "key": "{name}에는 API 키가 필요합니다. 여기에 입력하거나 다른 생성기를 고르세요.",
+      "run": "먼저 생성기를 준비하세요. 필요한 것은 위에 적혀 있습니다."
     }
   },
   "vision": {

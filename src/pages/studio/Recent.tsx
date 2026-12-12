@@ -1,6 +1,6 @@
-// What the studio made since the program was opened, as a tray beside the
-// preview: the latest first, one of them chosen for the preview. A file of
-// the history that a form was handed stands in the tray as well.
+// What the studio made since the program was opened, as a tray in a row
+// under the preview: the latest first, one of them chosen for the preview.
+// A file of the history that a form was handed stands in the tray as well.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { api } from "../../api";
@@ -22,6 +22,9 @@ const MOST = 48;
 
 /** The side of a thumbnail asked for a tile of the tray, in pixels. */
 const THUMB = 160;
+
+/** The room left beside a tile the tray scrolls to, so the frame of the chosen one is whole. */
+const EDGE = 3;
 
 export interface Recent {
   /** The items of the tray, the latest first. */
@@ -189,19 +192,41 @@ export function RecentTray({
       return;
     }
     // The tray alone is scrolled: the page stays where it is.
-    if (tile.offsetTop < box.scrollTop) {
-      box.scrollTop = tile.offsetTop;
-    } else if (tile.offsetTop + tile.offsetHeight > box.scrollTop + box.clientHeight) {
-      box.scrollTop = tile.offsetTop + tile.offsetHeight - box.clientHeight;
+    if (tile.offsetLeft < box.scrollLeft) {
+      box.scrollLeft = tile.offsetLeft - EDGE;
+    } else if (tile.offsetLeft + tile.offsetWidth > box.scrollLeft + box.clientWidth) {
+      box.scrollLeft = tile.offsetLeft + tile.offsetWidth - box.clientWidth + EDGE;
     }
   }, [first, makingShown]);
 
-  if (items.length === 0 && !making) {
+  // The wheel moves a tray that is wider than its column along; at its end the page scrolls on.
+  const empty = items.length === 0 && !making;
+  useEffect(() => {
+    const box = tray.current;
+    if (!box) {
+      return;
+    }
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+        return;
+      }
+      const room = box.scrollWidth - box.clientWidth;
+      if (room <= 0 || (event.deltaY < 0 ? box.scrollLeft <= 0 : box.scrollLeft >= room - 1)) {
+        return;
+      }
+      event.preventDefault();
+      box.scrollLeft += event.deltaY;
+    };
+    box.addEventListener("wheel", onWheel, { passive: false });
+    return () => box.removeEventListener("wheel", onWheel);
+  }, [empty]);
+
+  if (empty) {
     return null;
   }
   const keys = t("studio.recent.keys", { next: "Ctrl+Tab", previous: "Ctrl+Shift+Tab" });
   return (
-    <div className="tray session-tray" ref={tray} role="tablist" aria-orientation="vertical" aria-label={t("studio.recent.label")} title={keys}>
+    <div className="tray session-tray" ref={tray} role="tablist" aria-orientation="horizontal" aria-label={t("studio.recent.label")} title={keys}>
       {making ? (
         <div className={cx("tray-item", makingShown && "tray-item-active")}>
           <button type="button" role="tab" aria-selected={makingShown} className="tray-pick" onClick={onMaking}>

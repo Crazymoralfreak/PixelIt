@@ -680,8 +680,6 @@
   "studio": {
     "tabGenerate": "Generation",
     "tabVision": "Description and text",
-    "noProviderTitle": "No generator is chosen",
-    "noProviderText": "Connect ComfyUI, Forge, the built-in generator or a cloud service on the “Models and AI” page.",
     "setUp": "Set up",
     "prompt": "Prompt",
     "promptHint": "Describe what the image should show.",
@@ -1022,6 +1020,18 @@
       "making": "Making…",
       "board": "Part of a storyboard",
       "keys": "{next} — next result, {previous} — previous one"
+    },
+    "providerChoose": "Choose a generator",
+    "moreActions": "More actions",
+    "improveMenu": "Improve",
+    "lack": {
+      "choose": "Choose in the list above what makes the pictures. ComfyUI and Forge are installed on the Models and AI page.",
+      "engine": "The built-in generator needs the {name} component ({size}). Install it or choose another generator.",
+      "model": "The built-in generator needs a Stable Diffusion model file in GGUF or safetensors format. Choose the file or another generator.",
+      "pickModel": "Choose model file…",
+      "endpoint": "An address of the service and a model are needed. They are set on the Models and AI page, in the Image generation section.",
+      "key": "{name} needs an API key. Enter it here or choose another generator.",
+      "run": "Set up the generator first: what it needs is said above."
     }
   },
   "vision": {

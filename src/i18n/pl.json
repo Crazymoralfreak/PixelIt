@@ -680,8 +680,6 @@
   "studio": {
     "tabGenerate": "Generowanie",
     "tabVision": "Opis i tekst",
-    "noProviderTitle": "Nie wybrano generatora",
-    "noProviderText": "Podłącz ComfyUI, Forge, wbudowany generator albo usługę w chmurze na stronie „Modele i AI”.",
     "setUp": "Skonfiguruj",
     "prompt": "Zapytanie",
     "promptHint": "Opisz, co ma być na obrazie.",
@@ -1022,6 +1020,18 @@
       "making": "Tworzenie…",
       "board": "Należy do scenorysu",
       "keys": "{next} — następny wynik, {previous} — poprzedni"
+    },
+    "providerChoose": "Wybierz generator",
+    "moreActions": "Więcej działań",
+    "improveMenu": "Ulepsz",
+    "lack": {
+      "choose": "Wybierz na liście powyżej, czym tworzyć obrazy. ComfyUI i Forge instaluje się na stronie „Modele i SI”.",
+      "engine": "Wbudowany generator wymaga składnika „{name}” ({size}). Zainstaluj go lub wybierz inny generator.",
+      "model": "Wbudowany generator wymaga pliku modelu Stable Diffusion w formacie GGUF lub safetensors. Wybierz plik albo inny generator.",
+      "pickModel": "Wybierz plik modelu…",
+      "endpoint": "Potrzebne są adres usługi i model. Ustawia się je na stronie „Modele i SI”, w sekcji „Generowanie obrazów”.",
+      "key": "{name} wymaga klucza API. Wpisz go tutaj albo wybierz inny generator.",
+      "run": "Najpierw przygotuj generator: powyżej podano, czego potrzebuje."
     }
   },
   "vision": {

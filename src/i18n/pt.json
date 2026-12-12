@@ -680,8 +680,6 @@
   "studio": {
     "tabGenerate": "Geração",
     "tabVision": "Descrição e texto",
-    "noProviderTitle": "Nenhum gerador escolhido",
-    "noProviderText": "Conecte o ComfyUI, o Forge, o gerador embutido ou um serviço na nuvem na página “Modelos e IA”.",
     "setUp": "Configurar",
     "prompt": "Pedido",
     "promptHint": "Descreva o que a imagem deve mostrar.",
@@ -1022,6 +1020,18 @@
       "making": "A criar…",
       "board": "Faz parte de um storyboard",
       "keys": "{next} — resultado seguinte, {previous} — anterior"
+    },
+    "providerChoose": "Escolha um gerador",
+    "moreActions": "Mais ações",
+    "improveMenu": "Melhorar",
+    "lack": {
+      "choose": "Escolha na lista acima com que criar as imagens. O ComfyUI e o Forge instalam-se na página «Modelos e IA».",
+      "engine": "O gerador embutido precisa do componente «{name}» ({size}). Instale-o ou escolha outro gerador.",
+      "model": "O gerador embutido precisa de um arquivo de modelo Stable Diffusion no formato GGUF ou safetensors. Escolha o arquivo ou outro gerador.",
+      "pickModel": "Escolher arquivo de modelo…",
+      "endpoint": "São precisos o endereço do serviço e um modelo. Definem-se na página «Modelos e IA», na secção «Geração de imagens».",
+      "key": "{name} precisa de uma chave de API. Introduza-a aqui ou escolha outro gerador.",
+      "run": "Prepare primeiro o gerador: o que lhe falta está indicado acima."
     }
   },
   "vision": {

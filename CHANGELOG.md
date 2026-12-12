@@ -27,9 +27,11 @@
 - Above the timeline, Whole clip plays the storyboard as one: when the joined clip is up to date it plays that clip, otherwise the pieces play one after another as a draft (transitions look like cuts). The row shows the position, Built or Changed since it was built — draft preview with a Build button beside it, and a playhead runs along the piece that is playing. From here to the end starts from the chosen piece; under the player stands Whole clip · piece 2 of 4 or Piece 2. Opening a storyboard starts in whole-clip mode; picking a piece edits it, and Whole clip returns in one press.
 - The look of a continuation is held by the last frame and the story by the text. After four or five continuations the colours and the detail may drift, and the strip says so.
 
-### Studio tray
+### Studio tray and actions
 
-- Beside the preview in Create, Edit and Video stands a tray of what was made since the program was opened, in the same look as the open pictures of the editor. A click shows that result, the buttons work on it, and a fresh generation highlights all its pictures; the Making… tile returns to the progress. Clips that stand in a storyboard carry a mark. Ctrl+Tab and Ctrl+Shift+Tab switch while the generation tab is open. A file opened from the history with Edit, Continue or Storyboard stands in the tray as well.
+- Beside the preview in Create, Edit and Video stands a tray of what was made since the program was opened. It runs under the preview as a horizontal strip. A click shows that result, the buttons work on it, and a fresh generation highlights all its pictures; the Making… tile returns to the progress. Clips that stand in a storyboard carry a mark. Ctrl+Tab and Ctrl+Shift+Tab switch while the generation tab is open. A file opened from the history with Edit, Continue or Storyboard stands in the tray as well.
+- When no generator is chosen yet, the Create and Edit forms stay on the screen: the generator is chosen in the list on the form, and what it still needs (engine, model, key, consent) is prepared there without leaving for Models & AI first. A generator set on that page reaches the form at once.
+- Actions on a result in the studio, in the history and in the viewer are compact icon buttons with tooltips; related ones (improve, enlarge, refine) sit behind one menu.
 
 ### Enhancing clips
 

@@ -1,13 +1,14 @@
 // The video form: what a clip is made from, where it is made, and the
-// fields that source takes for that task. Beside the form stand the clips
-// made since the program was opened: the one chosen among them plays, with
-// its storyboard under the player when it belongs to one.
+// fields that source takes for that task. Beside the form one clip plays;
+// under it stand the clips made since the program was opened, to choose
+// from, and the storyboard of the playing one when it belongs to one.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import { useAppEvent } from "../../api/events";
 import { previewUrl } from "../../api/urls";
 import { useApp } from "../../app/context";
+import { ActionBar, type ActEntry } from "../../components/ActionBar";
 import { EnglishField } from "../../components/EnglishField";
 import { JobRow } from "../../components/JobsPanel";
 import { PathField } from "../../components/PathField";
@@ -26,6 +27,18 @@ import {
 } from "../../lib/video";
 import type { GeneratedRecord, Sequence, VideoRequest, VideoSource, VideoSourceChoice, VideoTask } from "../../types";
 import { Button, EmptyState, Field, NumberInput, Section, Segmented, Select, Tag, TextArea, TextInput } from "../../ui";
+import {
+  ContinueIcon,
+  DownloadIcon,
+  ExpandIcon,
+  FilmIcon,
+  FolderIcon,
+  PictureIcon,
+  SparklesIcon,
+  TrashIcon,
+  VariantsIcon,
+  WandIcon,
+} from "../../ui/icons";
 import { HostKey } from "../ai/Loads";
 import { AutoRun } from "./AutoRun";
 import { ClipDialog } from "./ClipDialog";
@@ -694,6 +707,62 @@ export function Video({ handoff, modes }: { handoff: StudioHandoff | null; modes
     );
   };
 
+  /** What can be done with the clip on the player. */
+  const acts = (file: string): ActEntry[][] => {
+    const clip = isClip(file);
+    return [
+      own && clip ? [{ id: "open", label: t("studio.open"), icon: <ExpandIcon />, onClick: () => setOpen(file) }] : [],
+      clip
+        ? [
+            {
+              id: "continue",
+              label: t("studio.video.continue"),
+              icon: <ContinueIcon />,
+              lead: true,
+              disabled: busy,
+              onClick: () => void continueFrom(file),
+            },
+          ]
+        : [],
+      [
+        ...(own && remade(own.record)
+          ? [{ id: "more", label: t("studio.more"), icon: <VariantsIcon />, disabled: busy, onClick: () => more(own.record) }]
+          : []),
+        ...(clip ? [{ id: "change", label: t("studio.editThis"), icon: <WandIcon />, onClick: () => set({ task: "clip", clip: file }) }] : []),
+      ],
+      clip
+        ? [
+            { id: "enhance", label: t("studio.enhance.open"), icon: <SparklesIcon />, onClick: () => setEnhancing(file) },
+            ...(board && holds(board, file)
+              ? []
+              : [{ id: "board", label: t("studio.board.title"), icon: <FilmIcon />, onClick: () => void openBoard(file) }]),
+            { id: "frame", label: t("studio.video.frame"), icon: <PictureIcon />, onClick: () => void frameToEditor(file, player.current) },
+          ]
+        : [],
+      [
+        { id: "reveal", label: isMac() ? t("common.revealMac") : t("common.reveal"), icon: <FolderIcon />, onClick: () => reveal(file) },
+        { id: "save", label: t("studio.video.saveAs"), icon: <DownloadIcon />, onClick: () => void saveAs(file) },
+        ...(own
+          ? [
+              {
+                id: "delete",
+                label: t("studio.delete"),
+                icon: <TrashIcon />,
+                danger: true,
+                onClick: () => {
+                  void confirm({ title: t("studio.delete"), text: t("studio.deleteText", { count: 1 }), danger: true }).then((agreed) => {
+                    if (agreed) {
+                      void api.generatedDelete([file]).then(() => show.show("")).catch(showError);
+                    }
+                  });
+                },
+              },
+            ]
+          : []),
+      ],
+    ];
+  };
+
   return (
     <div className="columns">
       <div className="column">
@@ -712,136 +781,82 @@ export function Video({ handoff, modes }: { handoff: StudioHandoff | null; modes
           {form()}
         </Section>
       </div>
-      <div className="column">
-        <div className="session" ref={root}>
-          <RecentTray
-            items={tray}
-            shown={making || shownFile === "" ? [] : [shownFile]}
-            making={busy}
-            makingShown={making}
-            boarded={boarded}
-            onPick={(item) => choose(item.picture.file)}
-            onMaking={() => setAhead(true)}
-          />
-          <div className="session-view">
-            {making ? (
-              <div className="studio-pending studio-pending-wide">{t("studio.video.pending")}</div>
-            ) : shownFile !== "" ? (
-              <div className="gallery-item">
-                {isClip(shownFile) ? (
-                  <ClipPlayer
-                    key={shownFile}
-                    ref={player}
-                    file={shownFile}
-                    loop={show.loop}
-                    onLength={(seconds) => show.measure(shownFile, seconds)}
-                    onTime={show.onTime}
-                    onRunning={show.onRunning}
-                    onEnded={show.onEnded}
-                  />
-                ) : (
-                  // A template that saves an animated picture: the web view plays it as a picture.
-                  <p className="tool-text">{t("studio.video.animated")}</p>
-                )}
-                {board && (show.whole || standing >= 0) ? (
-                  <p className="clip-caption">
-                    {!show.whole
-                      ? t("studio.board.piece", { number: standing + 1 })
-                      : standing >= 0
-                        ? t("studio.board.wholeAt", { number: standing + 1, count: board.pieces.length })
-                        : t("studio.board.wholeClip")}
-                  </p>
-                ) : null}
-                <div className="gallery-actions">
-                  {own && isClip(shownFile) ? (
-                    <Button small onClick={() => setOpen(shownFile)}>
-                      {t("studio.open")}
-                    </Button>
-                  ) : null}
-                  {own && remade(own.record) ? (
-                    <Button small disabled={busy} onClick={() => more(own.record)}>
-                      {t("studio.more")}
-                    </Button>
-                  ) : null}
-                  {isClip(shownFile) ? (
-                    <>
-                      <Button small variant="primary" disabled={busy} onClick={() => void continueFrom(shownFile)}>
-                        {t("studio.video.continue")}
-                      </Button>
-                      <Button small onClick={() => setEnhancing(shownFile)}>
-                        {t("studio.enhance.open")}
-                      </Button>
-                      {board && holds(board, shownFile) ? null : (
-                        <Button small onClick={() => void openBoard(shownFile)}>
-                          {t("studio.board.title")}
-                        </Button>
-                      )}
-                      <Button small onClick={() => set({ task: "clip", clip: shownFile })}>
-                        {t("studio.editThis")}
-                      </Button>
-                      <Button small onClick={() => void frameToEditor(shownFile, player.current)}>
-                        {t("studio.video.frame")}
-                      </Button>
-                    </>
-                  ) : null}
-                  <Button small onClick={() => reveal(shownFile)}>
-                    {isMac() ? t("common.revealMac") : t("common.reveal")}
-                  </Button>
-                  <Button small onClick={() => void saveAs(shownFile)}>
-                    {t("studio.video.saveAs")}
-                  </Button>
-                  {own ? (
-                    <Button
-                      small
-                      onClick={() => {
-                        void confirm({ title: t("studio.delete"), text: t("studio.deleteText", { count: 1 }), danger: true }).then((agreed) => {
-                          if (agreed) {
-                            void api.generatedDelete([shownFile]).then(() => show.show("")).catch(showError);
-                          }
-                        });
-                      }}
-                    >
-                      {t("studio.delete")}
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ) : (
-              <EmptyState title={t("studio.video.emptyTitle")} text={t("studio.video.emptyText")} />
-            )}
-            {board ? (
-              <Storyboard
-                key={board.id}
-                ref={strip}
-                sequence={board}
-                playing={shownFile}
-                locked={busy}
-                player={player}
-                show={show}
-                pending={pending}
-                onPlay={(file) => {
-                  setAhead(false);
-                  show.show(file);
-                }}
-                onChanged={setBoard}
-                onContinue={(file) => void continueFrom(file)}
-                onPending={() => setAsking((count) => count + 1)}
-                onBuilt={(built) => {
-                  setRecord(built);
-                  setAhead(false);
-                  show.showWhole();
-                }}
-                onClose={() => {
-                  // The clip on the player stays there without its storyboard.
-                  if (show.whole) {
-                    show.show(shownFile);
-                  }
-                  setBoard(null);
-                }}
+      <div className="column" ref={root}>
+        {making ? (
+          <div className="studio-pending studio-pending-wide">{t("studio.video.pending")}</div>
+        ) : shownFile !== "" ? (
+          <div className="gallery-item">
+            {isClip(shownFile) ? (
+              <ClipPlayer
+                key={shownFile}
+                ref={player}
+                file={shownFile}
+                loop={show.loop}
+                onLength={(seconds) => show.measure(shownFile, seconds)}
+                onTime={show.onTime}
+                onRunning={show.onRunning}
+                onEnded={show.onEnded}
               />
+            ) : (
+              // A template that saves an animated picture: the web view plays it as a picture.
+              <p className="tool-text">{t("studio.video.animated")}</p>
+            )}
+            {board && (show.whole || standing >= 0) ? (
+              <p className="clip-caption">
+                {!show.whole
+                  ? t("studio.board.piece", { number: standing + 1 })
+                  : standing >= 0
+                    ? t("studio.board.wholeAt", { number: standing + 1, count: board.pieces.length })
+                    : t("studio.board.wholeClip")}
+              </p>
             ) : null}
+            <div className="gallery-actions">
+              <ActionBar groups={acts(shownFile)} />
+            </div>
           </div>
-        </div>
+        ) : tray.length === 0 ? (
+          <EmptyState title={t("studio.video.emptyTitle")} text={t("studio.video.emptyText")} />
+        ) : null}
+        <RecentTray
+          items={tray}
+          shown={making || shownFile === "" ? [] : [shownFile]}
+          making={busy}
+          makingShown={making}
+          boarded={boarded}
+          onPick={(item) => choose(item.picture.file)}
+          onMaking={() => setAhead(true)}
+        />
+        {board ? (
+          <Storyboard
+            key={board.id}
+            ref={strip}
+            sequence={board}
+            playing={shownFile}
+            locked={busy}
+            player={player}
+            show={show}
+            pending={pending}
+            onPlay={(file) => {
+              setAhead(false);
+              show.show(file);
+            }}
+            onChanged={setBoard}
+            onContinue={(file) => void continueFrom(file)}
+            onPending={() => setAsking((count) => count + 1)}
+            onBuilt={(built) => {
+              setRecord(built);
+              setAhead(false);
+              show.showWhole();
+            }}
+            onClose={() => {
+              // The clip on the player stays there without its storyboard.
+              if (show.whole) {
+                show.show(shownFile);
+              }
+              setBoard(null);
+            }}
+          />
+        ) : null}
       </div>
       {opened >= 0 ? (
         <ClipDialog

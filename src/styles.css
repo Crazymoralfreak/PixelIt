@@ -559,6 +559,150 @@ p {
   opacity: 1;
 }
 
+/* The things done with one result: compact buttons in groups. The name of
+   a button is in its tooltip; related things open as a list. */
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.acts-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.act {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--text-dim);
+}
+
+.act:hover:not(:disabled),
+.act:focus-visible {
+  color: var(--text);
+}
+
+.act-lead {
+  width: auto;
+  padding: 0 11px 0 9px;
+  color: var(--accent-text);
+  font-size: 13px;
+}
+
+.act-lead:hover:not(:disabled),
+.act-lead:focus-visible {
+  color: var(--accent-text);
+}
+
+.act-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.act-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.act-menu {
+  width: 40px;
+  gap: 3px;
+}
+
+.act-caret {
+  width: 0;
+  height: 0;
+  border: 3.5px solid transparent;
+  border-top-color: currentColor;
+  border-bottom-width: 0;
+}
+
+.tip,
+.act-list {
+  position: fixed;
+  z-index: 70;
+}
+
+.tip {
+  max-width: 280px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.tip-hint {
+  display: block;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.act-list {
+  min-width: 190px;
+  max-width: 320px;
+  max-height: calc(100vh - 16px);
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.act-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 10px 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.act-item svg {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.act-item:hover:not(:disabled),
+.act-item:focus-visible {
+  outline: none;
+  background: var(--surface-2);
+}
+
+.act-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.act-item-danger,
+.act-item-danger svg {
+  color: var(--danger);
+}
+
 .icon-actions {
   display: flex;
   flex: 1 0 100%;
@@ -1693,27 +1837,19 @@ p {
   color: var(--text);
 }
 
-/* What the studio made since it was opened, as the same tray beside the
-   preview. It stays in sight while the page is scrolled, and scrolls by
-   itself when it is taller than the window. */
-.session {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
+/* What the studio made since it was opened, as the same tray laid in a row
+   under the preview. It scrolls sideways when it is wider than the column. */
 .session-tray {
-  position: sticky;
-  top: 0;
-  max-height: calc(100vh - 150px);
+  position: relative;
+  flex-direction: row;
+  width: auto;
+  padding: 3px 3px 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
-.session-view {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+.session-tray .tray-item {
+  width: 76px;
 }
 
 .tray-pick .clip-tile {
@@ -2088,6 +2224,7 @@ p {
 .gallery-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   margin-top: 6px;
 }
@@ -3107,6 +3244,28 @@ p {
   gap: 8px;
 }
 
+/* What the chosen generator still needs, with the way to give it that. */
+.lack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--border));
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+}
+
+.lack p {
+  margin: 0;
+}
+
+.lack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .service-mark {
   display: inline-flex;
   flex: none;
@@ -3207,6 +3366,10 @@ p {
 .studio-view-side {
   min-height: 0;
   overflow: auto;
+}
+
+.studio-view-side > .acts {
+  margin: 12px 0 16px;
 }
 
 @media (max-width: 900px) {

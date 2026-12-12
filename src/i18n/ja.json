@@ -680,8 +680,6 @@
   "studio": {
     "tabGenerate": "生成",
     "tabVision": "説明とテキスト",
-    "noProviderTitle": "生成器が選ばれていません",
-    "noProviderText": "「モデルと AI」ページで ComfyUI、Forge、内蔵の生成器、またはクラウドサービスを接続してください。",
     "setUp": "設定する",
     "prompt": "プロンプト",
     "promptHint": "画像に描きたい内容を説明してください。",
@@ -1022,6 +1020,18 @@
       "making": "作成中…",
       "board": "ストーリーボードの一部",
       "keys": "{next} — 次の結果、{previous} — 前の結果"
+    },
+    "providerChoose": "生成器を選んでください",
+    "moreActions": "その他の操作",
+    "improveMenu": "改善する",
+    "lack": {
+      "choose": "上のリストで、画像を何で作るかを選んでください。ComfyUI と Forge は「モデルと AI」ページでインストールできます。",
+      "engine": "内蔵の生成器にはコンポーネント「{name}」（{size}）が必要です。インストールするか、別の生成器を選んでください。",
+      "model": "内蔵の生成器には GGUF または safetensors 形式の Stable Diffusion モデルファイルが必要です。ファイルを選ぶか、別の生成器を選んでください。",
+      "pickModel": "モデルファイルを選ぶ…",
+      "endpoint": "サービスのアドレスとモデルが必要です。「モデルと AI」ページの「画像生成」で設定します。",
+      "key": "{name} には API キーが必要です。ここに入力するか、別の生成器を選んでください。",
+      "run": "先に生成器を準備してください。必要なものは上に書かれています。"
     }
   },
   "vision": {

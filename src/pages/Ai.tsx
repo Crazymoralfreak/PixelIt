@@ -8,6 +8,7 @@ import { JobRow } from "../components/JobsPanel";
 import { PathField } from "../components/PathField";
 import { useT } from "../i18n";
 import { formatBytes } from "../lib/format";
+import { IDEOGRAM_URL, hostOf } from "../lib/generation";
 import { isMac } from "../lib/platform";
 import type {
   AiSettings,
@@ -75,8 +76,7 @@ const KINDS: readonly ComponentKind[] = [
 /** Tasks the one-click setup covers with one model each. */
 const STARTER_KINDS: readonly ComponentKind[] = ["background", "upscale", "inpaint", "faces"];
 const PROVIDERS: readonly GenerationProvider[] = ["none", "comfy", "forge", "sdCpp", "cloud", "ideogram"];
-/** The address of Ideogram when the settings name none. */
-const IDEOGRAM_URL = "https://api.ideogram.ai";
+
 /** The rendering qualities of Ideogram, the cheapest first. */
 const IDEOGRAM_QUALITIES = ["very_low", "low", "medium", "high"] as const;
 /** Answers of a server that mean "the key is missing or wrong". */
@@ -131,13 +131,6 @@ function ServerAction({
   }
 }
 
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-}
 
 /** The key of a server: whether one is stored, and the text typed for a new one. */
 interface ServerKey {
