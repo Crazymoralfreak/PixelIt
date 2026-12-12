@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-12
+
 ### Licence
 
 - PixelIt is distributed under the Apache 2.0 licence. The `LICENSE` and `NOTICE` files are in the repository, in the installer and in the portable build, and the About window names the licence.

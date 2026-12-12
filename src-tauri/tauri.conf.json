@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "PixelIt",
   "mainBinaryName": "PixelIt",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "identifier": "com.crazymoralfreak.pixelit",
   "build": {
     "frontendDist": "../dist",
